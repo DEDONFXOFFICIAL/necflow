@@ -1,31 +1,9 @@
 import Link from 'next/link';
-import { ArrowRight, ChartCandlestick, GitBranch, Radar } from 'lucide-react';
+import { ArrowRight } from 'lucide-react';
 import { Attribution, ThemeToggle, Wordmark } from '../components/brand';
 import { LandingFlow } from '../components/landing-flow';
 import { TokenSearch } from '../components/token-search';
-import { illustrativeTokens, TokenIcon } from '../components/tokens';
 import { defaultToken, workspaceUrl } from '../lib/market-types';
-
-const capabilities = [
-  {
-    icon: ChartCandlestick,
-    title: 'Market data',
-    detail: 'Prices, volume, supply and charts.',
-    view: 'token-explorer',
-  },
-  {
-    icon: GitBranch,
-    title: 'Migration',
-    detail: 'Explore illustrative migration pathways.',
-    view: 'migration-timeline',
-  },
-  {
-    icon: Radar,
-    title: 'Active pools',
-    detail: 'On-chain liquidity and trading activity.',
-    view: 'migration-radar',
-  },
-] as const;
 
 export default function Home() {
   return (
@@ -60,38 +38,14 @@ export default function Home() {
               Explore Solana token markets, holder coverage, and on-chain pool
               activity in NecFlow.
             </p>
-            <TokenSearch prominent />
-            <div className="landing-examples">
-              <span>Explore</span>
-              {[
-                illustrativeTokens[0],
-                illustrativeTokens[1],
-                illustrativeTokens[5],
-              ].map((asset) => (
-                <Link key={asset.id} href={workspaceUrl('overview', asset.id)}>
-                  <TokenIcon token={asset} />
-                  {asset.symbol}
-                </Link>
-              ))}
-            </div>
+            <TokenSearch prominent mintOnly />
           </div>
           <LandingFlow />
         </section>
-        <section
-          className="landing-capabilities"
-          aria-label="Explore the platform"
-        >
-          {capabilities.map(({ icon: Icon, title, detail, view }) => (
-            <Link key={view} href={workspaceUrl(view, defaultToken)}>
-              <Icon size={23} aria-hidden="true" />
-              <div>
-                <h2>{title}</h2>
-                <p>{detail}</p>
-              </div>
-              <ArrowRight size={17} aria-hidden="true" />
-            </Link>
-          ))}
-        </section>
+        <p className="landing-prompt">
+          Paste a <strong>Solana mint address</strong> to open the token’s
+          workspace.
+        </p>
       </main>
       <div className="frame">
         <Attribution />

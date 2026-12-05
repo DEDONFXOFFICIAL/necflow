@@ -7,7 +7,13 @@ import { isMint, workspaceUrl, type Asset } from '../lib/market-types';
 import { marketRequest, useMarket } from './use-market';
 import { TokenIcon } from './tokens';
 
-export function TokenSearch({ prominent = false }: { prominent?: boolean }) {
+export function TokenSearch({
+  prominent = false,
+  mintOnly = false,
+}: {
+  prominent?: boolean;
+  mintOnly?: boolean;
+}) {
   const router = useRouter();
   const id = useId();
   const input = useRef<HTMLInputElement>(null);
@@ -23,8 +29,14 @@ export function TokenSearch({ prominent = false }: { prominent?: boolean }) {
   }>();
   const [pending, setPending] = useState(false);
   const term = query.trim();
+  const validMint = isMint(term);
+  const invalidMint = mintOnly && !!term && !validMint;
   const search = useMarket<Asset[]>(
-    open && debounced.length >= 2 ? { op: 'search', q: debounced } : null,
+    open &&
+      debounced.length >= 2 &&
+      (!mintOnly || (validMint && debounced === term))
+      ? { op: 'search', q: debounced }
+      : null,
   );
   const results =
     immediate?.query === term && immediate.results
@@ -43,10 +55,10 @@ export function TokenSearch({ prominent = false }: { prominent?: boolean }) {
   useEffect(() => {
     const timer = window.setTimeout(
       () => setDebounced(term),
-      isMint(term) ? 0 : 420,
+      validMint ? 0 : 420,
     );
     return () => window.clearTimeout(timer);
-  }, [term]);
+  }, [term, validMint]);
 
   useEffect(() => {
     function shortcut(event: KeyboardEvent) {
@@ -75,6 +87,11 @@ export function TokenSearch({ prominent = false }: { prominent?: boolean }) {
   async function searchNow(event: FormEvent) {
     event.preventDefault();
     if (!term) {
+      input.current?.focus();
+      return;
+    }
+    if (invalidMint) {
+      setOpen(true);
       input.current?.focus();
       return;
     }
@@ -124,7 +141,7 @@ export function TokenSearch({ prominent = false }: { prominent?: boolean }) {
           ref={input}
           value={query}
           role="combobox"
-          aria-label="Search Solana tokens"
+          aria-label={mintOnly ? 'Solana mint address' : 'Search Solana tokens'}
           aria-expanded={expanded}
           aria-autocomplete="list"
           aria-controls={
@@ -136,9 +153,7 @@ export function TokenSearch({ prominent = false }: { prominent?: boolean }) {
               : undefined
           }
           placeholder={
-            prominent
-              ? 'Name, symbol or address'
-              : 'Name, symbol or Solana address'
+            mintOnly ? 'Paste a mint address' : 'Name, symbol or Solana address'
           }
           autoComplete="off"
           autoCapitalize="none"
@@ -210,14 +225,16 @@ export function TokenSearch({ prominent = false }: { prominent?: boolean }) {
             </ul>
           ) : (
             <p role="status">
-              {error ??
-                (term.length < 2 && !pending && !results
-                  ? 'Press Enter or type another character.'
-                  : pending || search.loading || !results
-                    ? 'Searching CoinGecko…'
-                    : isMint(term)
-                      ? 'CoinGecko has no coverage for this Solana mint yet.'
-                      : 'No matching Solana token. Try its mint address.')}
+              {invalidMint
+                ? 'Paste the full Solana mint address.'
+                : (error ??
+                  (term.length < 2 && !pending && !results
+                    ? 'Press Enter or type another character.'
+                    : pending || search.loading || !results
+                      ? 'Searching CoinGecko…'
+                      : validMint
+                        ? 'CoinGecko has no coverage for this Solana mint yet.'
+                        : 'No matching Solana token. Try its mint address.'))}
             </p>
           )}
         </div>

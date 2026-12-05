@@ -1,6 +1,6 @@
 # NecFlow
 
-NecFlow is an open-source Solana research workspace for token markets, holder coverage, pool activity, and migration evidence. The public landing page searches by token name, symbol, or Solana mint address. Each result opens a shareable workspace URL that can be refreshed directly.
+NecFlow is an open-source Solana research workspace for token markets, holder coverage, pool activity, and migration evidence. The landing page opens a token by its Solana mint address. Inside the workspace, users can also search by name or symbol. Each result opens a shareable URL that can be refreshed directly.
 
 ## Local setup
 
