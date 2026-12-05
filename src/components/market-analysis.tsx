@@ -14,10 +14,12 @@ import {
 import { useId, useState, type ReactNode } from 'react';
 import {
   changePercent,
+  historyRanges,
   number,
   usd,
   workspaceUrl,
   type History,
+  type HistoryRange,
   type HolderCoverage,
   type TokenProfile,
 } from '../lib/market-types';
@@ -56,22 +58,41 @@ const dateLabel = new Intl.DateTimeFormat('en-US', {
   day: 'numeric',
   timeZone: 'UTC',
 });
+const clockLabel = new Intl.DateTimeFormat('en-US', {
+  hour: '2-digit',
+  minute: '2-digit',
+  hourCycle: 'h23',
+  timeZone: 'UTC',
+});
+const secondsLabel = new Intl.DateTimeFormat('en-US', {
+  hour: '2-digit',
+  minute: '2-digit',
+  second: '2-digit',
+  hourCycle: 'h23',
+  timeZone: 'UTC',
+});
+const chartLeft = 98;
+const chartRight = 600;
 
 export function SeriesChart({
   points,
   format,
+  formatTick = format,
   name,
+  intervalMs,
+  empty,
 }: {
   points: [number, number][];
   format: (value: number) => string;
+  formatTick?: (value: number) => string;
   name: string;
+  intervalMs?: number;
+  empty?: string;
 }) {
   const [active, setActive] = useState<number | null>(null);
   const gradient = useId().replace(/[^\w-]/g, '');
-  if (points.length < 2)
-    return (
-      <DataStatus empty="There are too few observations for this chart." />
-    );
+  if (!points.length) return <DataStatus empty={empty} />;
+  const hasSeries = points.length > 1;
   const index = Math.min(points.length - 1, active ?? points.length - 1);
   const high = Math.max(...points.map(([, value]) => value));
   const low = Math.min(...points.map(([, value]) => value));
@@ -80,7 +101,11 @@ export function SeriesChart({
   const ceiling = high + padding;
   const first = points[0][0];
   const last = points.at(-1)![0];
-  const x = (time: number) => 58 + ((time - first) / (last - first || 1)) * 542;
+  const x = (time: number) =>
+    first === last
+      ? (chartLeft + chartRight) / 2
+      : chartLeft +
+        ((time - first) / (last - first)) * (chartRight - chartLeft);
   const y = (value: number) =>
     170 - ((value - floor) / (ceiling - floor || 1)) * 154;
   const line = points
@@ -91,6 +116,15 @@ export function SeriesChart({
     .join(' ');
   const [time, value] = points[index];
   const ticks = [floor, (floor + ceiling) / 2, ceiling];
+  const step = intervalMs ?? (hasSeries ? points[1][0] - first : 86_400_000);
+  const clock = step < 60_000 ? secondsLabel : clockLabel;
+  const intraday = step < 86_400_000;
+  const sameDay =
+    Math.floor(first / 86_400_000) === Math.floor(last / 86_400_000);
+  const readout =
+    dateLabel.format(time) + (intraday ? ' · ' + clock.format(time) : '');
+  const axisDate = (timestamp: number) =>
+    intraday && sameDay ? clock.format(timestamp) : dateLabel.format(timestamp);
 
   function inspect(event: { clientX: number; currentTarget: SVGSVGElement }) {
     const rect = event.currentTarget.getBoundingClientRect();
@@ -98,7 +132,8 @@ export function SeriesChart({
       1,
       Math.max(
         0,
-        (((event.clientX - rect.left) / rect.width) * 618 - 58) / 542,
+        (((event.clientX - rect.left) / rect.width) * 618 - chartLeft) /
+          (chartRight - chartLeft),
       ),
     );
     const target = first + (last - first) * fraction;
@@ -122,8 +157,8 @@ export function SeriesChart({
     <div
       className="market-chart"
       role="group"
-      tabIndex={0}
-      aria-label={`${name} on ${dateLabel.format(time)}: ${format(value)}. Use arrow keys to inspect historical points.`}
+      tabIndex={hasSeries ? 0 : undefined}
+      aria-label={`${name} on ${readout} UTC: ${format(value)}.${hasSeries ? ' Use arrow keys to inspect historical points.' : ''}`}
       onKeyDown={(event) => {
         const next = {
           ArrowLeft: index - 1,
@@ -138,7 +173,7 @@ export function SeriesChart({
       }}
     >
       <div className="chart-readout">
-        <span>{dateLabel.format(time)} UTC</span>
+        <span>{readout} UTC</span>
         <strong>{format(value)}</strong>
       </div>
       <svg
@@ -149,6 +184,7 @@ export function SeriesChart({
           if (event.pointerType === 'mouse') inspect(event);
         }}
         onPointerDown={inspect}
+        onPointerLeave={() => setActive(null)}
       >
         <defs>
           <linearGradient id={gradient} x2="0" y2="1">
@@ -160,18 +196,25 @@ export function SeriesChart({
           <g key={tick}>
             <line
               className="holder-grid"
-              x1="58"
-              x2="600"
+              x1={chartLeft}
+              x2={chartRight}
               y1={y(tick)}
               y2={y(tick)}
             />
-            <text x="52" y={y(tick) + 4} textAnchor="end">
-              {format(tick)}
+            <text x={chartLeft - 6} y={y(tick) + 4} textAnchor="end">
+              {formatTick(tick)}
             </text>
           </g>
         ))}
-        <path d={`${line} L600 170 H58Z`} fill={`url(#${gradient})`} />
-        <path d={line} className="holder-line" />
+        {hasSeries && (
+          <>
+            <path
+              d={`${line} L${chartRight} 170 H${chartLeft}Z`}
+              fill={`url(#${gradient})`}
+            />
+            <path d={line} className="holder-line" />
+          </>
+        )}
         <line
           className="holder-guide"
           x1={x(time)}
@@ -180,13 +223,26 @@ export function SeriesChart({
           y2="170"
         />
         <circle className="holder-dot" cx={x(time)} cy={y(value)} r="4" />
-        <text x="58" y="193">
-          {dateLabel.format(first)}
-        </text>
-        <text x="600" y="193" textAnchor="end">
-          {dateLabel.format(last)}
-        </text>
+        {hasSeries ? (
+          <>
+            <text x={chartLeft} y="193">
+              {axisDate(first)}
+            </text>
+            <text x={chartRight} y="193" textAnchor="end">
+              {axisDate(last)}
+            </text>
+          </>
+        ) : (
+          <text x={x(time)} y="193" textAnchor="middle">
+            {axisDate(time)}
+          </text>
+        )}
       </svg>
+      {!hasSeries && (
+        <p className="chart-coverage-note">
+          One recorded observation in this range.
+        </p>
+      )}
     </div>
   );
 }
@@ -286,7 +342,9 @@ function HolderSummary({ token }: { token: TokenProfile }) {
 }
 
 export function Overview({ token }: { token: TokenProfile }) {
-  const [days, setDays] = useState(30);
+  const [days, setDays] = useState<HistoryRange>(
+    token.source === 'GeckoTerminal' ? 1 : 30,
+  );
   const history = useMarket<History>({
     op: 'chart',
     token: token.id,
@@ -349,14 +407,14 @@ export function Overview({ token }: { token: TokenProfile }) {
               role="group"
               aria-label="Price chart period"
             >
-              {[7, 30, 90].map((range) => (
+              {historyRanges.map((range) => (
                 <button
                   type="button"
                   key={range}
                   aria-pressed={range === days}
                   onClick={() => setDays(range)}
                 >
-                  {range}D
+                  {range === 1 ? '24H' : range + 'D'}
                 </button>
               ))}
             </div>
@@ -366,8 +424,11 @@ export function Overview({ token }: { token: TokenProfile }) {
           ) : (
             <SeriesChart
               points={history.data?.points ?? []}
-              format={(value) => usd(value)}
+              format={usd}
+              formatTick={(value) => usd(value, true)}
               name={`${token.symbol} price`}
+              intervalMs={history.data?.intervalMs}
+              empty="CoinGecko has no recorded price history in this range."
             />
           )}
         </section>

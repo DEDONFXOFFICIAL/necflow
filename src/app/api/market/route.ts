@@ -8,7 +8,7 @@ import {
   MarketProblem,
   searchTokens,
 } from '../../../lib/coingecko';
-import { isTokenRef } from '../../../lib/market-types';
+import { historyRanges, isTokenRef } from '../../../lib/market-types';
 
 const read = (data: unknown, seconds = 180) =>
   Response.json(data, {
@@ -67,10 +67,11 @@ export async function GET(request: Request) {
       throw new MarketProblem(400, 'Invalid market request.');
     if (operation === 'token') return read(await getProfile(ref), 240);
     if (operation === 'holders') return read(await getHolders(ref), 900);
-    const days = Number(params.get('days') ?? 30);
-    if (![7, 30, 90].includes(days))
+    const requested = Number(params.get('days') ?? 30);
+    const days = historyRanges.find((range) => range === requested);
+    if (days === undefined)
       throw new MarketProblem(400, 'Invalid chart range.');
-    return read(await getHistory(ref, days), 600);
+    return read(await getHistory(ref, days), 120);
   } catch (error) {
     const failure =
       error instanceof MarketProblem

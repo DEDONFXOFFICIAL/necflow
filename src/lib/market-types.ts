@@ -31,7 +31,11 @@ export type TokenProfile = MarketAsset & {
 export type History = {
   points: [number, number][];
   source: string;
+  intervalMs?: number;
 };
+
+export const historyRanges = [1, 7, 30, 90] as const;
+export type HistoryRange = (typeof historyRanges)[number];
 
 export type HolderCoverage = {
   count: number | null;
@@ -115,6 +119,8 @@ const signed = new Intl.NumberFormat('en-US', {
 
 export function usd(value: number | null, compact = false) {
   if (value === null) return '—';
+  if (value !== 0 && Math.abs(value) < 1e-8)
+    return (value < 0 ? '-$' : '$') + Math.abs(value).toExponential(3);
   if (compact && Math.abs(value) >= 1_000) return compactUsd.format(value);
   return value !== 0 && Math.abs(value) < 1
     ? precise.format(value)

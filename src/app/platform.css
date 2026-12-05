@@ -739,6 +739,20 @@
 .market-chart .chart-readout {
   margin-top: 3px;
 }
+.price-panel .research-heading {
+  flex-wrap: wrap;
+}
+.price-panel .research-heading > div:not(.flow-filters) {
+  flex-basis: 185px;
+}
+.price-panel .flow-filters {
+  margin-left: auto;
+}
+.chart-coverage-note {
+  margin-top: 4px;
+  color: var(--muted);
+  font-size: 11px;
+}
 .token-brief > p,
 .evidence-summary > p {
   color: var(--secondary);

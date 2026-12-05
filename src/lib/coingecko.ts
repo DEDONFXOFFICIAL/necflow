@@ -5,6 +5,7 @@ import {
   type Asset,
   type DirectoryPage,
   type History,
+  type HistoryRange,
   type HolderCoverage,
   type LandingToken,
   type MarketAsset,
@@ -511,18 +512,125 @@ function sortedPoints(rows: [number, number][]) {
   ].sort((a, b) => a[0] - b[0]);
 }
 
+const dayMs = 86_400_000;
+const intervals = [
+  { unit: 'day', aggregate: 1, ms: dayMs, label: 'Daily' },
+  { unit: 'hour', aggregate: 4, ms: 14_400_000, label: '4-hour' },
+  { unit: 'hour', aggregate: 1, ms: 3_600_000, label: 'Hourly' },
+  { unit: 'minute', aggregate: 5, ms: 300_000, label: '5-minute' },
+  { unit: 'minute', aggregate: 1, ms: 60_000, label: '1-minute' },
+  { unit: 'second', aggregate: 15, ms: 15_000, label: '15-second' },
+] as const;
+type CandleInterval = (typeof intervals)[number];
+
+const getPricePools = unstable_cache(
+  async (address: string) => {
+    const pools = await upstream<{ data: Pool[] }>(
+      `/onchain/networks/solana/tokens/${address}/pools?include_inactive_source=true`,
+    );
+    return pools.data
+      .filter(({ attributes }) => isMint(attributes.address))
+      .slice(0, 3);
+  },
+  ['solana-price-pools-v1'],
+  { revalidate: 300 },
+);
+
+const getPoolCloses = unstable_cache(
+  async (
+    pool: string,
+    address: string,
+    interval: CandleInterval,
+    limit: number,
+  ) => {
+    const params = new URLSearchParams({
+      aggregate: String(interval.aggregate),
+      limit: String(limit),
+      currency: 'usd',
+      token: address,
+      include_empty_intervals: 'false',
+    });
+    const response = await upstream<{
+      data: {
+        attributes: {
+          ohlcv_list?: [number, number, number, number, number, number][];
+        };
+      };
+    }>(
+      `/onchain/networks/solana/pools/${pool}/ohlcv/${interval.unit}?${params}`,
+    );
+    return sortedPoints(
+      (response.data.attributes.ohlcv_list ?? []).map(([time, , , , close]) => [
+        time * 1_000,
+        close,
+      ]),
+    ).filter(([, price]) => price > 0);
+  },
+  ['solana-pool-closes-v1'],
+  { revalidate: 120 },
+);
+
+async function getOnchainHistory(
+  address: string,
+  days: HistoryRange,
+): Promise<History> {
+  const pools = await getPricePools(address).catch((error: unknown) => {
+    if (isMissing(error)) return [];
+    throw error;
+  });
+  const now = Date.now();
+  const window = days * dayMs;
+  let best: History = { points: [], source: 'GeckoTerminal' };
+  let attempts = 0;
+
+  for (const { attributes: pool } of pools) {
+    const age = now - Date.parse(pool.pool_created_at ?? '');
+    const span = age > 0 ? Math.min(window, age) : window;
+    const start =
+      span <= dayMs ? 3 : span <= 7 * dayMs ? 2 : span <= 30 * dayMs ? 1 : 0;
+    for (const interval of intervals.slice(start)) {
+      if (++attempts > 7) return best;
+      const limit = Math.min(1000, Math.ceil(window / interval.ms) + 1);
+      const closes = await getPoolCloses(
+        pool.address,
+        address,
+        interval,
+        limit,
+      ).catch((error: unknown) => {
+        if (isMissing(error)) return [];
+        throw error;
+      });
+      const points = closes.filter(
+        ([time]) => time <= now && time + interval.ms > now - window,
+      );
+      if (!points.length) break;
+      const history = {
+        points,
+        source: `GeckoTerminal · ${pool.name} · ${interval.label} closes`,
+        intervalMs: interval.ms,
+      };
+      if (points.length >= 2) return history;
+      best = history;
+    }
+  }
+  return best;
+}
+
 export const getHistory = unstable_cache(
-  async (ref: string, days: number): Promise<History> => {
+  async (ref: string, days: HistoryRange): Promise<History> => {
     const asset = await findListed(ref);
+    let listedHistory: History | undefined;
     if (asset) {
       try {
         const data = await upstream<{ prices?: [number, number][] }>(
           `/coins/${encodeURIComponent(asset.id)}/market_chart?vs_currency=usd&days=${days}`,
         );
-        return {
+        listedHistory = {
           points: sortedPoints(data.prices ?? []),
           source: 'CoinGecko USD aggregate',
         };
+        if (listedHistory.points.length >= 2 || !asset.address)
+          return listedHistory;
       } catch (error) {
         if (!asset.address || !isMissing(error)) throw error;
       }
@@ -530,36 +638,11 @@ export const getHistory = unstable_cache(
     const address = asset?.address ?? ref;
     if (!isMint(address))
       throw new MarketProblem(404, 'No covered Solana token was found.');
-    const pools = await upstream<{ data: Pool[] }>(
-      `/onchain/networks/solana/tokens/${address}/pools?page=1`,
-    ).catch((error: unknown) => {
-      if (isMissing(error)) return { data: [] };
-      throw error;
-    });
-    const pool = pools.data[0];
-    if (!pool || !isMint(pool.attributes.address))
-      return { points: [], source: 'GeckoTerminal' };
-    const data = await upstream<{
-      data: {
-        attributes: {
-          ohlcv_list?: [number, number, number, number, number, number][];
-        };
-      };
-    }>(
-      `/onchain/networks/solana/pools/${pool.attributes.address}/ohlcv/day?limit=${days}&currency=usd&token=${address}`,
-    );
-    return {
-      points: sortedPoints(
-        (data.data.attributes.ohlcv_list ?? []).map(([time, , , , close]) => [
-          time * 1_000,
-          close,
-        ]),
-      ),
-      source: `GeckoTerminal · ${pool.attributes.name} daily closes`,
-    };
+    const history = await getOnchainHistory(address, days);
+    return !history.points.length && listedHistory ? listedHistory : history;
   },
-  ['solana-price-history-v2'],
-  { revalidate: 1_200 },
+  ['solana-price-history-v3'],
+  { revalidate: 120 },
 );
 
 export const getHolders = unstable_cache(

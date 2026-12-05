@@ -309,7 +309,9 @@ export function Workspace({
               <DataStatus {...profile} />
             ))}
           <div className="research-content" key={section}>
-            {section === 'overview' && token && <Overview token={token} />}
+            {section === 'overview' && token && (
+              <Overview key={token.id} token={token} />
+            )}
             {section === 'migration-timeline' && (
               <>
                 {token && <EvidenceSummary token={token} />}
