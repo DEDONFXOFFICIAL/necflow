@@ -51,6 +51,7 @@ export function TokenSearch({
 
   function choose(token: Token) {
     dialog.current?.close();
+    trigger.current?.focus({ preventScroll: true });
     onSelect(token);
   }
 
@@ -83,7 +84,7 @@ export function TokenSearch({
         aria-labelledby="search-title"
         onClose={() => {
           setIsOpen(false);
-          trigger.current?.focus();
+          trigger.current?.focus({ preventScroll: true });
         }}
         onClick={(event) => {
           if (event.target === event.currentTarget) event.currentTarget.close();

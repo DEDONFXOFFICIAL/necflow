@@ -148,10 +148,9 @@ export function Workspace() {
 
   useEffect(() => {
     function syncHash() {
-      setView(
-        views.find(({ id }) => `#${id}` === window.location.hash)?.id ??
-          'overview',
-      );
+      const hash = window.location.hash;
+      const next = views.find(({ id }) => `#${id}` === hash);
+      if (next || !hash) setView(next?.id ?? 'overview');
     }
     syncHash();
     window.addEventListener('hashchange', syncHash);

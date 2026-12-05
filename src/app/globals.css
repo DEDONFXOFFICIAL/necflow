@@ -1251,6 +1251,16 @@ kbd {
   }
 }
 
+@media (max-width: 360px) {
+  .plot-origin .token-icon {
+    width: 17px;
+    height: 17px;
+  }
+  .plot-origin strong {
+    font-size: 9px;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .app *,
   .app *::before,
