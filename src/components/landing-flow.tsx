@@ -2,6 +2,37 @@
 
 import { Pause, Play } from 'lucide-react';
 import { useRef, useState } from 'react';
+import type { Kind, LandingToken } from '../lib/market-types';
+import { useLandingRiders, type LandingRider } from './use-landing-riders';
+
+const localTokens = {
+  SOL: ['solana', 'sol'],
+  USDC: ['usd-coin', 'stablecoins'],
+  USDG: ['global-dollar', 'stablecoins'],
+  JUP: ['jupiter-exchange-solana', 'tokens'],
+  BONK: ['bonk', 'tokens'],
+  PYTH: ['pyth-network', 'tokens'],
+  JTO: ['jito-governance-token', 'tokens'],
+  RAY: ['raydium', 'tokens'],
+  WIF: ['dogwifcoin', 'tokens'],
+  HNT: ['helium', 'tokens'],
+  ORCA: ['orca', 'tokens'],
+  POPCAT: ['popcat', 'tokens'],
+} satisfies Record<string, [string, Kind]>;
+
+function localToken(symbol: keyof typeof localTokens): LandingToken {
+  const [id, kind] = localTokens[symbol];
+  return {
+    id,
+    symbol,
+    kind,
+    logo: '/tokens/' + symbol.toLowerCase() + '.webp',
+  };
+}
+
+const fallback = (Object.keys(localTokens) as (keyof typeof localTokens)[]).map(
+  localToken,
+);
 
 // These shorter routes keep the riders at one-fifth of their previous travel speed.
 const tracks = [
@@ -10,8 +41,7 @@ const tracks = [
     duration: 102.1,
     riders: [
       { symbol: 'SOL', phase: 0.18, rest: [170, 175] },
-      { symbol: 'USDC', phase: 0.62, rest: [459, 265] },
-      { symbol: 'JUP', phase: 0.86, rest: [604, 153] },
+      { symbol: 'JUP', phase: 0.936, rest: [604, 153] },
     ],
   },
   {
@@ -19,7 +49,6 @@ const tracks = [
     duration: 108,
     riders: [
       { symbol: 'BONK', phase: 0.12, rest: [125, 401] },
-      { symbol: 'PYTH', phase: 0.29, rest: [232, 329] },
       { symbol: 'JTO', phase: 0.82, rest: [592, 427] },
     ],
   },
@@ -27,8 +56,7 @@ const tracks = [
     path: 'M35 264 C101 291 147 309 207 265 S321 244 385 306 C446 365 481 346 539 301 S647 258 716 267',
     duration: 109.6,
     riders: [
-      { symbol: 'RAY', phase: 0.12, rest: [120, 291] },
-      { symbol: 'USDG', phase: 0.4, rest: [317, 254] },
+      { symbol: 'USDG', phase: 0.35, rest: [285, 246] },
       { symbol: 'WIF', phase: 0.73, rest: [526, 311] },
     ],
   },
@@ -36,12 +64,21 @@ const tracks = [
     path: 'M45 462 C115 483 158 420 194 352 S274 309 385 306 C446 304 487 214 548 227 S641 342 713 314',
     duration: 133.1,
     riders: [
-      { symbol: 'HNT', phase: 0.08, rest: [107, 458] },
-      { symbol: 'ORCA', phase: 0.74, rest: [538, 226] },
-      { symbol: 'POPCAT', phase: 0.91, rest: [646, 303] },
+      { symbol: 'ORCA', phase: 0.23, rest: [178, 386] },
+      { symbol: 'POPCAT', phase: 0.87, rest: [646, 303] },
     ],
   },
-];
+] as const;
+
+const initialRiders: LandingRider[] = tracks.flatMap(
+  ({ duration, riders }, track) =>
+    riders.map(({ symbol, phase }) => ({
+      token: localToken(symbol),
+      track,
+      duration,
+      startsAt: -duration * phase,
+    })),
+);
 
 const branches = [
   'M66 192 C128 180 166 254 207 265',
@@ -63,14 +100,15 @@ const junctions = [
   [558, 421],
 ];
 
-function TokenMarker({ symbol }: { symbol: string }) {
+function TokenMarker({ token }: { token: LandingToken }) {
+  const { symbol, logo } = token;
   return (
     <>
       <circle className="landing-token-halo" r="26" />
       <circle className="landing-token-ring" r="21" />
       {symbol === 'JTO' && <circle r="15" fill="#dedce6" />}
       <image
-        href={'/tokens/' + symbol.toLowerCase() + '.webp'}
+        href={logo}
         x="-15"
         y="-15"
         width="30"
@@ -78,7 +116,7 @@ function TokenMarker({ symbol }: { symbol: string }) {
         clipPath="url(#landing-token-crop)"
       />
       <text className="landing-token-label" x="0" y="39">
-        {symbol}
+        {symbol.length > 10 ? symbol.slice(0, 9) + '…' : symbol}
       </text>
     </>
   );
@@ -87,6 +125,7 @@ function TokenMarker({ symbol }: { symbol: string }) {
 export function LandingFlow() {
   const artwork = useRef<SVGSVGElement>(null);
   const [paused, setPaused] = useState(false);
+  const riders = useLandingRiders(artwork, initialRiders, fallback, paused);
 
   function toggleMotion() {
     if (paused) artwork.current?.unpauseAnimations();
@@ -109,7 +148,7 @@ export function LandingFlow() {
           </radialGradient>
           <radialGradient id="landing-core">
             <stop stopColor="var(--landing-core-light)" />
-            <stop offset="1" stopColor="var(--surface-solid)" />
+            <stop offset="1" stopColor="var(--landing-core-surface)" />
           </radialGradient>
           <linearGradient id="landing-trail">
             <stop stopColor="var(--accent)" stopOpacity="0" />
@@ -182,38 +221,36 @@ export function LandingFlow() {
           ))}
         </g>
         <g className="landing-token-motion">
-          {tracks.flatMap(({ duration, riders }, index) =>
-            riders.map(({ symbol, phase }) => {
-              const dur = duration + 's';
-              const begin = -(duration * phase) + 's';
-              return (
-                <g key={symbol} data-rider={symbol}>
-                  <TokenMarker symbol={symbol} />
-                  <animateMotion
-                    dur={dur}
-                    begin={begin}
-                    repeatCount="indefinite"
-                  >
-                    <mpath href={'#landing-track-' + index} />
-                  </animateMotion>
-                  <animate
-                    attributeName="opacity"
-                    values="0;1;1;0"
-                    keyTimes="0;0.055;0.945;1"
-                    dur={dur}
-                    begin={begin}
-                    repeatCount="indefinite"
-                  />
-                </g>
-              );
-            }),
-          )}
+          {riders.map(({ token, track, duration, startsAt }, slot) => {
+            const dur = duration + 's';
+            const begin = startsAt + 's';
+            return (
+              <g
+                key={slot + ':' + startsAt}
+                data-rider={token.symbol}
+                data-token={token.id}
+                opacity="0"
+              >
+                <TokenMarker token={token} />
+                <animateMotion dur={dur} begin={begin}>
+                  <mpath href={'#landing-track-' + track} />
+                </animateMotion>
+                <animate
+                  attributeName="opacity"
+                  values="0;1;1;0"
+                  keyTimes="0;0.055;0.945;1"
+                  dur={dur}
+                  begin={begin}
+                />
+              </g>
+            );
+          })}
         </g>
         <g className="landing-token-still">
           {tracks.flatMap(({ riders }) =>
             riders.map(({ symbol, rest: [x, y] }) => (
               <g key={symbol} transform={'translate(' + x + ' ' + y + ')'}>
-                <TokenMarker symbol={symbol} />
+                <TokenMarker token={localToken(symbol)} />
               </g>
             )),
           )}

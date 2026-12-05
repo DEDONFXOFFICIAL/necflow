@@ -117,10 +117,11 @@
   height: 17px;
 }
 .landing-art {
+  --landing-core-surface: #242329;
   --landing-core-light: color-mix(
     in srgb,
-    var(--surface-solid) 78%,
-    var(--accent)
+    var(--landing-core-surface) 78%,
+    #ffdb46
   );
   position: relative;
   width: 110%;

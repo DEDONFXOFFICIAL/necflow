@@ -6,6 +6,7 @@ import {
   type DirectoryPage,
   type History,
   type HolderCoverage,
+  type LandingToken,
   type MarketAsset,
   type PoolSignal,
   type TokenProfile,
@@ -528,6 +529,50 @@ export async function getDirectory(
     universe: catalog.length,
   };
 }
+
+export const getLandingTokens = unstable_cache(
+  async (): Promise<LandingToken[]> => {
+    const featured = [
+      'solana',
+      'usd-coin',
+      'global-dollar',
+      'jupiter-exchange-solana',
+      'raydium',
+      'jito-governance-token',
+      'pyth-network',
+      'orca',
+    ];
+    const [listed, memes, coreTokens] = await Promise.all([
+      index(),
+      upstream<MarketRow[]>(
+        '/coins/markets?vs_currency=usd&category=solana-meme-coins&order=market_cap_desc&per_page=100',
+      ),
+      upstream<MarketRow[]>(
+        '/coins/markets?vs_currency=usd&ids=' + featured.join(','),
+      ),
+    ]);
+    const solana = new Map(listed.map((asset) => [asset.id, asset]));
+    const eligibleMemes = memes.filter(
+      (row) => solana.get(row.id)?.kind === 'tokens',
+    );
+    const symbols = new Map<string, LandingToken>();
+    for (const row of [...coreTokens, ...eligibleMemes]) {
+      const asset = solana.get(row.id);
+      const image = logo(row.image);
+      if (!asset || !image || symbols.has(asset.symbol)) continue;
+      symbols.set(asset.symbol, {
+        id: asset.id,
+        symbol: asset.symbol,
+        kind: asset.kind,
+        logo: image,
+      });
+      if (symbols.size === 50) break;
+    }
+    return [...symbols.values()];
+  },
+  ['solana-landing-tokens-v1'],
+  { revalidate: 21_600 },
+);
 
 export const getRadar = unstable_cache(
   async (page: number): Promise<PoolSignal[]> => {

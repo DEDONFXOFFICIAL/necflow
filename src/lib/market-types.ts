@@ -8,6 +8,10 @@ export type Asset = {
   address: string | null;
 };
 
+export type LandingToken = Pick<Asset, 'id' | 'symbol' | 'kind'> & {
+  logo: string;
+};
+
 export type MarketAsset = Asset & {
   price: number | null;
   cap: number | null;

@@ -2,6 +2,7 @@ import {
   getDirectory,
   getHistory,
   getHolders,
+  getLandingTokens,
   getProfile,
   getRadar,
   MarketProblem,
@@ -57,6 +58,8 @@ export async function GET(request: Request) {
     }
     if (operation === 'radar')
       return read(await getRadar(pageNumber(params.get('page'), 3)), 180);
+    if (operation === 'landing-tokens')
+      return read(await getLandingTokens(), 21_600);
     if (
       !['token', 'chart', 'holders'].includes(operation ?? '') ||
       !isTokenRef(ref)
