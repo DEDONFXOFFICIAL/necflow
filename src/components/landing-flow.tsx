@@ -34,50 +34,60 @@ const fallback = (Object.keys(localTokens) as (keyof typeof localTokens)[]).map(
   localToken,
 );
 
-// These shorter routes keep the riders at one-fifth of their previous travel speed.
+// Hub windows cover each path within 75 SVG units of the center, including the token halo.
 const tracks = [
   {
     path: 'M42 151 C103 111 149 143 195 206 S282 285 385 306 C465 323 471 187 550 167 S661 132 713 156',
     duration: 102.1,
-    riders: [
-      { symbol: 'SOL', phase: 0.18, rest: [170, 175] },
-      { symbol: 'JUP', phase: 0.936, rest: [604, 153] },
-    ],
+    hubWindow: [42.1, 62],
+    seed: { symbol: 'JUP', entersHubAt: -19.3, rest: [604, 153] },
   },
   {
     path: 'M38 392 C112 439 148 379 194 352 S290 283 385 306 C478 331 487 407 558 421 S662 432 711 374',
     duration: 108,
-    riders: [
-      { symbol: 'BONK', phase: 0.12, rest: [125, 401] },
-      { symbol: 'JTO', phase: 0.82, rest: [592, 427] },
-    ],
+    hubWindow: [43.1, 64.5],
+    seed: { symbol: 'BONK', entersHubAt: 24.5, rest: [125, 401] },
   },
   {
     path: 'M35 264 C101 291 147 309 207 265 S321 244 385 306 C446 365 481 346 539 301 S647 258 716 267',
     duration: 109.6,
-    riders: [
-      { symbol: 'USDG', phase: 0.35, rest: [285, 246] },
-      { symbol: 'WIF', phase: 0.73, rest: [526, 311] },
-    ],
+    hubWindow: [45.4, 67.7],
+    seed: { symbol: 'USDG', entersHubAt: 1.4, rest: [285, 246] },
   },
   {
     path: 'M45 462 C115 483 158 420 194 352 S274 309 385 306 C446 304 487 214 548 227 S641 342 713 314',
     duration: 133.1,
-    riders: [
-      { symbol: 'ORCA', phase: 0.23, rest: [178, 386] },
-      { symbol: 'POPCAT', phase: 0.87, rest: [646, 303] },
-    ],
+    hubWindow: [56.5, 81.9],
+    seed: { symbol: 'POPCAT', entersHubAt: -70.5, rest: [646, 303] },
+  },
+  {
+    path: 'M43 203 C125 225 164 176 231 212 S289 275 385 306 C473 337 502 204 548 167 S641 104 710 118',
+    duration: 112,
+    hubWindow: [42.7, 64.9],
+    seed: { symbol: 'SOL', entersHubAt: 46.7, rest: [148, 205] },
+  },
+  {
+    path: 'M40 321 C131 282 166 350 231 328 S302 282 385 306 C478 333 471 390 536 413 S655 475 710 426',
+    duration: 112,
+    hubWindow: [43.1, 66.3],
+    seed: { symbol: 'JTO', entersHubAt: -44.3, rest: [630, 440] },
+  },
+  {
+    path: 'M41 427 C109 435 147 335 213 346 S298 366 385 306 C470 247 486 292 553 264 S645 199 712 207',
+    duration: 114,
+    hubWindow: [47.7, 71.3],
+    seed: { symbol: 'WIF', entersHubAt: 69.8, rest: [593, 249] },
   },
 ] as const;
 
-const initialRiders: LandingRider[] = tracks.flatMap(
-  ({ duration, riders }, track) =>
-    riders.map(({ symbol, phase }) => ({
-      token: localToken(symbol),
-      track,
-      duration,
-      startsAt: -duration * phase,
-    })),
+const initialRiders: LandingRider[] = tracks.map(
+  ({ duration, hubWindow, seed }, track) => ({
+    token: localToken(seed.symbol),
+    track,
+    duration,
+    hubWindow,
+    startsAt: seed.entersHubAt - hubWindow[0],
+  }),
 );
 
 const branches = [
@@ -179,7 +189,7 @@ export function LandingFlow() {
         <g className="landing-filaments">
           {tracks.map(({ path }, index) => (
             <g key={path}>
-              {[-19, -11, -5, 5, 11, 19].map((offset) => (
+              {[-13, -5, 5, 13].map((offset) => (
                 <use
                   key={offset}
                   href={'#landing-track-' + index}
@@ -247,12 +257,17 @@ export function LandingFlow() {
           })}
         </g>
         <g className="landing-token-still">
-          {tracks.flatMap(({ riders }) =>
-            riders.map(({ symbol, rest: [x, y] }) => (
+          {tracks.map(
+            ({
+              seed: {
+                symbol,
+                rest: [x, y],
+              },
+            }) => (
               <g key={symbol} transform={'translate(' + x + ' ' + y + ')'}>
                 <TokenMarker token={localToken(symbol)} />
               </g>
-            )),
+            ),
           )}
         </g>
         <g className="landing-core" transform="translate(385 306)">

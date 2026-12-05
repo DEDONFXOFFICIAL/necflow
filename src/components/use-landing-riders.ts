@@ -8,10 +8,34 @@ export type LandingRider = {
   token: LandingToken;
   track: number;
   duration: number;
+  hubWindow: readonly [entry: number, exit: number];
   startsAt: number;
 };
 
 const endsAt = (rider: LandingRider) => rider.startsAt + rider.duration;
+const hubGap = 0.65;
+
+function reserveHub(
+  rider: LandingRider,
+  active: readonly LandingRider[],
+  earliest: number,
+) {
+  const [entry, exit] = rider.hubWindow;
+  const reserved = active
+    .map(({ startsAt, hubWindow: [inTime, outTime] }) => ({
+      entry: startsAt + inTime,
+      exit: startsAt + outTime,
+    }))
+    .sort((a, b) => a.entry - b.entry);
+
+  let start = earliest;
+  for (const window of reserved) {
+    if (start + exit + hubGap <= window.entry) break;
+    if (start + entry < window.exit + hubGap)
+      start = window.exit + hubGap - entry;
+  }
+  return start;
+}
 
 function chooseToken(
   pool: readonly LandingToken[],
@@ -68,13 +92,8 @@ export function useLandingRiders(
         const token = chooseToken(pool, active, lastUsed.current);
         if (!token) continue;
 
-        const laneStarts = active
-          .filter((slot) => slot.track === rider.track)
-          .map((slot) => slot.startsAt + rider.duration / 4);
-        const startsAt = Math.max(
-          now + 2.5 + Math.random() * 4.5,
-          ...laneStarts,
-        );
+        const earliest = now + 2.5 + Math.random() * 4.5;
+        const startsAt = reserveHub(rider, active, earliest);
         lastUsed.current.set(token.id, ++turn.current);
         slots[i] = { ...rider, token, startsAt };
         changed = true;
