@@ -20,7 +20,7 @@ Use the standard **Next.js** framework preset with automatic output detection. N
 ## Data and evidence
 
 - `/api/market` exposes an allowlisted same-origin interface for search, token metadata, prices, holders, a paginated market directory, and trending pools. Next.js caches normalized responses and Vercel can serve cached public data. The proxy returns a `429` with `Retry-After` when CoinGecko limits requests.
-- The directory targets the 500 highest-cap CoinGecko Solana ecosystem listings with a Solana mint, plus native SOL. Contract search also checks CoinGecko Onchain for mints outside the directory.
+- The market directory targets 500 Solana listings. Token search checks the full CoinGecko Solana listing index and [CoinGecko Onchain](https://docs.coingecko.com/reference/search-pools) for names and tickers. A Solana mint address lets CoinGecko look up an exact token directly. Market statistics and holder information depend on provider coverage.
 - The landing animation rotates through up to 50 CoinGecko listings, drawn mainly from its Solana meme coin category. The paths are illustrative.
 - Holder counts are holding addresses. Coverage varies by mint. Historical holder data is shown only when CoinGecko supplies it. Access to the historical holder API depends on the configured plan.
 - Radar ranks observed GeckoTerminal pools and reports trading activity. These signals do not identify migrating funds or wallet cohorts. The separate Timeline sandbox contains labeled illustrative routes, amounts, and shares. There is currently no verified transaction-linked migration or retention dataset.

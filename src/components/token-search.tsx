@@ -3,7 +3,7 @@
 import { ArrowUpRight, Search } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
-import { workspaceUrl, type Asset } from '../lib/market-types';
+import { isMint, workspaceUrl, type Asset } from '../lib/market-types';
 import { marketRequest, useMarket } from './use-market';
 import { TokenIcon } from './tokens';
 
@@ -24,7 +24,7 @@ export function TokenSearch({ prominent = false }: { prominent?: boolean }) {
   const [pending, setPending] = useState(false);
   const term = query.trim();
   const search = useMarket<Asset[]>(
-    open && debounced ? { op: 'search', q: debounced } : null,
+    open && debounced.length >= 2 ? { op: 'search', q: debounced } : null,
   );
   const results =
     immediate?.query === term && immediate.results
@@ -41,7 +41,10 @@ export function TokenSearch({ prominent = false }: { prominent?: boolean }) {
   const expanded = open && !!term;
 
   useEffect(() => {
-    const timer = window.setTimeout(() => setDebounced(term), 330);
+    const timer = window.setTimeout(
+      () => setDebounced(term),
+      isMint(term) ? 0 : 420,
+    );
     return () => window.clearTimeout(timer);
   }, [term]);
 
@@ -138,6 +141,9 @@ export function TokenSearch({ prominent = false }: { prominent?: boolean }) {
               : 'Name, symbol or Solana address'
           }
           autoComplete="off"
+          autoCapitalize="none"
+          autoCorrect="off"
+          spellCheck={false}
           maxLength={100}
           onFocus={() => setOpen(true)}
           onChange={(event) => {
@@ -193,6 +199,11 @@ export function TokenSearch({ prominent = false }: { prominent?: boolean }) {
                     <strong>{asset.symbol}</strong>
                     <small>{asset.name}</small>
                   </span>
+                  {asset.address && (
+                    <code title={asset.address}>
+                      {asset.address.slice(0, 4)}…{asset.address.slice(-4)}
+                    </code>
+                  )}
                   <ArrowUpRight size={15} aria-hidden="true" />
                 </li>
               ))}
@@ -200,9 +211,13 @@ export function TokenSearch({ prominent = false }: { prominent?: boolean }) {
           ) : (
             <p role="status">
               {error ??
-                (pending || search.loading || !results
-                  ? 'Searching CoinGecko…'
-                  : 'No covered Solana token matched this search.')}
+                (term.length < 2 && !pending && !results
+                  ? 'Press Enter or type another character.'
+                  : pending || search.loading || !results
+                    ? 'Searching CoinGecko…'
+                    : isMint(term)
+                      ? 'CoinGecko has no coverage for this Solana mint yet.'
+                      : 'No matching Solana token. Try its mint address.')}
             </p>
           )}
         </div>

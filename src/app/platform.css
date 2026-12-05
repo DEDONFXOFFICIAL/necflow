@@ -422,6 +422,11 @@
 .live-results li > svg {
   color: var(--accent-ink);
 }
+.live-results li > code {
+  color: var(--muted);
+  font: 10px var(--mono);
+  white-space: nowrap;
+}
 
 .workspace-app {
   display: grid;
@@ -824,6 +829,10 @@
 }
 .discovery-controls .catalog-sort {
   margin-left: 0;
+}
+.discovery-controls .live-search {
+  width: auto;
+  flex: 1 1 265px;
 }
 .catalog-row-link {
   display: flex;

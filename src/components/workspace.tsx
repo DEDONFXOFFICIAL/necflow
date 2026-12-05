@@ -293,7 +293,7 @@ export function Workspace({
           <span className="network-pill">
             <SolanaMark /> Solana
           </span>
-          <TokenSearch key={section} />
+          {section !== 'token-explorer' && <TokenSearch key={section} />}
           <ThemeToggle />
         </header>
         <main className="workspace-main" id="workspace-main" tabIndex={-1}>

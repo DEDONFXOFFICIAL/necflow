@@ -8,9 +8,8 @@ import {
   ChevronRight,
   Compass,
   Radar,
-  Search,
 } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import {
   changePercent,
   number,
@@ -20,6 +19,7 @@ import {
   type PoolSignal,
 } from '../lib/market-types';
 import { DataStatus } from './market-analysis';
+import { TokenSearch } from './token-search';
 import { TokenIcon } from './tokens';
 import { useMarket } from './use-market';
 
@@ -58,21 +58,15 @@ function Pager({
 }
 
 export function TokenExplorer() {
-  const [query, setQuery] = useState('');
-  const [q, setQ] = useState('');
   const [kind, setKind] = useState('all');
   const [sort, setSort] = useState('cap');
   const [page, setPage] = useState(1);
-  useEffect(() => {
-    const timer = setTimeout(() => setQ(query.trim()), 280);
-    return () => clearTimeout(timer);
-  }, [query]);
-  const pendingQuery = query.trim() !== q;
-  const state = useMarket<DirectoryPage>(
-    pendingQuery
-      ? null
-      : { op: 'directory', q, kind, sort, page: String(page) },
-  );
+  const state = useMarket<DirectoryPage>({
+    op: 'directory',
+    kind,
+    sort,
+    page: String(page),
+  });
   const data = state.data;
 
   return (
@@ -85,25 +79,13 @@ export function TokenExplorer() {
           <h2>Solana market directory</h2>
           <p>
             {data
-              ? `${number.format(data.universe)} covered tokens · CoinGecko USD markets`
+              ? `${number.format(data.universe)} market listings · CoinGecko USD markets`
               : 'CoinGecko USD markets'}
           </p>
         </div>
       </div>
       <div className="discovery-controls">
-        <label className="catalog-search">
-          <Search size={16} aria-hidden="true" />
-          <input
-            aria-label="Filter token directory"
-            placeholder="Filter name, ticker or mint"
-            maxLength={100}
-            value={query}
-            onChange={(event) => {
-              setQuery(event.target.value);
-              setPage(1);
-            }}
-          />
-        </label>
+        <TokenSearch />
         <label className="catalog-sort">
           Category{' '}
           <select
@@ -136,8 +118,8 @@ export function TokenExplorer() {
           </select>
         </label>
       </div>
-      {pendingQuery || state.loading || state.error ? (
-        <DataStatus {...state} loading={pendingQuery || state.loading} />
+      {state.loading || state.error ? (
+        <DataStatus {...state} />
       ) : data?.rows.length ? (
         <>
           <table className="catalog-table live-table">
@@ -194,7 +176,7 @@ export function TokenExplorer() {
           </div>
         </>
       ) : (
-        <DataStatus empty="No tokens in the market directory match these filters. Global token search checks additional CoinGecko coverage." />
+        <DataStatus empty="No market listings match these filters." />
       )}
     </section>
   );

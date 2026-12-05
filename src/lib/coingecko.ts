@@ -143,10 +143,10 @@ function logo(value: unknown) {
   return undefined;
 }
 
-function kind(id: string, categories: string[] = []) {
+function kind(id: string, categories?: string[] | null) {
   if (id === 'solana') return 'sol' as const;
   return stableIds.has(id) ||
-    categories.some((category) => /stablecoin/i.test(category))
+    categories?.some((category) => /stablecoin/i.test(category))
     ? ('stablecoins' as const)
     : ('tokens' as const);
 }
@@ -200,6 +200,7 @@ type OnchainAsset = {
   volume_usd?: { h24?: string };
   total_supply?: string;
   description?: string;
+  categories?: string[];
   holders?: { count?: number; distribution_percentage?: { top_10?: number } };
 };
 type Pool = {
@@ -240,24 +241,96 @@ const index = unstable_cache(
 function fromOnchain(row: OnchainAsset): Asset {
   return {
     id: row.address,
-    name: row.name,
-    symbol: row.symbol.toUpperCase(),
-    kind: kind(row.coingecko_coin_id ?? row.address),
+    name: row.name?.trim() || 'Solana token',
+    symbol: row.symbol?.trim().toUpperCase() || row.address.slice(0, 6),
+    kind: kind(row.coingecko_coin_id ?? row.address, row.categories),
     address: row.address,
     logo: logo(row.image_url),
   };
 }
 
-const onchainAsset = unstable_cache(
-  async (address: string) => {
-    const result = await upstream<{ data: { attributes: OnchainAsset } }>(
-      `/onchain/networks/solana/tokens/${address}`,
+function missingToken() {
+  return new MarketProblem(
+    404,
+    'CoinGecko has no coverage for this Solana mint yet.',
+  );
+}
+
+function isMissing(error: unknown) {
+  return error instanceof MarketProblem && error.status === 404;
+}
+
+async function findListed(ref: string) {
+  try {
+    return (await index()).find(
+      (asset) => asset.id === ref || asset.address === ref,
     );
-    return result.data.attributes;
-  },
+  } catch (error) {
+    if (!isMint(ref) || !(error instanceof MarketProblem)) throw error;
+    // A mint lookup can still use CoinGecko Onchain if the listing feed fails.
+    return undefined;
+  }
+}
+
+async function onchainToken(address: string, suffix = '') {
+  const result = await upstream<{ data?: { attributes?: OnchainAsset } }>(
+    `/onchain/networks/solana/tokens/${address}${suffix}`,
+  );
+  const asset = result.data?.attributes;
+  if (asset?.address !== address) throw missingToken();
+  return asset;
+}
+
+const onchainAsset = unstable_cache(
+  (address: string) => onchainToken(address),
   ['solana-mint-v1'],
   { revalidate: 300 },
 );
+
+const onchainInfo = unstable_cache(
+  (address: string) => onchainToken(address, '/info'),
+  ['solana-mint-info-v1'],
+  { revalidate: 900 },
+);
+
+async function lookupOnchain(address: string) {
+  const [market, info] = await Promise.allSettled([
+    onchainAsset(address),
+    onchainInfo(address),
+  ]);
+  const prices = market.status === 'fulfilled' ? market.value : undefined;
+  const details = info.status === 'fulfilled' ? info.value : undefined;
+  const asset = details ?? prices;
+  if (!asset) {
+    if (market.status === 'rejected' && !isMissing(market.reason))
+      throw market.reason;
+    if (info.status === 'rejected' && !isMissing(info.reason))
+      throw info.reason;
+    throw missingToken();
+  }
+  const token = {
+    ...fromOnchain(asset),
+    logo: logo(details?.image_url) ?? logo(prices?.image_url),
+  };
+  return { token, prices, details };
+}
+
+async function getOnchainProfile(address: string): Promise<TokenProfile> {
+  const { token, prices, details } = await lookupOnchain(address);
+  return {
+    ...token,
+    price: numeric(prices?.price_usd),
+    cap: numeric(prices?.market_cap_usd),
+    volume: numeric(prices?.volume_usd?.h24),
+    change: null,
+    updated: null,
+    rank: null,
+    supply: null,
+    description: description(details?.description ?? prices?.description),
+    source: 'GeckoTerminal',
+    sourceUrl: `https://www.geckoterminal.com/solana/tokens/${address}`,
+  };
+}
 
 const directory = unstable_cache(
   async () => {
@@ -289,19 +362,49 @@ const directory = unstable_cache(
   { revalidate: 900 },
 );
 
+const searchOnchain = unstable_cache(
+  async (query: string): Promise<Asset[]> => {
+    const params = new URLSearchParams({
+      query,
+      network: 'solana',
+      include: 'base_token,quote_token',
+    });
+    const result = await upstream<{ included?: Included[] }>(
+      '/onchain/search/pools?' + params,
+    );
+    return (result.included ?? []).flatMap(({ id, type, attributes }) =>
+      type === 'token' &&
+      id === 'solana_' + attributes.address &&
+      isMint(attributes.address)
+        ? [fromOnchain(attributes)]
+        : [],
+    );
+  },
+  ['solana-onchain-search-v1'],
+  { revalidate: 300 },
+);
+
+function searchText(value: string) {
+  return value.trim().replace(/^\$/, '').replace(/\s+/g, ' ').toLowerCase();
+}
+
 export async function searchTokens(query: string): Promise<Asset[]> {
-  const assets = await index();
   if (isMint(query)) {
-    const known = assets.find((asset) => asset.address === query);
+    const known = await findListed(query);
     if (known) return [known];
     try {
-      return [fromOnchain(await onchainAsset(query))];
+      return [(await lookupOnchain(query)).token];
     } catch (error) {
-      if (error instanceof MarketProblem && error.status === 404) return [];
+      if (isMissing(error)) return [];
       throw error;
     }
   }
-  const term = query.toLowerCase();
+  const term = searchText(query);
+  if (!term) return [];
+  const [listed, onchain] = await Promise.allSettled([
+    index(),
+    searchOnchain(term),
+  ]);
   const preferred = [
     'solana',
     'bonk',
@@ -312,57 +415,70 @@ export async function searchTokens(query: string): Promise<Asset[]> {
     'jito-governance-token',
     'dogwifcoin',
   ];
-  const score = (row: Asset) =>
-    row.symbol.toLowerCase() === term
-      ? 0
-      : row.name.toLowerCase() === term || row.id === term
-        ? 1
-        : row.name.toLowerCase().startsWith(term) ||
-            row.symbol.toLowerCase().startsWith(term)
-          ? 2
-          : 3;
-  const rank = (id: string) =>
-    preferred.includes(id) ? preferred.indexOf(id) : preferred.length;
-  return assets
-    .filter((row) =>
-      `${row.name} ${row.symbol} ${row.id}`.toLowerCase().includes(term),
+  function score(row: Asset) {
+    const symbol = searchText(row.symbol);
+    const name = searchText(row.name);
+    if (symbol === term) return 0;
+    if (name === term || (row.id !== row.address && row.id === term)) return 1;
+    if (name.startsWith(term) || symbol.startsWith(term)) return 2;
+    if (
+      name.includes(term) ||
+      symbol.includes(term) ||
+      (row.id !== row.address && row.id.includes(term))
     )
+      return 3;
+    return Infinity;
+  }
+
+  const matches = new Map<string, Asset>();
+  for (const feed of [listed, onchain]) {
+    if (feed.status !== 'fulfilled') continue;
+    for (const asset of feed.value) {
+      if (!Number.isFinite(score(asset))) continue;
+      const key = asset.address ?? asset.id;
+      const existing = matches.get(key);
+      matches.set(
+        key,
+        existing ? { ...existing, logo: existing.logo ?? asset.logo } : asset,
+      );
+    }
+  }
+  if (!matches.size) {
+    if (onchain.status === 'rejected') throw onchain.reason;
+    if (listed.status === 'rejected') throw listed.reason;
+  }
+  const rank = (id: string) => {
+    const position = preferred.indexOf(id);
+    return position < 0 ? preferred.length : position;
+  };
+  return [...matches.values()]
     .sort(
       (a, b) =>
         score(a) - score(b) ||
         rank(a.id) - rank(b.id) ||
-        a.name.localeCompare(b.name),
+        Number(a.id === a.address) - Number(b.id === b.address),
     )
     .slice(0, 10);
 }
 
 export const getProfile = unstable_cache(
   async (ref: string): Promise<TokenProfile> => {
-    const assets = await index();
-    const listed = assets.find(
-      (asset) => asset.id === ref || asset.address === ref,
-    );
+    const listed = await findListed(ref);
     if (!listed) {
       if (!isMint(ref))
         throw new MarketProblem(404, 'No covered Solana token was found.');
-      const row = await onchainAsset(ref);
-      return {
-        ...fromOnchain(row),
-        price: numeric(row.price_usd),
-        cap: numeric(row.market_cap_usd),
-        volume: numeric(row.volume_usd?.h24),
-        change: null,
-        updated: null,
-        rank: null,
-        supply: null,
-        description: description(row.description),
-        source: 'GeckoTerminal',
-        sourceUrl: `https://www.geckoterminal.com/solana/tokens/${ref}`,
-      };
+      return getOnchainProfile(ref);
     }
-    const row = await upstream<Coin>(
-      `/coins/${encodeURIComponent(listed.id)}?localization=false&tickers=false&market_data=true&community_data=false&developer_data=false&sparkline=false`,
-    );
+    let row: Coin;
+    try {
+      row = await upstream<Coin>(
+        `/coins/${encodeURIComponent(listed.id)}?localization=false&tickers=false&market_data=true&community_data=false&developer_data=false&sparkline=false`,
+      );
+    } catch (error) {
+      if (listed.address && isMissing(error))
+        return getOnchainProfile(listed.address);
+      throw error;
+    }
     const data = row.market_data;
     return {
       ...listed,
@@ -380,7 +496,7 @@ export const getProfile = unstable_cache(
       sourceUrl: `https://www.coingecko.com/en/coins/${encodeURIComponent(listed.id)}`,
     };
   },
-  ['solana-profile-v1'],
+  ['solana-profile-v2'],
   { revalidate: 300 },
 );
 
@@ -397,23 +513,29 @@ function sortedPoints(rows: [number, number][]) {
 
 export const getHistory = unstable_cache(
   async (ref: string, days: number): Promise<History> => {
-    const asset = (await index()).find(
-      (entry) => entry.id === ref || entry.address === ref,
-    );
+    const asset = await findListed(ref);
     if (asset) {
-      const data = await upstream<{ prices?: [number, number][] }>(
-        `/coins/${encodeURIComponent(asset.id)}/market_chart?vs_currency=usd&days=${days}`,
-      );
-      return {
-        points: sortedPoints(data.prices ?? []),
-        source: 'CoinGecko USD aggregate',
-      };
+      try {
+        const data = await upstream<{ prices?: [number, number][] }>(
+          `/coins/${encodeURIComponent(asset.id)}/market_chart?vs_currency=usd&days=${days}`,
+        );
+        return {
+          points: sortedPoints(data.prices ?? []),
+          source: 'CoinGecko USD aggregate',
+        };
+      } catch (error) {
+        if (!asset.address || !isMissing(error)) throw error;
+      }
     }
-    if (!isMint(ref))
+    const address = asset?.address ?? ref;
+    if (!isMint(address))
       throw new MarketProblem(404, 'No covered Solana token was found.');
     const pools = await upstream<{ data: Pool[] }>(
-      `/onchain/networks/solana/tokens/${ref}/pools?page=1`,
-    );
+      `/onchain/networks/solana/tokens/${address}/pools?page=1`,
+    ).catch((error: unknown) => {
+      if (isMissing(error)) return { data: [] };
+      throw error;
+    });
     const pool = pools.data[0];
     if (!pool || !isMint(pool.attributes.address))
       return { points: [], source: 'GeckoTerminal' };
@@ -424,7 +546,7 @@ export const getHistory = unstable_cache(
         };
       };
     }>(
-      `/onchain/networks/solana/pools/${pool.attributes.address}/ohlcv/day?limit=${days}&currency=usd&token=${ref}`,
+      `/onchain/networks/solana/pools/${pool.attributes.address}/ohlcv/day?limit=${days}&currency=usd&token=${address}`,
     );
     return {
       points: sortedPoints(
@@ -436,15 +558,13 @@ export const getHistory = unstable_cache(
       source: `GeckoTerminal · ${pool.attributes.name} daily closes`,
     };
   },
-  ['solana-price-history-v1'],
+  ['solana-price-history-v2'],
   { revalidate: 1_200 },
 );
 
 export const getHolders = unstable_cache(
   async (ref: string): Promise<HolderCoverage> => {
-    const asset = (await index()).find(
-      (entry) => entry.id === ref || entry.address === ref,
-    );
+    const asset = await findListed(ref);
     const address = asset?.address ?? (isMint(ref) ? ref : null);
     if (!address)
       return {
@@ -455,10 +575,7 @@ export const getHolders = unstable_cache(
       };
     let holders: OnchainAsset['holders'];
     try {
-      const info = await upstream<{ data: { attributes: OnchainAsset } }>(
-        `/onchain/networks/solana/tokens/${address}/info`,
-      );
-      holders = info.data.attributes.holders;
+      holders = (await onchainInfo(address)).holders;
     } catch (error) {
       if (!(
         error instanceof MarketProblem && [403, 404].includes(error.status)

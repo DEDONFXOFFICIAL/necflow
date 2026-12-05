@@ -62,8 +62,20 @@ export type DirectoryPage = {
 };
 
 export const defaultToken = 'bonk';
-export const isMint = (value: string) =>
-  /^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(value);
+const base58 = '123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz';
+
+export function isMint(value: string) {
+  if (!/^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(value)) return false;
+  const zero = BigInt(0);
+  const radix = BigInt(58);
+  let address = zero;
+  for (const digit of value)
+    address = address * radix + BigInt(base58.indexOf(digit));
+  const leadingZeroes = value.match(/^1*/)?.[0].length ?? 0;
+  const bytes =
+    address === zero ? 0 : Math.ceil(address.toString(16).length / 2);
+  return leadingZeroes + bytes === 32;
+}
 export const isTokenRef = (value: string) =>
   isMint(value) || /^[a-z0-9][a-z0-9_-]{0,99}$/.test(value);
 
