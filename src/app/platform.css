@@ -926,7 +926,9 @@
     gap: 6px;
   }
   .landing-hero {
-    display: block;
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
     min-height: 0;
     padding-block: 37px 0;
   }
@@ -944,19 +946,13 @@
   }
   .landing-art {
     position: relative;
-    width: 111%;
+    order: 1;
+    width: 100%;
     top: auto;
     right: auto;
     transform: none;
-    margin: -28px 0 -22px -5.5%;
+    margin: -12px 0 -8px;
     z-index: 0;
-  }
-  .landing-hero .landing-copy {
-    margin-top: calc(-80vw + 36px);
-    padding-top: 30px;
-  }
-  .landing-copy .landing-examples {
-    margin-bottom: clamp(90px, 28vw, 150px);
   }
   .landing-capabilities {
     grid-template-columns: 1fr;
