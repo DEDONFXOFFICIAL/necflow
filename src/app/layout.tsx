@@ -3,6 +3,7 @@ import type { ReactNode } from 'react';
 import '@fontsource-variable/inter';
 import '@fontsource-variable/space-grotesk';
 import './globals.css';
+import './migration.css';
 
 export const metadata: Metadata = {
   title: 'NecFlow · Capital Migration Intelligence',

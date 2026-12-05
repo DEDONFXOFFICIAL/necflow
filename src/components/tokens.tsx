@@ -2,6 +2,7 @@ export const tokens = [
   { symbol: 'BONK', name: 'Bonk' },
   { symbol: 'SOL', name: 'Solana' },
   { symbol: 'USDC', name: 'USD Coin' },
+  { symbol: 'USDT', name: 'Tether' },
   { symbol: 'JUP', name: 'Jupiter' },
   { symbol: 'WIF', name: 'dogwifhat' },
   { symbol: 'JTO', name: 'Jito' },

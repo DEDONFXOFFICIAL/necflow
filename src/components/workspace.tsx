@@ -18,6 +18,7 @@ import {
   type KeyboardEvent,
 } from 'react';
 import { Timeline } from './timeline';
+import { getMigration, snapshots, tokenBySymbol } from './migration-data';
 import { TokenSearch } from './token-search';
 import { SolanaMark, TokenIcon, tokens, type Token } from './tokens';
 
@@ -44,7 +45,8 @@ const views = [
     mobile: 'Timeline',
     icon: Route,
     title: 'Migration timeline',
-    description: 'Explore where capital and wallets go after a sale.',
+    description:
+      'Trace capital and community activity across connected tokens.',
   },
   {
     id: 'migration-radar',
@@ -83,15 +85,22 @@ function ThemeToggle() {
 function TokenDirectory({
   token,
   radar,
+  snapshot,
   onSelect,
 }: {
   token: Token;
   radar: boolean;
+  snapshot: number;
   onSelect: (token: Token) => void;
 }) {
   const options = radar
-    ? tokens.filter((item) => item.symbol !== token.symbol).slice(0, 4)
-    : tokens;
+    ? getMigration(token.symbol, snapshot).destinations.flatMap(
+        ({ to, evidence }) => {
+          const next = tokenBySymbol.get(to);
+          return next ? [{ item: next, evidence }] : [];
+        },
+      )
+    : tokens.map((item) => ({ item, evidence: null }));
   return (
     <section
       className="glass-panel directory"
@@ -120,15 +129,17 @@ function TokenDirectory({
         </span>
       </header>
       <ul className="directory-list">
-        {options.map((item, index) => (
+        {options.map(({ item, evidence }) => (
           <li key={item.symbol}>
             <button type="button" onClick={() => onSelect(item)}>
               <TokenIcon token={item} />
               <strong>{item.symbol}</strong>
               <span>{item.name}</span>
-              {radar && (
+              {evidence && (
                 <small className="directory-evidence">
-                  {index < 2 ? 'Traceable proceeds' : 'Wallet activity'}
+                  {evidence === 'capital'
+                    ? 'Attributable capital'
+                    : 'Community activity'}
                 </small>
               )}
               <ArrowRight size={17} aria-label="Open token timeline" />
@@ -142,7 +153,12 @@ function TokenDirectory({
 
 export function Workspace() {
   const [view, setView] = useState<View>('overview');
-  const [token, setToken] = useState<Token>(tokens[0]);
+  const [exploration, setExploration] = useState<{
+    trail: Token[];
+    index: number;
+  }>({ trail: [tokens[0]], index: 0 });
+  const [snapshot, setSnapshot] = useState(snapshots.length - 1);
+  const token = exploration.trail[exploration.index];
   const viewIndex = views.findIndex(({ id }) => id === view);
   const current = views[viewIndex];
 
@@ -163,8 +179,16 @@ export function Workspace() {
       window.history.pushState(null, '', `#${next}`);
   }
 
+  function explore(next: Token) {
+    setExploration(({ trail, index }) =>
+      trail[index].symbol === next.symbol
+        ? { trail, index }
+        : { trail: [...trail.slice(0, index + 1), next], index: index + 1 },
+    );
+  }
+
   function selectToken(next: Token) {
-    setToken(next);
+    explore(next);
     changeView('migration-timeline');
   }
 
@@ -199,7 +223,20 @@ export function Workspace() {
         >
           {/* The supplied wordmark is already optimized as a static asset. */}
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src="/necflow-wordmark.webp" width="560" height="129" alt="" />
+          <img
+            className="wordmark-dark"
+            src="/necflow-wordmark.webp"
+            width="560"
+            height="129"
+            alt=""
+          />
+          <img
+            className="wordmark-light"
+            src="/necflow-wordmark-light.webp"
+            width="560"
+            height="129"
+            alt=""
+          />
         </a>
         <div
           className="navigation"
@@ -264,11 +301,22 @@ export function Workspace() {
           </div>
           <div className="workspace-content fade-in" key={view}>
             {view === 'overview' || view === 'migration-timeline' ? (
-              <Timeline key={token.symbol} token={token} />
+              <Timeline
+                token={token}
+                snapshot={snapshot}
+                setSnapshot={setSnapshot}
+                trail={exploration.trail}
+                trailIndex={exploration.index}
+                setTrailIndex={(index) =>
+                  setExploration(({ trail }) => ({ trail, index }))
+                }
+                onToken={explore}
+              />
             ) : (
               <TokenDirectory
                 token={token}
                 radar={view === 'migration-radar'}
+                snapshot={snapshot}
                 onSelect={selectToken}
               />
             )}
@@ -279,7 +327,10 @@ export function Workspace() {
       <footer className="site-footer frame">
         <div>
           <img src="/necflow-mark.webp" width="24" height="14" alt="" />
-          <span>Built for CoinGecko × Superteam</span>
+          <a href="https://www.coingecko.com/" target="_blank" rel="noreferrer">
+            Token imagery from CoinGecko{' '}
+            <ArrowUpRight size={13} aria-hidden="true" />
+          </a>
         </div>
         <a
           href="https://github.com/DEDONFXOFFICIAL/necflow"
