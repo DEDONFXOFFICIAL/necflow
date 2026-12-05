@@ -132,7 +132,11 @@ export function TokenSearch({ prominent = false }: { prominent?: boolean }) {
               ? `${id}-${results[Math.min(active, results.length - 1)].id}`
               : undefined
           }
-          placeholder="Name, symbol or Solana address"
+          placeholder={
+            prominent
+              ? 'Name, symbol or address'
+              : 'Name, symbol or Solana address'
+          }
           autoComplete="off"
           maxLength={100}
           onFocus={() => setOpen(true)}
