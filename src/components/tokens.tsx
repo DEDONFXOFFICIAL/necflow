@@ -4,7 +4,6 @@ export type Token = {
   name: string;
   kind: 'stablecoins' | 'sol' | 'tokens';
   logo?: string;
-  synthetic?: boolean;
 };
 
 const examples: Token[] = [
@@ -66,40 +65,7 @@ const examples: Token[] = [
   },
 ];
 
-const fixtureFamilies = [
-  'Atlas',
-  'Lumen',
-  'Orbit',
-  'Quartz',
-  'Cinder',
-  'Nova',
-  'Vela',
-  'Echo',
-  'Aster',
-  'Relay',
-  'Mica',
-  'Vesper',
-];
-
-export const tokens: readonly Token[] = [
-  ...examples,
-  ...Array.from({ length: 304 }, (_, index): Token => {
-    const number = String(index + 1).padStart(3, '0');
-    return {
-      id: `demo-${number}`,
-      symbol: `SIM${number}`,
-      name: `${fixtureFamilies[index % fixtureFamilies.length]} ${number}`,
-      kind: 'tokens',
-      synthetic: true,
-    };
-  }),
-];
-
-export function matchesToken(token: Token, query: string) {
-  return `${token.symbol} ${token.name} ${token.id}`
-    .toLowerCase()
-    .includes(query.trim().toLowerCase());
-}
+export const illustrativeTokens: readonly Token[] = examples;
 
 export function SolanaMark() {
   return (
@@ -116,7 +82,7 @@ export function TokenIcon({ token }: { token: Token }) {
   if (!token.logo) {
     return (
       <span className="token-icon token-monogram" aria-hidden="true">
-        {token.synthetic ? token.symbol.slice(-3) : token.symbol.slice(0, 2)}
+        {token.symbol.slice(0, 2)}
       </span>
     );
   }

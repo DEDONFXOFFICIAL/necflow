@@ -83,7 +83,6 @@ export function buildScenario(catalog: readonly Token[], snapshot: number) {
   const byId = new Map(assets.map((asset) => [asset.id, asset]));
   const other = assets.filter(({ group }) => group === 'tokens');
   const liquid = assets.filter(({ group }) => group !== 'tokens');
-  const featured = other.filter(({ token }) => !token?.synthetic);
   const indexes = new Map(other.map(({ id }, index) => [id, index]));
   const fromIndex = new Map<string, Flow[]>();
   const toIndex = new Map<string, Flow[]>();
@@ -92,21 +91,18 @@ export function buildScenario(catalog: readonly Token[], snapshot: number) {
     const offset = indexes.get(from.id);
     const targets = new Set<Asset>(liquid);
     if (offset !== undefined) targets.add(other[(offset + 1) % other.length]);
-    if (!from.token?.synthetic)
-      featured.slice(0, 3).forEach((asset) => targets.add(asset));
     for (let pick = 0; pick < Math.min(11, other.length); pick++) {
       targets.add(other[hash(`${from.id}:${seed}:${pick}`) % other.length]);
     }
     targets.delete(from);
     const flows = [...targets].map((to, index): Flow => {
       const signal = hash(`${from.id}:${to.id}:${seed}`);
-      const scale = from.token?.synthetic ? 1 : 3;
       return {
         from,
         to,
         evidence:
           index % 3 === 2 && to.group === 'tokens' ? 'community' : 'capital',
-        amount: scale * (1_450 + (signal % 29_600)),
+        amount: 1_450 + (signal % 29_600),
         hour: 1 + (signal % 21),
       };
     });
@@ -229,25 +225,7 @@ export function roundedShares(amounts: number[]) {
   return rounded.map((unit) => unit / 1_000);
 }
 
-export function allocationByGroup(flows: Flow[], evidence: Evidence) {
-  const matching = flows.filter((flow) => flow.evidence === evidence);
-  const breakdown = groups
-    .map(({ id, label }) => {
-      const amount = totalAmount(matching.filter(({ to }) => to.group === id));
-      return { id, label, amount };
-    })
-    .filter(({ amount }) => amount > 0)
-    .sort((a, b) => b.amount - a.amount);
-  const shares = roundedShares(breakdown.map(({ amount }) => amount));
-  return breakdown.map((row, index) => ({ ...row, share: shares[index] }));
-}
-
-export const dayMs = 86_400_000;
 export const count = new Intl.NumberFormat('en-US');
-export const compact = new Intl.NumberFormat('en-US', {
-  notation: 'compact',
-  maximumFractionDigits: 1,
-});
 export const money = new Intl.NumberFormat('en-US', {
   style: 'currency',
   currency: 'USD',
@@ -257,11 +235,6 @@ export const percent = new Intl.NumberFormat('en-US', {
   style: 'percent',
   maximumFractionDigits: 1,
 });
-export const signedPercent = new Intl.NumberFormat('en-US', {
-  style: 'percent',
-  maximumFractionDigits: 1,
-  signDisplay: 'exceptZero',
-});
 export const flowTime = new Intl.DateTimeFormat('en-US', {
   month: 'short',
   day: 'numeric',
@@ -270,32 +243,3 @@ export const flowTime = new Intl.DateTimeFormat('en-US', {
   hourCycle: 'h23',
   timeZone: 'UTC',
 });
-export const shortDate = new Intl.DateTimeFormat('en-US', {
-  month: 'short',
-  day: 'numeric',
-  timeZone: 'UTC',
-});
-
-export function holderHistory(token: Token, through: number) {
-  const key = hash(token.id);
-  const base = (token.synthetic ? 1 : 4) * (2_100 + (key % 42_000));
-  const trend = ((key % 121) - 57) / 15_000;
-  const days = Array.from({ length: 90 }, (_, index) => {
-    const date = through - (89 - index) * dayMs;
-    const t = Math.floor((date - Date.UTC(2026, 6, 1)) / dayMs);
-    const wobble =
-      0.09 * Math.sin(t / 8 + (key % 37)) +
-      0.055 * Math.cos(t / 23 + (key % 17));
-    const noise = ((hash(`${token.id}:${t}`) % 1_500) - 750) / 100_000;
-    return {
-      date,
-      value: Math.round(base * Math.max(0.2, 1 + t * trend + wobble + noise)),
-    };
-  });
-  const current = days.at(-1)!.value;
-  const peak = days.reduce((highest, point) =>
-    point.value > highest.value ? point : highest,
-  );
-  const change = current / days[days.length - 31].value - 1;
-  return { days, current, peak, change };
-}

@@ -1,0 +1,86 @@
+import {
+  getDirectory,
+  getHistory,
+  getHolders,
+  getProfile,
+  getRadar,
+  MarketProblem,
+  searchTokens,
+} from '../../../lib/coingecko';
+import { isTokenRef } from '../../../lib/market-types';
+
+const read = (data: unknown, seconds = 180) =>
+  Response.json(data, {
+    headers: {
+      'Cache-Control': `public, max-age=0, s-maxage=${seconds}, stale-while-revalidate=${seconds * 3}`,
+      'X-Content-Type-Options': 'nosniff',
+    },
+  });
+
+function pageNumber(value: string | null, max: number) {
+  const number = Number(value ?? '1');
+  if (!Number.isInteger(number) || number < 1 || number > max)
+    throw new MarketProblem(400, 'Invalid page.');
+  return number;
+}
+
+export async function GET(request: Request) {
+  const params = new URL(request.url).searchParams;
+  const operation = params.get('op');
+  const query = (params.get('q') ?? '').trim();
+  const ref = params.get('token') ?? '';
+  try {
+    if (query.length > 100)
+      throw new MarketProblem(
+        400,
+        'Search terms must be 100 characters or fewer.',
+      );
+    if (operation === 'search')
+      return read(query ? await searchTokens(query) : [], 300);
+    if (operation === 'directory') {
+      const filter = params.get('kind') ?? 'all';
+      const order = params.get('sort') ?? 'cap';
+      if (
+        !['all', 'stablecoins', 'sol', 'tokens'].includes(filter) ||
+        !['cap', 'volume', 'change'].includes(order)
+      )
+        throw new MarketProblem(400, 'Invalid market filter.');
+      return read(
+        await getDirectory(
+          query,
+          filter,
+          order,
+          pageNumber(params.get('page'), 25),
+        ),
+        300,
+      );
+    }
+    if (operation === 'radar')
+      return read(await getRadar(pageNumber(params.get('page'), 3)), 180);
+    if (
+      !['token', 'chart', 'holders'].includes(operation ?? '') ||
+      !isTokenRef(ref)
+    )
+      throw new MarketProblem(400, 'Invalid market request.');
+    if (operation === 'token') return read(await getProfile(ref), 240);
+    if (operation === 'holders') return read(await getHolders(ref), 900);
+    const days = Number(params.get('days') ?? 30);
+    if (![7, 30, 90].includes(days))
+      throw new MarketProblem(400, 'Invalid chart range.');
+    return read(await getHistory(ref, days), 600);
+  } catch (error) {
+    const failure =
+      error instanceof MarketProblem
+        ? error
+        : new MarketProblem(502, 'Market data is temporarily unavailable.');
+    const headers = new Headers({
+      'Cache-Control': 'no-store',
+      'X-Content-Type-Options': 'nosniff',
+    });
+    if (failure.retry) headers.set('Retry-After', String(failure.retry));
+    return Response.json(
+      { error: failure.message },
+      { status: failure.status, headers },
+    );
+  }
+}

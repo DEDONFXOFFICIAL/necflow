@@ -1,191 +1,208 @@
 'use client';
 
-import {
-  ArrowDown,
-  ArrowDownLeft,
-  ArrowUp,
-  CornerDownLeft,
-  Search,
-  X,
-} from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
-import { matchesToken, TokenIcon, type Token } from './tokens';
+import { ArrowUpRight, Search } from 'lucide-react';
+import { useRouter } from 'next/navigation';
+import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
+import { workspaceUrl, type Asset } from '../lib/market-types';
+import { marketRequest, useMarket } from './use-market';
+import { TokenIcon } from './tokens';
 
-export function TokenSearch({
-  onSelect,
-  catalog,
-}: {
-  onSelect: (token: Token) => void;
-  catalog: readonly Token[];
-}) {
-  const dialog = useRef<HTMLDialogElement>(null);
-  const trigger = useRef<HTMLButtonElement>(null);
+export function TokenSearch({ prominent = false }: { prominent?: boolean }) {
+  const router = useRouter();
+  const id = useId();
   const input = useRef<HTMLInputElement>(null);
+  const submit = useRef<AbortController | null>(null);
   const [query, setQuery] = useState('');
-  const [highlight, setHighlight] = useState(0);
-  const [isOpen, setIsOpen] = useState(false);
-  const matches = catalog.filter((token) => matchesToken(token, query));
-  const results = matches.slice(0, 8);
-  const active = results[Math.min(highlight, results.length - 1)];
+  const [debounced, setDebounced] = useState('');
+  const [open, setOpen] = useState(false);
+  const [active, setActive] = useState(0);
+  const [immediate, setImmediate] = useState<{
+    query: string;
+    results?: Asset[];
+    error?: string;
+  }>();
+  const [pending, setPending] = useState(false);
+  const term = query.trim();
+  const search = useMarket<Asset[]>(
+    open && debounced ? { op: 'search', q: debounced } : null,
+  );
+  const results =
+    immediate?.query === term && immediate.results
+      ? immediate.results
+      : debounced === term
+        ? search.data
+        : undefined;
+  const error =
+    immediate?.query === term
+      ? immediate.error
+      : debounced === term
+        ? search.error
+        : undefined;
+  const expanded = open && !!term;
 
-  function open() {
-    if (!dialog.current || dialog.current.open) return;
-    setQuery('');
-    setHighlight(0);
-    setIsOpen(true);
-    dialog.current.showModal();
-    input.current?.focus();
-  }
+  useEffect(() => {
+    const timer = window.setTimeout(() => setDebounced(term), 330);
+    return () => window.clearTimeout(timer);
+  }, [term]);
 
   useEffect(() => {
     function shortcut(event: KeyboardEvent) {
       if (
         (event.metaKey || event.ctrlKey) &&
         event.key.toLowerCase() === 'k' &&
-        !document.querySelector('.timeline-shell:modal')
+        !document.querySelector(':modal')
       ) {
         event.preventDefault();
-        open();
+        input.current?.focus();
       }
     }
-
     window.addEventListener('keydown', shortcut);
-    return () => window.removeEventListener('keydown', shortcut);
+    return () => {
+      window.removeEventListener('keydown', shortcut);
+      submit.current?.abort();
+    };
   }, []);
 
-  function choose(token: Token) {
-    dialog.current?.close();
-    trigger.current?.focus({ preventScroll: true });
-    onSelect(token);
+  function select(asset: Asset) {
+    setOpen(false);
+    setQuery('');
+    router.push(workspaceUrl('overview', asset.id));
+  }
+
+  async function searchNow(event: FormEvent) {
+    event.preventDefault();
+    if (!term) {
+      input.current?.focus();
+      return;
+    }
+    if (results?.length) {
+      select(results[Math.min(active, results.length - 1)]);
+      return;
+    }
+    submit.current?.abort();
+    const control = new AbortController();
+    submit.current = control;
+    setOpen(true);
+    setPending(true);
+    try {
+      const found = await marketRequest<Asset[]>(
+        { op: 'search', q: term },
+        control.signal,
+      );
+      if (control.signal.aborted) return;
+      if (found.length === 1) select(found[0]);
+      else setImmediate({ query: term, results: found });
+    } catch (error) {
+      if (!control.signal.aborted)
+        setImmediate({
+          query: term,
+          error:
+            error instanceof Error
+              ? error.message
+              : 'Search could not be completed.',
+        });
+    } finally {
+      if (!control.signal.aborted) setPending(false);
+    }
   }
 
   return (
-    <div className="search-area">
-      <button
-        ref={trigger}
-        className="search-trigger"
-        data-component="token-search"
-        type="button"
-        onClick={open}
-        aria-haspopup="dialog"
-        aria-expanded={isOpen}
-        aria-keyshortcuts="Control+K Meta+K"
-      >
-        <span className="search-icon">
-          <Search size={18} />
-        </span>
-        <span>Search Solana tokens</span>
-        <kbd>Ctrl K</kbd>
-        <ArrowDownLeft
-          className="search-mobile-arrow"
-          size={18}
-          aria-hidden="true"
+    <form
+      className={`live-search${prominent ? ' live-search-prominent' : ''}`}
+      role="search"
+      onSubmit={searchNow}
+      onBlur={(event) => {
+        if (!event.currentTarget.contains(event.relatedTarget)) setOpen(false);
+      }}
+    >
+      <div className="live-search-field">
+        <Search size={20} aria-hidden="true" />
+        <input
+          ref={input}
+          value={query}
+          role="combobox"
+          aria-label="Search Solana tokens"
+          aria-expanded={expanded}
+          aria-autocomplete="list"
+          aria-controls={
+            expanded && results?.length ? `${id}-results` : undefined
+          }
+          aria-activedescendant={
+            expanded && results?.length
+              ? `${id}-${results[Math.min(active, results.length - 1)].id}`
+              : undefined
+          }
+          placeholder="Name, symbol or Solana address"
+          autoComplete="off"
+          maxLength={100}
+          onFocus={() => setOpen(true)}
+          onChange={(event) => {
+            submit.current?.abort();
+            setPending(false);
+            setQuery(event.target.value);
+            setActive(0);
+            setOpen(true);
+          }}
+          onKeyDown={(event) => {
+            if (event.key === 'Escape') setOpen(false);
+            if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+              setOpen(true);
+              if (results?.length) {
+                event.preventDefault();
+                setActive(
+                  (index) =>
+                    (index +
+                      (event.key === 'ArrowDown' ? 1 : -1) +
+                      results.length) %
+                    results.length,
+                );
+              }
+            }
+          }}
         />
-      </button>
-      <dialog
-        ref={dialog}
-        className="search-dialog"
-        aria-labelledby="search-title"
-        onClose={() => {
-          setIsOpen(false);
-          trigger.current?.focus({ preventScroll: true });
-        }}
-        onClick={(event) => {
-          if (event.target === event.currentTarget) event.currentTarget.close();
-        }}
-      >
-        <div className="search-dialog-surface">
-          <h2 id="search-title" className="sr-only">
-            Search Solana tokens
-          </h2>
-          <div className="search-input-row">
-            <Search size={20} aria-hidden="true" />
-            <input
-              ref={input}
-              value={query}
-              placeholder="Search by name or ticker…"
-              aria-label="Search by name or ticker"
-              role="combobox"
-              aria-autocomplete="list"
-              aria-controls="token-results"
-              aria-expanded={isOpen}
-              aria-activedescendant={active ? `result-${active.id}` : undefined}
-              onChange={(event) => {
-                setQuery(event.target.value);
-                setHighlight(0);
-              }}
-              onKeyDown={(event) => {
-                if (event.key === 'Escape' || !results.length) return;
-                if (event.key === 'Enter') {
-                  event.preventDefault();
-                  if (active) choose(active);
-                }
-                if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
-                  event.preventDefault();
-                  const step = event.key === 'ArrowDown' ? 1 : -1;
-                  setHighlight(
-                    (current) =>
-                      (current + step + results.length) % results.length,
-                  );
-                }
-              }}
-            />
-            <button
-              className="icon-button dialog-close"
-              type="button"
-              aria-label="Close search"
-              onClick={() => dialog.current?.close()}
+        <button type="submit" aria-label="Find token" title="Find token">
+          <ArrowUpRight size={20} aria-hidden="true" />
+        </button>
+      </div>
+      {expanded && (
+        <div className="live-results">
+          {results?.length ? (
+            <ul
+              id={`${id}-results`}
+              role="listbox"
+              aria-label="Matching Solana tokens"
             >
-              <X size={18} />
-            </button>
-          </div>
-          <div className="search-results">
-            <p className="technical-label">
-              {query.trim()
-                ? `${results.length} of ${matches.length} matches`
-                : 'Featured and simulated tokens'}
-            </p>
-            <ul id="token-results" role="listbox" aria-label="Matching tokens">
-              {results.map((token, index) => (
+              {results.map((asset, index) => (
                 <li
-                  key={token.id}
-                  id={`result-${token.id}`}
                   role="option"
-                  aria-selected={index === highlight}
-                  onPointerMove={(event) => {
-                    if (event.pointerType === 'mouse') setHighlight(index);
-                  }}
+                  aria-selected={index === active}
+                  id={`${id}-${asset.id}`}
+                  key={asset.id}
                   onMouseDown={(event) => event.preventDefault()}
-                  onClick={() => choose(token)}
+                  onPointerMove={(event) => {
+                    if (event.pointerType === 'mouse') setActive(index);
+                  }}
+                  onClick={() => select(asset)}
                 >
-                  <TokenIcon token={token} />
+                  <TokenIcon token={asset} />
                   <span>
-                    <strong>{token.symbol}</strong> {token.name}
+                    <strong>{asset.symbol}</strong>
+                    <small>{asset.name}</small>
                   </span>
-                  <CornerDownLeft size={15} aria-hidden="true" />
+                  <ArrowUpRight size={15} aria-hidden="true" />
                 </li>
               ))}
             </ul>
-            {!results.length && (
-              <p className="search-empty" role="status">
-                No preview tokens match “{query.trim()}”.
-              </p>
-            )}
-          </div>
-          <div className="search-hints">
-            <span>
-              <ArrowUp size={13} />
-              <ArrowDown size={13} /> Navigate
-            </span>
-            <span>
-              <CornerDownLeft size={13} /> Select
-            </span>
-            <span>
-              <kbd>Esc</kbd> Close
-            </span>
-          </div>
+          ) : (
+            <p role="status">
+              {error ??
+                (pending || search.loading || !results
+                  ? 'Searching CoinGecko…'
+                  : 'No covered Solana token matched this search.')}
+            </p>
+          )}
         </div>
-      </dialog>
-    </div>
+      )}
+    </form>
   );
 }

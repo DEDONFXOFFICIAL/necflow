@@ -253,131 +253,6 @@ html[data-theme='light'] .app {
   padding-top: 6px;
 }
 
-.intelligence {
-  margin-top: 19px;
-}
-.intelligence-heading {
-  display: flex;
-  align-items: center;
-  gap: 11px;
-  padding: 17px 21px 14px;
-}
-.intelligence-heading > div {
-  flex: 1;
-}
-.intelligence-heading h2 {
-  font: 660 24px/1.13 var(--display);
-  letter-spacing: -0.04em;
-}
-.intelligence-heading p {
-  color: var(--muted);
-  font-size: 12px;
-  margin-top: 3px;
-}
-.intelligence-metrics {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  margin: 0;
-  padding: 11px 20px 14px;
-  border-block: 1px solid var(--line);
-  background: linear-gradient(110deg, var(--positive-bg), transparent 48%);
-}
-.intelligence-metrics div {
-  min-width: 0;
-  padding-inline: 15px;
-}
-.intelligence-metrics div:first-child {
-  padding-left: 0;
-}
-.intelligence-metrics div + div {
-  border-left: 1px solid var(--line);
-}
-.intelligence-metrics dt,
-.intelligence-metrics small {
-  color: var(--muted);
-  font-size: 11px;
-}
-.intelligence-metrics dd {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  margin: 3px 0;
-  font: 670 clamp(19px, 3.4vw, 37px)/1 var(--display);
-  letter-spacing: -0.045em;
-  font-variant-numeric: tabular-nums;
-}
-.intelligence-metrics dd.metric-note {
-  display: block;
-  color: var(--muted);
-  font:
-    11px/1.45 'Inter Variable',
-    system-ui,
-    sans-serif;
-  letter-spacing: normal;
-}
-.intelligence-metrics dd[data-direction='up'],
-.catalog-change[data-direction='up'] {
-  color: var(--accent-ink);
-}
-.intelligence-metrics dd[data-direction='down'],
-.catalog-change[data-direction='down'] {
-  color: var(--down);
-}
-.intelligence-grid {
-  display: grid;
-  grid-template-columns: minmax(0, 1.65fr) minmax(0, 1fr);
-}
-.holder-panel,
-.distribution-panel {
-  min-width: 0;
-  padding: 17px 20px;
-}
-.distribution-panel {
-  border-left: 1px solid var(--line);
-}
-.insight-panel-heading {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 9px;
-}
-.insight-panel-heading h3,
-.intelligence-reading h3 {
-  font: 660 18px/1.15 var(--display);
-  letter-spacing: -0.03em;
-}
-.insight-panel-heading p {
-  margin-top: 4px;
-  color: var(--muted);
-  font-size: 11px;
-}
-.insight-panel-heading > svg {
-  color: var(--accent-ink);
-}
-.chart-switch {
-  width: fit-content;
-  flex-shrink: 0;
-}
-.chart-switch button {
-  padding-inline: 9px;
-  min-height: 30px;
-}
-.holder-chart {
-  margin-top: 11px;
-  border-radius: 9px;
-  color: var(--plot-gold);
-}
-.holder-chart svg {
-  display: block;
-  width: 100%;
-  height: 204px;
-  overflow: visible;
-  touch-action: pan-y;
-}
-.holder-chart svg text {
-  fill: var(--muted);
-  font: 11px var(--mono);
-}
 .holder-line {
   fill: none;
   stroke: currentColor;
@@ -412,81 +287,6 @@ html[data-theme='light'] .app {
 .chart-readout strong {
   color: var(--text);
   font-variant-numeric: tabular-nums;
-}
-.distribution-panel .chart-switch {
-  margin-top: 10px;
-}
-.distribution-list {
-  margin-top: 12px;
-}
-.distribution-list li + li {
-  margin-top: 10px;
-}
-.distribution-list li > div:first-child {
-  display: flex;
-  justify-content: space-between;
-  gap: 8px;
-  color: var(--secondary);
-  font-size: 11px;
-}
-.distribution-list strong {
-  display: inline-block;
-  min-width: 38px;
-  margin-left: 4px;
-  text-align: right;
-  color: var(--text);
-  font-variant-numeric: tabular-nums;
-}
-.distribution-track {
-  margin-top: 4px;
-  height: 4px;
-  border-radius: 99px;
-  background: var(--hover);
-}
-.distribution-track i {
-  display: block;
-  height: 100%;
-  border-radius: 99px;
-  background: var(--plot-gold);
-  transition: width 0.3s var(--ease);
-}
-.distribution-list[data-evidence='community'] .distribution-track i {
-  background: var(--plot-community);
-}
-.distribution-list[data-evidence='transfer'] .distribution-track i {
-  background: var(--plot-transfer);
-}
-.insight-empty {
-  margin-top: 15px;
-  color: var(--muted);
-  font-size: 12px;
-}
-.intelligence-reading {
-  display: flex;
-  gap: 12px;
-  padding: 15px 21px 18px;
-  border-top: 1px solid var(--line);
-  background: var(--raised);
-}
-.intelligence-reading > svg {
-  color: var(--accent-ink);
-}
-.intelligence-reading p {
-  max-width: 103ch;
-  margin-top: 6px;
-  color: var(--secondary);
-  font-size: 12px;
-}
-
-.workbench {
-  padding-bottom: 7px;
-}
-.workbench-controls {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
-  padding: 4px 20px 13px;
 }
 .catalog-search,
 .catalog-sort {
@@ -537,40 +337,6 @@ html[data-theme='light'] .app {
   display: flex;
   margin-bottom: 6px;
 }
-.radar-highlights {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 8px;
-  padding: 0 20px 12px;
-}
-.radar-highlights button {
-  display: grid;
-  gap: 6px;
-  min-width: 0;
-  padding: 11px;
-  border: 1px solid var(--line);
-  border-radius: 12px;
-  background: linear-gradient(150deg, var(--raised), var(--positive-bg));
-  text-align: left;
-}
-.radar-highlights button > span {
-  color: var(--muted);
-  font-size: 11px;
-}
-.radar-highlights button > div {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-}
-.radar-highlights button > strong {
-  color: var(--accent-ink);
-  font: 650 clamp(16px, 2.8vw, 26px)/1.15 var(--display);
-  letter-spacing: -0.035em;
-}
-.radar-highlights button:hover,
-.catalog-table button:hover {
-  background: var(--hover);
-}
 .catalog-table {
   width: 100%;
   table-layout: fixed;
@@ -595,58 +361,6 @@ html[data-theme='light'] .app {
 .catalog-table td {
   color: var(--secondary);
   font-size: 12px;
-}
-.catalog-table button {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  width: 100%;
-  min-height: 37px;
-  padding: 3px 5px;
-  border: 0;
-  border-radius: 7px;
-  background: transparent;
-  text-align: left;
-}
-.catalog-table button > span:not(.token-icon) {
-  display: grid;
-  min-width: 0;
-}
-.catalog-table button small {
-  overflow: hidden;
-  color: var(--muted);
-  font-size: 10px;
-  font-weight: 450;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.catalog-table button > svg {
-  margin-left: auto;
-  color: var(--accent-ink);
-}
-.catalog-change {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  font-weight: 650;
-  white-space: nowrap;
-}
-.catalog-spark {
-  width: 72px;
-  height: 24px;
-  color: var(--plot-gold);
-}
-.catalog-spark[data-direction='down'] {
-  color: var(--down);
-}
-.catalog-spark path {
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 1.5;
-}
-.workbench-empty {
-  padding: 24px 20px;
-  color: var(--muted);
 }
 .workbench-footer {
   display: flex;
@@ -690,18 +404,8 @@ html[data-theme='light'] .app {
   .catalog-table th:first-child {
     width: 48%;
   }
-  .intelligence-grid {
-    display: block;
-  }
-  .distribution-panel {
-    border-left: 0;
-    border-top: 1px solid var(--line);
-  }
-  .intelligence-heading {
-    align-items: flex-start;
-    flex-wrap: wrap;
-  }
 }
+
 @media (max-width: 680px) {
   .migration-header .simulation-label {
     position: static;
@@ -800,51 +504,11 @@ html[data-theme='light'] .app {
   .map-legend i {
     width: 11px;
   }
-  .intelligence-heading,
-  .holder-panel,
-  .distribution-panel,
-  .intelligence-reading {
-    padding-inline: 12px;
-  }
-  .intelligence-heading h2 {
-    font-size: 20px;
-  }
-  .intelligence-metrics {
-    padding-inline: 11px;
-  }
-  .intelligence-metrics div {
-    padding-inline: 6px;
-  }
-  .intelligence-metrics dt,
-  .intelligence-metrics dd.metric-note {
-    font-size: 9px;
-  }
-  .intelligence-metrics dd svg {
-    width: 13px;
-    height: 13px;
-  }
   .catalog-search {
     flex-basis: 100%;
   }
   .pathway-search {
     flex-basis: auto;
-  }
-  .radar-highlights,
-  .workbench-controls,
-  .workbench-footer {
-    padding-inline: 10px;
-  }
-  .radar-highlights button {
-    padding: 7px;
-  }
-  .radar-highlights button > span {
-    font-size: 9px;
-  }
-  .radar-highlights button > div > svg {
-    display: none;
-  }
-  .radar-highlights button > div > strong {
-    font-size: 11px;
   }
   .catalog-table th:first-child {
     padding-left: 6px;
@@ -852,12 +516,6 @@ html[data-theme='light'] .app {
   .catalog-table th,
   .catalog-table td {
     padding-inline: 6px;
-  }
-  .catalog-table button {
-    gap: 5px;
-  }
-  .catalog-table button > svg {
-    display: none;
   }
   .catalog-sort {
     margin-left: 0;
@@ -880,8 +538,5 @@ html[data-theme='light'] .app {
   }
   .migration-header .timeline-title p {
     max-width: 26ch;
-  }
-  .intelligence-heading .simulation-label {
-    margin-left: 42px;
   }
 }

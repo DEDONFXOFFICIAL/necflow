@@ -87,7 +87,7 @@ export function Timeline({
             <Route size={19} aria-hidden="true" />
           </span>
           <div>
-            <h2 id="timeline-title">Migration timeline</h2>
+            <h2 id="timeline-title">Illustrative migration timeline</h2>
             <p>Follow the communities and capital around {token.symbol}.</p>
           </div>
         </div>

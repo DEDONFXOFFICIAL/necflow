@@ -1,0 +1,109 @@
+export type Kind = 'stablecoins' | 'sol' | 'tokens';
+export type Asset = {
+  id: string;
+  symbol: string;
+  name: string;
+  kind: Kind;
+  logo?: string;
+  address: string | null;
+};
+
+export type MarketAsset = Asset & {
+  price: number | null;
+  cap: number | null;
+  volume: number | null;
+  change: number | null;
+  updated: string | null;
+};
+
+export type TokenProfile = MarketAsset & {
+  description: string;
+  rank: number | null;
+  supply: number | null;
+  source: 'CoinGecko' | 'GeckoTerminal';
+  sourceUrl: string;
+};
+
+export type History = {
+  points: [number, number][];
+  source: string;
+};
+
+export type HolderCoverage = {
+  count: number | null;
+  points: [number, number][];
+  top10: number | null;
+  detail: string;
+};
+
+export type PoolSignal = {
+  id: string;
+  name: string;
+  token: Asset;
+  dex: string;
+  liquidity: number | null;
+  volume: number | null;
+  change: number | null;
+  buys: number | null;
+  sells: number | null;
+  created: string | null;
+};
+
+export type DirectoryPage = {
+  rows: MarketAsset[];
+  page: number;
+  pages: number;
+  total: number;
+  universe: number;
+};
+
+export const defaultToken = 'bonk';
+export const isMint = (value: string) =>
+  /^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(value);
+export const isTokenRef = (value: string) =>
+  isMint(value) || /^[a-z0-9][a-z0-9_-]{0,99}$/.test(value);
+
+export const sections = [
+  'overview',
+  'migration-timeline',
+  'community-intelligence',
+  'token-explorer',
+  'migration-radar',
+] as const;
+export type Section = (typeof sections)[number];
+export const workspaceUrl = (view: Section, token: string) =>
+  `/app/${view}?token=${encodeURIComponent(token)}`;
+
+const dollars = new Intl.NumberFormat('en-US', {
+  style: 'currency',
+  currency: 'USD',
+  maximumFractionDigits: 2,
+});
+const compactUsd = new Intl.NumberFormat('en-US', {
+  style: 'currency',
+  currency: 'USD',
+  notation: 'compact',
+  maximumFractionDigits: 2,
+});
+const precise = new Intl.NumberFormat('en-US', {
+  style: 'currency',
+  currency: 'USD',
+  maximumSignificantDigits: 4,
+});
+export const number = new Intl.NumberFormat('en-US');
+const signed = new Intl.NumberFormat('en-US', {
+  style: 'percent',
+  maximumFractionDigits: 2,
+  signDisplay: 'exceptZero',
+});
+
+export function usd(value: number | null, compact = false) {
+  if (value === null) return '—';
+  if (compact && Math.abs(value) >= 1_000) return compactUsd.format(value);
+  return value !== 0 && Math.abs(value) < 1
+    ? precise.format(value)
+    : dollars.format(value);
+}
+
+export const changePercent = (value: number | null) =>
+  value === null ? '—' : signed.format(value / 100);

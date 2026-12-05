@@ -1,24 +1,31 @@
 # NecFlow
 
-NecFlow is a frontend-first Solana capital migration intelligence workspace for the CoinGecko × Superteam hackathon. It explores the communities and capital connected to a token and distinguishes attributable proceeds from subsequent community activity.
+NecFlow is an open-source Solana research workspace for token markets, holder coverage, pool activity, and migration evidence. The public landing page searches by token name, symbol, or Solana mint address. Each result opens a shareable workspace URL that can be refreshed directly.
 
-This visual preview includes a grouped four-stage migration timeline, Community Intelligence, Token Explorer, and Migration Radar. Expand a pathway to inspect its members and select a token to refocus the timeline. The map fits all four stages, offers fullscreen exploration, and supports drag or swipe after zooming. The focused map also supports the arrow keys, `+`, `-`, `0`, `Home`, and `End`.
-
-All flows, holder counts, and summaries are simulated. Holder counts describe holding addresses. Bridge and exchange transfers are measured separately from hypothetical fresh capital and from attributable proceeds.
-
-The static catalog includes eight featured tokens and 304 fictional entries. Featured logos are bundled from [CoinGecko](https://www.coingecko.com/). `Workspace` accepts a catalog of stable token IDs, symbols, names, groups, and optional logos.
-
-## Run locally
+## Local setup
 
 Use Node.js 22 or later.
 
 ```sh
 npm ci
-npm run dev
+cp .env.example .env.local
 ```
 
-Open `http://localhost:3000`. Run `npm run typecheck` to check TypeScript and `npm run build` to export the site to `out/`.
+Set `COINGECKO_API_KEY` in `.env.local` with an existing CoinGecko key. Use `COINGECKO_PLAN=demo` for the Demo API or `COINGECKO_PLAN=pro` for an existing Pro API key. Keep these variables server-side. Run `npm run dev` and open `http://localhost:3000`. Use `npm run typecheck` and `npm run build` to verify changes, then `npm run start` to serve the production build locally.
+
+## Vercel production
+
+Use the standard **Next.js** framework preset with automatic output detection. Next.js route handlers require a server runtime, so the project uses neither static export nor a custom `out/` directory. In the Vercel project, set `COINGECKO_API_KEY` as a **Sensitive** Production environment variable and set `COINGECKO_PLAN` to the corresponding API family. Deploy the production branch to a publicly accessible domain.
+
+## Data and evidence
+
+- `/api/market` exposes an allowlisted same-origin interface for search, token metadata, prices, holders, a paginated market directory, and trending pools. Next.js caches normalized responses and Vercel can serve cached public data. The proxy returns a `429` with `Retry-After` when CoinGecko limits requests.
+- The directory targets the 500 highest-cap CoinGecko Solana ecosystem listings with a Solana mint, plus native SOL. Contract search also checks CoinGecko Onchain for mints outside the directory.
+- Holder counts are holding addresses. Coverage varies by mint. Historical holder data is shown only when CoinGecko supplies it. Access to the historical holder API depends on the configured plan.
+- Radar ranks observed GeckoTerminal pools and reports trading activity. These signals do not identify migrating funds or wallet cohorts. The separate Timeline sandbox contains labeled illustrative routes, amounts, and shares. There is currently no verified transaction-linked migration or retention dataset.
+
+Data sources: [CoinGecko API](https://docs.coingecko.com/) and [GeckoTerminal](https://www.geckoterminal.com/solana/pools).
 
 ## License
 
-See [LICENSE](LICENSE).
+See [LICENSE](LICENSE) for MIT terms.

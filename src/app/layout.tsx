@@ -5,6 +5,7 @@ import '@fontsource-variable/space-grotesk';
 import './globals.css';
 import './migration.css';
 import './intelligence.css';
+import './platform.css';
 
 export const metadata: Metadata = {
   title: 'NecFlow · Capital Migration Intelligence',
