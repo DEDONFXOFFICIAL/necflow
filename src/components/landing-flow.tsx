@@ -3,43 +3,64 @@
 import { Pause, Play } from 'lucide-react';
 import { useRef, useState } from 'react';
 
+// These shorter routes keep the riders at one-fifth of their previous travel speed.
 const tracks = [
   {
-    path: 'M82 271 C123 160 236 123 348 154 S527 237 604 181 C656 144 703 176 688 223 S557 361 427 362 S231 270 149 324 C101 357 58 334 82 271 Z',
-    duration: 37,
+    path: 'M42 151 C103 111 149 143 195 206 S282 285 385 306 C465 323 471 187 550 167 S661 132 713 156',
+    duration: 102.1,
     riders: [
-      { symbol: 'SOL', phase: 0.16, rest: [233, 139] },
-      { symbol: 'USDC', phase: 0.47, rest: [681, 188] },
-      { symbol: 'JUP', phase: 0.79, rest: [442, 362] },
+      { symbol: 'SOL', phase: 0.18, rest: [170, 175] },
+      { symbol: 'USDC', phase: 0.62, rest: [459, 265] },
+      { symbol: 'JUP', phase: 0.86, rest: [604, 153] },
     ],
   },
   {
-    path: 'M59 353 C116 417 211 390 301 341 S493 152 584 135 C674 118 718 165 684 218 S505 397 399 436 S177 468 88 416 C53 396 43 375 59 353 Z',
-    duration: 44,
+    path: 'M38 392 C112 439 148 379 194 352 S290 283 385 306 C478 331 487 407 558 421 S662 432 711 374',
+    duration: 108,
     riders: [
-      { symbol: 'BONK', phase: 0.13, rest: [175, 391] },
-      { symbol: 'PYTH', phase: 0.44, rest: [562, 141] },
-      { symbol: 'JTO', phase: 0.75, rest: [429, 425] },
+      { symbol: 'BONK', phase: 0.12, rest: [125, 401] },
+      { symbol: 'PYTH', phase: 0.29, rest: [232, 329] },
+      { symbol: 'JTO', phase: 0.82, rest: [592, 427] },
     ],
   },
   {
-    path: 'M118 218 C155 165 233 193 300 236 S439 355 527 404 C615 452 715 420 706 374 S610 317 537 295 C368 245 242 265 150 273 C117 276 94 249 118 218 Z',
-    duration: 40,
+    path: 'M35 264 C101 291 147 309 207 265 S321 244 385 306 C446 365 481 346 539 301 S647 258 716 267',
+    duration: 109.6,
     riders: [
-      { symbol: 'RAY', phase: 0.02, rest: [120, 215] },
-      { symbol: 'USDG', phase: 0.36, rest: [525, 403] },
-      { symbol: 'WIF', phase: 0.69, rest: [624, 319] },
+      { symbol: 'RAY', phase: 0.12, rest: [120, 291] },
+      { symbol: 'USDG', phase: 0.4, rest: [317, 254] },
+      { symbol: 'WIF', phase: 0.73, rest: [526, 311] },
     ],
   },
   {
-    path: 'M99 458 C188 492 291 448 368 387 S480 243 567 237 C641 232 700 264 711 302 S650 349 586 346 C475 341 385 315 277 371 C193 415 145 432 99 458 Z',
-    duration: 46,
+    path: 'M45 462 C115 483 158 420 194 352 S274 309 385 306 C446 304 487 214 548 227 S641 342 713 314',
+    duration: 133.1,
     riders: [
-      { symbol: 'HNT', phase: 0.08, rest: [188, 461] },
-      { symbol: 'ORCA', phase: 0.41, rest: [566, 237] },
-      { symbol: 'USDT', phase: 0.68, rest: [545, 342] },
+      { symbol: 'HNT', phase: 0.08, rest: [107, 458] },
+      { symbol: 'ORCA', phase: 0.74, rest: [538, 226] },
+      { symbol: 'POPCAT', phase: 0.91, rest: [646, 303] },
     ],
   },
+];
+
+const branches = [
+  'M66 192 C128 180 166 254 207 265',
+  'M195 206 C251 201 238 143 303 126 S428 130 455 119',
+  'M194 352 C257 347 246 417 310 425 S421 393 446 347',
+  'M550 167 C611 158 624 212 687 197',
+  'M548 227 C611 231 620 174 720 190',
+  'M539 301 C604 277 620 360 704 357',
+  'M558 421 C607 433 654 484 716 459',
+];
+
+const junctions = [
+  [195, 206],
+  [207, 265],
+  [194, 352],
+  [550, 167],
+  [548, 227],
+  [539, 301],
+  [558, 421],
 ];
 
 function TokenMarker({ symbol }: { symbol: string }) {
@@ -87,13 +108,14 @@ export function LandingFlow() {
             <stop offset="1" stopColor="var(--accent)" stopOpacity="0" />
           </radialGradient>
           <radialGradient id="landing-core">
-            <stop stopColor="var(--positive-bg)" />
+            <stop stopColor="var(--landing-core-light)" />
             <stop offset="1" stopColor="var(--surface-solid)" />
           </radialGradient>
-          <linearGradient id="landing-filament">
+          <linearGradient id="landing-trail">
             <stop stopColor="var(--accent)" stopOpacity="0" />
-            <stop offset=".32" stopColor="var(--accent)" stopOpacity=".64" />
-            <stop offset=".68" stopColor="var(--plot-tip)" stopOpacity=".90" />
+            <stop offset=".18" stopColor="var(--accent)" stopOpacity=".64" />
+            <stop offset=".52" stopColor="var(--plot-tip)" stopOpacity=".90" />
+            <stop offset=".82" stopColor="var(--accent)" stopOpacity=".64" />
             <stop offset="1" stopColor="var(--accent)" stopOpacity="0" />
           </linearGradient>
           <clipPath id="landing-token-crop">
@@ -115,29 +137,24 @@ export function LandingFlow() {
           ry="208"
           fill="url(#landing-glow)"
         />
-        <g className="landing-orbits" transform="rotate(-19 385 306)">
-          {[55, 83, 119, 165, 213, 257].map((radius, index) => (
-            <ellipse
-              key={radius}
-              cx="385"
-              cy="306"
-              rx={radius}
-              ry={radius * (0.49 + index * 0.025)}
-            />
+        <g className="landing-filaments">
+          {tracks.map(({ path }, index) => (
+            <g key={path}>
+              {[-19, -11, -5, 5, 11, 19].map((offset) => (
+                <use
+                  key={offset}
+                  href={'#landing-track-' + index}
+                  transform={'translate(0 ' + offset + ')'}
+                  opacity={0.64 - Math.abs(offset) * 0.019}
+                />
+              ))}
+            </g>
           ))}
         </g>
-        <g className="landing-filaments">
-          {Array.from({ length: 25 }, (_, index) => {
-            const offset = index - 12;
-            return (
-              <path
-                key={index}
-                d={`M15 ${318 + offset * 8} C170 ${178 + offset * 13}, 235 ${417 - offset * 11}, 382 ${307 + offset * 2} S548 ${169 - offset * 11}, 739 ${244 - offset * 8}`}
-                stroke="url(#landing-filament)"
-                opacity={0.23 + (index % 5) * 0.12}
-              />
-            );
-          })}
+        <g className="landing-branches">
+          {branches.map((path) => (
+            <path key={path} d={path} />
+          ))}
         </g>
         {tracks.map(({ path }, index) => (
           <g key={path} className="landing-route">
@@ -148,6 +165,11 @@ export function LandingFlow() {
             />
           </g>
         ))}
+        <g className="landing-junctions">
+          {junctions.map(([x, y]) => (
+            <circle key={x} cx={x} cy={y} r="2.5" />
+          ))}
+        </g>
         <g className="landing-sparks">
           {Array.from({ length: 44 }, (_, index) => (
             <circle
@@ -159,31 +181,32 @@ export function LandingFlow() {
             />
           ))}
         </g>
-        <g className="landing-core" transform="translate(385 306)">
-          <circle className="landing-core-bezel" r="57" />
-          <circle className="landing-core-disc" r="48" />
-          <image
-            href="/necflow-mark.webp"
-            x="-31"
-            y="-18"
-            width="62"
-            height="36"
-          />
-        </g>
         <g className="landing-token-motion">
           {tracks.flatMap(({ duration, riders }, index) =>
-            riders.map(({ symbol, phase }) => (
-              <g key={symbol} data-rider={symbol}>
-                <TokenMarker symbol={symbol} />
-                <animateMotion
-                  dur={duration + 's'}
-                  begin={-(duration * phase) + 's'}
-                  repeatCount="indefinite"
-                >
-                  <mpath href={'#landing-track-' + index} />
-                </animateMotion>
-              </g>
-            )),
+            riders.map(({ symbol, phase }) => {
+              const dur = duration + 's';
+              const begin = -(duration * phase) + 's';
+              return (
+                <g key={symbol} data-rider={symbol}>
+                  <TokenMarker symbol={symbol} />
+                  <animateMotion
+                    dur={dur}
+                    begin={begin}
+                    repeatCount="indefinite"
+                  >
+                    <mpath href={'#landing-track-' + index} />
+                  </animateMotion>
+                  <animate
+                    attributeName="opacity"
+                    values="0;1;1;0"
+                    keyTimes="0;0.055;0.945;1"
+                    dur={dur}
+                    begin={begin}
+                    repeatCount="indefinite"
+                  />
+                </g>
+              );
+            }),
           )}
         </g>
         <g className="landing-token-still">
@@ -194,6 +217,18 @@ export function LandingFlow() {
               </g>
             )),
           )}
+        </g>
+        <g className="landing-core" transform="translate(385 306)">
+          <circle className="landing-core-bezel" r="61" />
+          <circle className="landing-core-disc" r="51" />
+          <circle className="landing-core-rim" r="45" />
+          <image
+            href="/necflow-mark.webp"
+            x="-34"
+            y="-20"
+            width="68"
+            height="40"
+          />
         </g>
       </svg>
       <button

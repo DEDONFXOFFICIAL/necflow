@@ -117,6 +117,11 @@
   height: 17px;
 }
 .landing-art {
+  --landing-core-light: color-mix(
+    in srgb,
+    var(--surface-solid) 78%,
+    var(--accent)
+  );
   position: relative;
   width: 110%;
   height: 100%;
@@ -130,30 +135,39 @@
   height: 100%;
   overflow: visible;
 }
-.landing-orbits {
-  fill: none;
-  stroke: var(--plot-ruler);
-  stroke-dasharray: 2 5;
-}
 .landing-filaments {
   fill: none;
+  stroke: url(#landing-trail);
   stroke-width: 1.2;
   transform-origin: 385px 306px;
-  animation: landing-swell 9s ease-in-out infinite alternate;
+  animation: landing-swell 45s ease-in-out infinite alternate;
 }
 @keyframes landing-swell {
   from {
-    transform: rotate(-5deg) scaleY(0.82);
+    transform: rotate(-2deg) scaleY(0.96);
   }
   to {
-    transform: rotate(3deg) scaleY(1.1);
+    transform: rotate(2deg) scaleY(1.05);
   }
+}
+.landing-branches {
+  fill: none;
+  stroke: url(#landing-trail);
+  stroke-width: 1.1;
+  stroke-dasharray: 2 4;
+  opacity: 0.68;
+}
+.landing-junctions {
+  fill: var(--plot-tip);
+  stroke: var(--plot-gold);
+  stroke-width: 3;
+  stroke-opacity: 0.26;
 }
 .landing-route {
   fill: none;
-  stroke: var(--plot-gold);
-  stroke-width: 1.15;
-  stroke-opacity: 0.43;
+  stroke: url(#landing-trail);
+  stroke-width: 1.65;
+  stroke-opacity: 0.85;
 }
 .landing-route-current {
   stroke: var(--plot-tip);
@@ -161,11 +175,11 @@
   stroke-opacity: 0.88;
   stroke-linecap: round;
   stroke-dasharray: 0.035 0.215;
-  animation: landing-current 9s linear infinite;
+  animation: landing-current 45s linear infinite;
   filter: drop-shadow(0 0 4px var(--accent));
 }
 .landing-route:nth-of-type(even) .landing-route-current {
-  animation-duration: 13s;
+  animation-duration: 65s;
 }
 @keyframes landing-current {
   to {
@@ -182,8 +196,18 @@
 }
 .landing-core-disc {
   fill: url(#landing-core);
-  stroke: var(--positive-border);
-  filter: drop-shadow(0 0 23px var(--plot-hub));
+  stroke: var(--plot-gold);
+  stroke-opacity: 0.7;
+  filter: drop-shadow(0 0 16px var(--plot-hub))
+    drop-shadow(0 0 32px var(--plot-hub));
+}
+.landing-core-rim {
+  fill: none;
+  stroke: var(--plot-tip);
+  stroke-opacity: 0.24;
+}
+.landing-core image {
+  filter: drop-shadow(0 0 9px var(--plot-hub));
 }
 .landing-token-halo {
   fill: var(--positive-bg);
