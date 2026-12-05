@@ -6,10 +6,12 @@ import {
   CalendarDays,
   ChevronLeft,
   ChevronRight,
+  Maximize2,
+  Minimize2,
   Route,
 } from 'lucide-react';
-import { useMemo, useState } from 'react';
-import { getMigration, money, percent, snapshots } from './migration-data';
+import { useRef, useState } from 'react';
+import { money, percent, snapshots, type Migration } from './migration-data';
 import { MigrationMap, type FlowFilter } from './migration-map';
 import type { Token } from './tokens';
 
@@ -17,6 +19,7 @@ const filters = [
   { id: 'all', label: 'All flows' },
   { id: 'capital', label: 'Capital' },
   { id: 'community', label: 'Community' },
+  { id: 'transfer', label: 'Transfers' },
 ] as const;
 
 export function Timeline({
@@ -27,6 +30,7 @@ export function Timeline({
   trailIndex,
   setTrailIndex,
   onToken,
+  data,
 }: {
   token: Token;
   snapshot: number;
@@ -35,13 +39,24 @@ export function Timeline({
   trailIndex: number;
   setTrailIndex: (index: number) => void;
   onToken: (token: Token) => void;
+  data: Migration;
 }) {
   const [filter, setFilter] = useState<FlowFilter>('all');
-  const data = useMemo(
-    () => getMigration(token.symbol, snapshot),
-    [token.symbol, snapshot],
-  );
-  const assigned = data.proceeds - data.retained - data.unresolved;
+  const [fullscreen, setFullscreen] = useState(false);
+  const shell = useRef<HTMLDialogElement>(null);
+  const fullscreenButton = useRef<HTMLButtonElement>(null);
+
+  function setExplorationMode(expanded: boolean) {
+    const panel = shell.current;
+    if (!panel) return;
+    panel.close();
+    if (expanded) panel.showModal();
+    else panel.show();
+    setFullscreen(expanded);
+    fullscreenButton.current?.focus({ preventScroll: true });
+  }
+
+  const assigned = data.attributed;
   const portions = [
     { label: 'Attributed', amount: assigned },
     { label: 'Retained', amount: data.retained },
@@ -56,7 +71,16 @@ export function Timeline({
   ];
 
   return (
-    <section className="timeline glass-panel" aria-labelledby="timeline-title">
+    <dialog
+      open
+      ref={shell}
+      className="timeline glass-panel timeline-shell"
+      aria-labelledby="timeline-title"
+      onCancel={(event) => {
+        event.preventDefault();
+        setExplorationMode(false);
+      }}
+    >
       <header className="timeline-header migration-header">
         <div className="timeline-title">
           <span className="panel-icon">
@@ -67,9 +91,26 @@ export function Timeline({
             <p>Follow the communities and capital around {token.symbol}.</p>
           </div>
         </div>
-        <span className="simulation-label">
-          <span className="status-dot" /> Illustrative
-        </span>
+        <div className="migration-header-actions">
+          <span className="simulation-label">
+            <span className="status-dot" /> Illustrative
+          </span>
+          <button
+            ref={fullscreenButton}
+            className="map-fullscreen"
+            type="button"
+            aria-label={
+              fullscreen
+                ? 'Exit fullscreen exploration'
+                : 'Fullscreen exploration'
+            }
+            aria-pressed={fullscreen}
+            onClick={() => setExplorationMode(!fullscreen)}
+          >
+            {fullscreen ? <Minimize2 size={16} /> : <Maximize2 size={16} />}
+            <span>{fullscreen ? 'Exit fullscreen' : 'Fullscreen'}</span>
+          </button>
+        </div>
       </header>
 
       <div className="migration-controls">
@@ -92,7 +133,7 @@ export function Timeline({
             onChange={(event) => setTrailIndex(Number(event.target.value))}
           >
             {trail.map((item, index) => (
-              <option key={`${index}-${item.symbol}`} value={index}>
+              <option key={`${index}-${item.id}`} value={index}>
                 {item.symbol}
                 {trail.length > 1 ? ` · ${index + 1}` : ''}
               </option>
@@ -167,6 +208,7 @@ export function Timeline({
         snapshot={snapshot}
         data={data}
         filter={filter}
+        fullscreen={fullscreen}
         onToken={onToken}
       />
 
@@ -180,12 +222,15 @@ export function Timeline({
         <span>
           <i /> Unresolved destination
         </span>
+        <span>
+          <i /> Venue transfers
+        </span>
         <span className="map-help">
           <span className="desktop-map-help">
-            Drag to pan · Select a token to refocus
+            Select a group to expand · Zoom to pan
           </span>
           <span className="touch-map-help">
-            Swipe to pan · Tap a token to refocus
+            Tap a group to expand · Zoom to pan
           </span>
         </span>
       </div>
@@ -227,15 +272,14 @@ export function Timeline({
         </div>
       </div>
       <p className="migration-note">
-        Amounts and relationships are simulated. Dashed routes describe
-        community activity. The origin of the funds used for those purchases is
-        unconfirmed.
+        Amounts and pathways are simulated. Subsequent purchases and venue
+        transfers have an unverified funding source.
       </p>
       <p className="sr-only" role="status">
         Exploring {token.symbol} on {snapshots[snapshot].label}.{' '}
         {data.origins.length} incoming routes, {data.destinations.length} first
         destinations and {data.nextWave.length} subsequent routes.
       </p>
-    </section>
+    </dialog>
   );
 }

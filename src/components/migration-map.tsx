@@ -1,112 +1,66 @@
 'use client';
 
-import {
-  CircleHelp,
-  Coins,
-  LocateFixed,
-  Minus,
-  Plus,
-  Sparkles,
-  Vault,
-} from 'lucide-react';
+import { Coins, LocateFixed, Minus, Plus } from 'lucide-react';
 import {
   useEffect,
   useLayoutEffect,
+  useMemo,
   useRef,
   useState,
   type KeyboardEvent,
   type PointerEvent,
 } from 'react';
 import {
-  assetName,
+  evidenceName,
   flowTime,
-  flowTitle,
-  getMigration,
   money,
   percent,
   snapshots,
-  tokenBySymbol,
-  type Asset,
+  totalAmount,
   type Evidence,
   type Flow,
-  type Symbol,
+  type Migration,
 } from './migration-data';
+import {
+  columns,
+  curve,
+  projectMigration,
+  sceneHeight,
+  sceneWidth,
+  stages,
+  type Node,
+} from './migration-projection';
+import { GroupGlyph, PathwayDetails } from './pathway-details';
 import { TokenIcon, type Token } from './tokens';
 
-const stages = [
-  'Capital origins',
-  'Selected token',
-  'Capital destinations',
-  'Subsequent migration',
-];
-const columns = [114, 418, 738, 1001];
-const sceneWidth = 1120;
-const sceneHeight = 408;
-
-function minimumMapWidth(viewport: number) {
-  return viewport > 0 && viewport <= 650 ? 560 : 820;
-}
-
 export type FlowFilter = 'all' | Evidence;
-type Stage = 0 | 1 | 2 | 3;
-type Node = { asset: Asset; stage: Stage; x: number; y: number };
-type Link = { id: string; start: Node; end: Node; flow: Flow };
 type Tip = {
   lines: Flow[];
   title: string;
   share: number;
-  shareLabel: string;
+  evidence: Evidence;
   x: number;
   y: number;
   mode: 'hover' | 'focus' | 'pinned';
   scene: string;
 };
 
-function place(assets: Asset[], stage: Stage) {
-  return assets.map((asset, index): Node => ({
-    asset,
-    stage,
-    x: columns[stage],
-    y: assets.length === 1 ? 220 : 87 + (251 * index) / (assets.length - 1),
-  }));
-}
-
-function layout(token: Symbol, data: ReturnType<typeof getMigration>) {
-  const groups = [
-    place(
-      data.origins.map(({ from }) => from),
-      0,
-    ),
-    place([token], 1),
-    place(
-      data.destinations.map(({ to }) => to),
-      2,
-    ),
-    place([...new Set(data.nextWave.map(({ to }) => to))], 3),
-  ];
-  const links = [data.origins, data.destinations, data.nextWave].flatMap(
-    (flows, stage) =>
-      flows.map((flow): Link => ({
-        id: `${stage}-${flow.from}-${flow.to}`,
-        start: groups[stage].find(({ asset }) => asset === flow.from)!,
-        end: groups[stage + 1].find(({ asset }) => asset === flow.to)!,
-        flow,
-      })),
+function MapGlyph({ node }: { node: Node }) {
+  const members = node.members.flatMap(({ asset }) =>
+    asset.token ? [asset.token] : [],
   );
-  return { nodes: groups.flat(), links };
-}
-
-function curve({ start, end }: Link, braid = 0) {
-  const gap = end.x - start.x;
-  return `M${start.x} ${start.y} C${start.x + gap * 0.48} ${start.y + braid},${end.x - gap * 0.45} ${end.y - braid},${end.x} ${end.y}`;
-}
-
-function MapGlyph({ asset }: { asset: Asset }) {
-  const token = tokenBySymbol.get(asset);
-  if (token) return <TokenIcon token={token} />;
-  const Icon =
-    asset === 'fresh' ? Sparkles : asset === 'retained' ? Vault : CircleHelp;
-  return <Icon size={17} aria-hidden="true" />;
+  const logos = [
+    ...members.filter((token) => token.logo),
+    ...members.filter((token) => !token.logo),
+  ].slice(0, 3);
+  if (!logos.length) return <GroupGlyph group={node.group} />;
+  return (
+    <span className="map-logo-stack" data-size={logos.length}>
+      {logos.map((token) => (
+        <TokenIcon key={token.id} token={token} />
+      ))}
+    </span>
+  );
 }
 
 export function MigrationMap({
@@ -114,19 +68,22 @@ export function MigrationMap({
   snapshot,
   data,
   filter,
+  fullscreen,
   onToken,
 }: {
   token: Token;
   snapshot: number;
-  data: ReturnType<typeof getMigration>;
+  data: Migration;
   filter: FlowFilter;
+  fullscreen: boolean;
   onToken: (token: Token) => void;
 }) {
-  const { nodes, links } = layout(token.symbol, data);
+  const { nodes, links } = useMemo(() => projectMigration(data), [data]);
   const scroller = useRef<HTMLDivElement>(null);
   const wrapper = useRef<HTMLDivElement>(null);
   const focal = useRef<HTMLButtonElement>(null);
   const focusFocal = useRef(false);
+  const categoryTrigger = useRef<HTMLButtonElement>(null);
   const gesture = useRef<{
     id: number;
     x: number;
@@ -141,14 +98,20 @@ export function MigrationMap({
     top: number;
     scale: number;
   } | null>(null);
-  const [viewport, setViewport] = useState({ width: 0, height: sceneHeight });
+  const [viewport, setViewport] = useState({ width: 980, height: sceneHeight });
   const [zoom, setZoom] = useState(1);
   const [storedTip, setTip] = useState<Tip | null>(null);
-  const scene = `${token.symbol}-${snapshot}-${filter}`;
+  const [category, setCategory] = useState<{
+    id: string;
+    scene: string;
+  } | null>(null);
+  const scene = `${token.id}-${snapshot}-${filter}`;
+  const expanded =
+    category?.scene === scene
+      ? nodes.find(({ id }) => id === category.id)
+      : undefined;
   const tip = storedTip?.scene === scene ? storedTip : null;
-  const worldWidth = Math.round(
-    Math.max(minimumMapWidth(viewport.width), viewport.width) * zoom,
-  );
+  const worldWidth = Math.round(viewport.width * zoom);
   const worldHeight = Math.round(viewport.height * zoom);
   const shown = (flow: Flow) => filter === 'all' || flow.evidence === filter;
 
@@ -180,7 +143,11 @@ export function MigrationMap({
       focal.current?.focus({ preventScroll: true });
       focusFocal.current = false;
     }
-  }, [token.symbol, viewport.width, viewport.height]);
+  }, [token.id, viewport.width, viewport.height]);
+
+  useLayoutEffect(() => {
+    reset();
+  }, [fullscreen]);
 
   useLayoutEffect(() => {
     const anchor = zoomAnchor.current;
@@ -228,6 +195,10 @@ export function MigrationMap({
   function goToStage(stage: number, smooth = true) {
     const element = scroller.current!;
     setTip(null);
+    if (current.current.zoom === 1)
+      element
+        .querySelector<HTMLButtonElement>(`.map-node[data-stage="${stage}"]`)
+        ?.focus({ preventScroll: true });
     const animate =
       smooth && !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     element.scrollTo({
@@ -247,14 +218,7 @@ export function MigrationMap({
     zoomAnchor.current = null;
     setZoom(1);
     const element = scroller.current!;
-    element.scrollTo({
-      left:
-        (Math.max(minimumMapWidth(element.clientWidth), element.clientWidth) *
-          columns[1]) /
-          sceneWidth -
-        element.clientWidth / 2,
-      top: 0,
-    });
+    element.scrollTo({ left: 0, top: 0 });
     setTip(null);
   }
 
@@ -326,8 +290,8 @@ export function MigrationMap({
     lines: Flow[],
     mode: Tip['mode'],
     target: Element,
+    share: number,
     point?: { clientX: number; clientY: number },
-    aggregateShare?: number,
   ) {
     if (!lines.length || !wrapper.current) return;
     const bounds = wrapper.current.getBoundingClientRect();
@@ -339,11 +303,8 @@ export function MigrationMap({
       lines,
       mode,
       scene,
-      share: aggregateShare ?? lines[0].share,
-      shareLabel:
-        lines[0].evidence === 'capital'
-          ? 'of capital flows'
-          : 'of community flows',
+      share,
+      evidence: lines[0].evidence,
       x: Math.min(
         Math.max(referenceX - bounds.left + 14, 10),
         Math.max(10, bounds.width - 294),
@@ -356,38 +317,40 @@ export function MigrationMap({
   }
 
   function inspectNode(node: Node, mode: Tip['mode'], target: Element) {
-    const allConnected = links
-      .filter(({ start, end }) => start === node || end === node)
-      .map(({ flow }) => flow);
-    const filtered = allConnected.filter(shown);
-    const connected = filtered.length ? filtered : allConnected;
-    const primary =
-      node.stage === 0
-        ? connected.filter(({ from }) => from === node.asset)
-        : connected.filter(({ to }) => to === node.asset);
-    const candidates = primary.length ? primary : connected;
-    const evidence = candidates.some((flow) => flow.evidence === 'capital')
-      ? 'capital'
-      : 'community';
+    const visible = node.flows.filter(shown);
+    const candidates = visible.length ? visible : node.flows;
+    const evidence =
+      candidates.find((flow) => flow.evidence === 'capital')?.evidence ??
+      candidates[0]?.evidence;
     const lines = candidates.filter((flow) => flow.evidence === evidence);
-    const pool = node.stage === 3 ? data.nextWave : data.origins;
-    const total = pool
-      .filter((flow) => flow.evidence === evidence)
-      .reduce((sum, { amount }) => sum + amount, 0);
-    const share =
-      lines.length > 1 && total
-        ? lines.reduce((sum, { amount }) => sum + amount, 0) / total
-        : undefined;
+    const pool =
+      node.stage === 3
+        ? data.nextWave
+        : node.stage === 2
+          ? data.destinations
+          : data.origins;
+    const total = totalAmount(
+      pool.filter((flow) => flow.evidence === evidence),
+    );
     show(
-      lines.length === 1
-        ? flowTitle(lines[0])
-        : `${assetName(node.asset)} · ${node.stage === 1 ? 'incoming flows' : 'converging flows'}`,
+      node.label,
       lines,
       mode,
       target,
-      undefined,
-      share,
+      total ? totalAmount(lines) / total : 0,
     );
+  }
+
+  function closeCategory() {
+    setCategory(null);
+    categoryTrigger.current?.focus({ preventScroll: true });
+  }
+
+  function refocus(next: Token, keyboard: boolean) {
+    setCategory(null);
+    reset();
+    focusFocal.current = keyboard;
+    onToken(next);
   }
 
   function hideTransient() {
@@ -395,7 +358,7 @@ export function MigrationMap({
   }
 
   const date = snapshots[snapshot].day;
-  const tipAmount = tip?.lines.reduce((sum, flow) => sum + flow.amount, 0) ?? 0;
+  const tipAmount = tip ? totalAmount(tip.lines) : 0;
   const tipHours = tip?.lines.map(({ hour }) => hour) ?? [];
 
   return (
@@ -432,7 +395,12 @@ export function MigrationMap({
           >
             <Plus size={15} />
           </button>
-          <button type="button" aria-label="Reset map view" onClick={reset}>
+          <button
+            type="button"
+            aria-label="Fit full timeline"
+            title="Fit full timeline"
+            onClick={reset}
+          >
             <LocateFixed size={16} />
           </button>
         </div>
@@ -464,7 +432,7 @@ export function MigrationMap({
             className="map-world"
             style={{ width: worldWidth, height: worldHeight }}
           >
-            <div className="map-scene" key={`${token.symbol}-${snapshot}`}>
+            <div className="map-scene" key={`${token.id}-${snapshot}`}>
               <div className="map-hub-light" aria-hidden="true" />
               {stages.map((stage, index) => (
                 <div
@@ -475,14 +443,7 @@ export function MigrationMap({
                   aria-hidden="true"
                 >
                   <span>
-                    {
-                      [
-                        '−24h to sale',
-                        'Sale event',
-                        '0–24h after sale',
-                        '24–48h after sale',
-                      ][index]
-                    }
+                    {['−24h to sale', 'Sale event', '+0–24h', '+24–48h'][index]}
                   </span>
                 </div>
               ))}
@@ -493,18 +454,22 @@ export function MigrationMap({
                 aria-label="Directed illustrative migration connections"
               >
                 {links.map((link) => {
-                  const { flow } = link;
-                  const visible = shown(flow);
-                  const active = tip?.lines.includes(flow) ?? false;
-                  const title = flowTitle(flow);
+                  const { evidence, flows, amount, share, start, end } = link;
+                  const visible = filter === 'all' || evidence === filter;
+                  const active =
+                    (tip?.lines.some((flow) => flows.includes(flow)) ??
+                      false) ||
+                    expanded === start ||
+                    expanded === end;
+                  const title = `${start.label} → ${end.label}`;
                   const svgPath = curve(link);
                   return (
                     <g
                       key={link.id}
                       className="map-link"
-                      data-evidence={flow.evidence}
+                      data-evidence={evidence}
                       data-outcome={
-                        flow.to === 'unresolved' ? 'unresolved' : undefined
+                        end.group === 'unresolved' ? 'unresolved' : undefined
                       }
                       data-muted={!visible}
                       data-active={active}
@@ -514,12 +479,12 @@ export function MigrationMap({
                       <path
                         className="map-path-glow"
                         d={svgPath}
-                        strokeWidth={6 + flow.share * 5}
+                        strokeWidth={5 + share * 7}
                       />
                       <path
                         className="map-path-line"
                         d={svgPath}
-                        strokeWidth={1.35 + flow.share * 1.65}
+                        strokeWidth={1.15 + Math.sqrt(share) * 2}
                       />
                       {active && visible && (
                         <path
@@ -534,28 +499,36 @@ export function MigrationMap({
                           d={svgPath}
                           role="button"
                           tabIndex={0}
-                          aria-label={`${title}, illustrative ${money.format(flow.amount)}, ${percent.format(flow.share)}`}
+                          aria-label={`${title}, ${evidenceName[evidence]}, illustrative ${money.format(amount)}, ${percent.format(share)}`}
                           onPointerEnter={(event) => {
                             if (event.pointerType === 'mouse')
                               show(
                                 title,
-                                [flow],
+                                flows,
                                 'hover',
                                 event.currentTarget,
+                                share,
                                 event,
                               );
                           }}
                           onPointerLeave={hideTransient}
                           onFocus={(event) =>
-                            show(title, [flow], 'focus', event.currentTarget)
+                            show(
+                              title,
+                              flows,
+                              'focus',
+                              event.currentTarget,
+                              share,
+                            )
                           }
                           onBlur={hideTransient}
                           onClick={(event) =>
                             show(
                               title,
-                              [flow],
+                              flows,
                               'pinned',
                               event.currentTarget,
+                              share,
                               event,
                             )
                           }
@@ -564,9 +537,10 @@ export function MigrationMap({
                               event.preventDefault();
                               show(
                                 title,
-                                [flow],
+                                flows,
                                 'pinned',
                                 event.currentTarget,
+                                share,
                               );
                             }
                           }}
@@ -578,13 +552,13 @@ export function MigrationMap({
               </svg>
               {nodes.map((node) => {
                 const isFocal = node.stage === 1;
-                const next = tokenBySymbol.get(node.asset);
                 const stage = stages[node.stage];
                 return (
                   <button
                     className="map-node"
                     data-stage={node.stage}
-                    key={`${node.stage}-${node.asset}`}
+                    data-group={node.group}
+                    key={node.id}
                     ref={isFocal ? focal : undefined}
                     type="button"
                     style={{
@@ -594,9 +568,11 @@ export function MigrationMap({
                     aria-label={
                       isFocal
                         ? `Selected token ${token.symbol}, inspect flows`
-                        : next
-                          ? `Explore ${next.symbol} from ${stage.toLowerCase()}`
-                          : `Inspect ${assetName(node.asset)}`
+                        : `Expand ${node.label} in ${stage.toLowerCase()}`
+                    }
+                    aria-expanded={isFocal ? undefined : expanded === node}
+                    aria-controls={
+                      expanded === node ? 'pathway-details' : undefined
                     }
                     onPointerEnter={(event) => {
                       if (event.pointerType === 'mouse')
@@ -609,22 +585,33 @@ export function MigrationMap({
                     }}
                     onBlur={hideTransient}
                     onClick={(event) => {
-                      if (next && !isFocal) {
-                        setTip(null);
-                        if (next.symbol === token.symbol) goToStage(1);
-                        else {
-                          focusFocal.current = event.detail === 0;
-                          onToken(next);
-                        }
-                      } else inspectNode(node, 'pinned', event.currentTarget);
+                      if (isFocal) {
+                        inspectNode(node, 'pinned', event.currentTarget);
+                        return;
+                      }
+                      setTip(null);
+                      if (expanded === node) closeCategory();
+                      else {
+                        categoryTrigger.current = event.currentTarget;
+                        setCategory({ id: node.id, scene });
+                      }
                     }}
                   >
                     <span className="map-node-glyph">
-                      <MapGlyph asset={node.asset} />
+                      {isFocal ? (
+                        <TokenIcon token={token} />
+                      ) : (
+                        <MapGlyph node={node} />
+                      )}
                     </span>
                     <span className="map-node-label">
-                      <strong>{assetName(node.asset)}</strong>
+                      <strong>{node.label}</strong>
                       {isFocal && <small>{token.name} · focal token</small>}
+                      {!isFocal && node.members.length > 1 && (
+                        <small className="map-member-count">
+                          {node.members.length}
+                        </small>
+                      )}
                     </span>
                   </button>
                 );
@@ -632,7 +619,17 @@ export function MigrationMap({
             </div>
           </div>
         </div>
-        {tip && (
+        {expanded && (
+          <PathwayDetails
+            key={expanded.id}
+            node={expanded}
+            date={date}
+            filter={filter}
+            onDismiss={closeCategory}
+            onToken={refocus}
+          />
+        )}
+        {tip && !expanded && (
           <div
             className="map-tooltip"
             role="tooltip"
@@ -645,7 +642,7 @@ export function MigrationMap({
             <div className="map-tooltip-values">
               <span>{money.format(tipAmount)}</span>
               <span>
-                {percent.format(tip.share)} {tip.shareLabel}
+                {percent.format(tip.share)} · {evidenceName[tip.evidence]}
               </span>
             </div>
             <small>
@@ -655,7 +652,7 @@ export function MigrationMap({
                 : ''}{' '}
               UTC
             </small>
-            {tip.lines.some(({ from }) => from === 'fresh') && (
+            {tip.lines.some(({ from }) => from.group === 'fresh') && (
               <small>Hypothetical funding entering the selected token.</small>
             )}
             {tip.lines[0].evidence === 'community' && (
@@ -663,7 +660,13 @@ export function MigrationMap({
                 Subsequent purchases with an unconfirmed funding source.
               </small>
             )}
-            {tip.lines.some(({ to }) => to === 'unresolved') && (
+            {tip.evidence === 'transfer' && (
+              <small>
+                Transfer observed in the simulation. The original funding source
+                is unverified.
+              </small>
+            )}
+            {tip.lines.some(({ to }) => to.group === 'unresolved') && (
               <small>
                 Illustrative sale proceeds with an unknown destination.
               </small>

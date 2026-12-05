@@ -1,7 +1,6 @@
 'use client';
 
 import {
-  ArrowRight,
   ArrowUpRight,
   CodeXml,
   Compass,
@@ -13,14 +12,17 @@ import {
 } from 'lucide-react';
 import {
   useEffect,
+  useMemo,
   useState,
   type CSSProperties,
   type KeyboardEvent,
 } from 'react';
 import { Timeline } from './timeline';
-import { getMigration, snapshots, tokenBySymbol } from './migration-data';
+import { buildScenario, getMigration, snapshots } from './migration-data';
+import { CommunityIntelligence } from './community-intelligence';
 import { TokenSearch } from './token-search';
-import { SolanaMark, TokenIcon, tokens, type Token } from './tokens';
+import { TokenWorkbench } from './token-workbench';
+import { SolanaMark, tokens, type Token } from './tokens';
 
 const views = [
   {
@@ -29,7 +31,8 @@ const views = [
     mobile: 'Overview',
     icon: LayoutGrid,
     title: 'Capital migration',
-    description: 'Follow what happens after a token is sold.',
+    description:
+      'When a token dies, where does its community go next? Find out.',
   },
   {
     id: 'token-explorer',
@@ -82,83 +85,29 @@ function ThemeToggle() {
   );
 }
 
-function TokenDirectory({
-  token,
-  radar,
-  snapshot,
-  onSelect,
+export function Workspace({
+  catalog: supplied = tokens,
 }: {
-  token: Token;
-  radar: boolean;
-  snapshot: number;
-  onSelect: (token: Token) => void;
+  catalog?: readonly Token[];
 }) {
-  const options = radar
-    ? getMigration(token.symbol, snapshot).destinations.flatMap(
-        ({ to, evidence }) => {
-          const next = tokenBySymbol.get(to);
-          return next ? [{ item: next, evidence }] : [];
-        },
-      )
-    : tokens.map((item) => ({ item, evidence: null }));
-  return (
-    <section
-      className="glass-panel directory"
-      aria-labelledby="directory-title"
-    >
-      <header className="timeline-header">
-        <div className="timeline-title">
-          <span className="panel-icon">
-            {radar ? <Radar size={19} /> : <Compass size={19} />}
-          </span>
-          <div>
-            <h2 id="directory-title">
-              {radar
-                ? `Destinations from ${token.symbol}`
-                : 'Solana token directory'}
-            </h2>
-            <p>
-              {radar
-                ? 'Illustrative destinations for the current origin token'
-                : 'Preview tokens available in this workspace'}
-            </p>
-          </div>
-        </div>
-        <span className="technical-label directory-label">
-          <span className="status-dot" /> Illustrative data
-        </span>
-      </header>
-      <ul className="directory-list">
-        {options.map(({ item, evidence }) => (
-          <li key={item.symbol}>
-            <button type="button" onClick={() => onSelect(item)}>
-              <TokenIcon token={item} />
-              <strong>{item.symbol}</strong>
-              <span>{item.name}</span>
-              {evidence && (
-                <small className="directory-evidence">
-                  {evidence === 'capital'
-                    ? 'Attributable capital'
-                    : 'Community activity'}
-                </small>
-              )}
-              <ArrowRight size={17} aria-label="Open token timeline" />
-            </button>
-          </li>
-        ))}
-      </ul>
-    </section>
-  );
-}
-
-export function Workspace() {
+  const catalog = supplied.length ? supplied : tokens;
   const [view, setView] = useState<View>('overview');
   const [exploration, setExploration] = useState<{
     trail: Token[];
     index: number;
-  }>({ trail: [tokens[0]], index: 0 });
+  }>({ trail: [catalog[0]], index: 0 });
   const [snapshot, setSnapshot] = useState(snapshots.length - 1);
-  const token = exploration.trail[exploration.index];
+  const scenario = useMemo(
+    () => buildScenario(catalog, snapshot),
+    [catalog, snapshot],
+  );
+  const token =
+    scenario.byId.get(exploration.trail[exploration.index].id)?.token ??
+    catalog[0];
+  const migration = useMemo(
+    () => getMigration(token, scenario),
+    [token, scenario],
+  );
   const viewIndex = views.findIndex(({ id }) => id === view);
   const current = views[viewIndex];
 
@@ -181,7 +130,7 @@ export function Workspace() {
 
   function explore(next: Token) {
     setExploration(({ trail, index }) =>
-      trail[index].symbol === next.symbol
+      trail[index].id === next.id
         ? { trail, index }
         : { trail: [...trail.slice(0, index + 1), next], index: index + 1 },
     );
@@ -297,26 +246,34 @@ export function Workspace() {
               </h1>
               <p>{current.description}</p>
             </div>
-            <TokenSearch onSelect={selectToken} />
+            <TokenSearch catalog={catalog} onSelect={selectToken} />
           </div>
           <div className="workspace-content fade-in" key={view}>
             {view === 'overview' || view === 'migration-timeline' ? (
-              <Timeline
-                token={token}
-                snapshot={snapshot}
-                setSnapshot={setSnapshot}
-                trail={exploration.trail}
-                trailIndex={exploration.index}
-                setTrailIndex={(index) =>
-                  setExploration(({ trail }) => ({ trail, index }))
-                }
-                onToken={explore}
-              />
+              <>
+                <Timeline
+                  token={token}
+                  snapshot={snapshot}
+                  setSnapshot={setSnapshot}
+                  trail={exploration.trail}
+                  trailIndex={exploration.index}
+                  setTrailIndex={(index) =>
+                    setExploration(({ trail }) => ({ trail, index }))
+                  }
+                  onToken={explore}
+                  data={migration}
+                />
+                <CommunityIntelligence
+                  token={token}
+                  date={scenario.day}
+                  migration={migration}
+                />
+              </>
             ) : (
-              <TokenDirectory
-                token={token}
+              <TokenWorkbench
+                catalog={catalog}
                 radar={view === 'migration-radar'}
-                snapshot={snapshot}
+                scenario={scenario}
                 onSelect={selectToken}
               />
             )}

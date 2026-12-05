@@ -2,11 +2,11 @@
 
 NecFlow is a frontend-first Solana capital migration intelligence workspace for the CoinGecko × Superteam hackathon. It explores the communities and capital connected to a token and distinguishes attributable proceeds from subsequent community activity.
 
-This visual preview includes four workspace views, local token search, dark and light themes, and a four-stage migration timeline. Select any token node to refocus the map. Use the exploration controls to revisit tokens and the date controls to compare three simulated snapshots. Drag or swipe to pan, and use the map controls or `Alt` + scroll to zoom. The focused map also supports the arrow keys, `+`, `-`, `0`, `Home`, and `End`.
+This visual preview includes a grouped four-stage migration timeline, Community Intelligence, Token Explorer, and Migration Radar. Expand a pathway to inspect its members and select a token to refocus the timeline. The map fits all four stages, offers fullscreen exploration, and supports drag or swipe after zooming. The focused map also supports the arrow keys, `+`, `-`, `0`, `Home`, and `End`.
 
-All timeline figures and connections are illustrative. Dashed routes represent simulated community activity with an unconfirmed funding source. Fresh capital represents hypothetical funding entering the selected token. The app runs as a static site without credentials or service dependencies.
+All flows, holder counts, and summaries are simulated. Holder counts describe holding addresses. Bridge and exchange transfers are measured separately from hypothetical fresh capital and from attributable proceeds.
 
-Token logos are bundled as static assets from [CoinGecko](https://www.coingecko.com/).
+The static catalog includes eight featured tokens and 304 fictional entries. Featured logos are bundled from [CoinGecko](https://www.coingecko.com/). `Workspace` accepts a catalog of stable token IDs, symbols, names, groups, and optional logos.
 
 ## Run locally
 

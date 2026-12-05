@@ -9,12 +9,14 @@ import {
   X,
 } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
-import { TokenIcon, tokens, type Token } from './tokens';
+import { matchesToken, TokenIcon, type Token } from './tokens';
 
 export function TokenSearch({
   onSelect,
+  catalog,
 }: {
   onSelect: (token: Token) => void;
+  catalog: readonly Token[];
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
@@ -22,11 +24,9 @@ export function TokenSearch({
   const [query, setQuery] = useState('');
   const [highlight, setHighlight] = useState(0);
   const [isOpen, setIsOpen] = useState(false);
-  const results = tokens.filter((token) =>
-    `${token.symbol} ${token.name}`
-      .toLowerCase()
-      .includes(query.trim().toLowerCase()),
-  );
+  const matches = catalog.filter((token) => matchesToken(token, query));
+  const results = matches.slice(0, 8);
+  const active = results[Math.min(highlight, results.length - 1)];
 
   function open() {
     if (!dialog.current || dialog.current.open) return;
@@ -39,7 +39,11 @@ export function TokenSearch({
 
   useEffect(() => {
     function shortcut(event: KeyboardEvent) {
-      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') {
+      if (
+        (event.metaKey || event.ctrlKey) &&
+        event.key.toLowerCase() === 'k' &&
+        !document.querySelector('.timeline-shell:modal')
+      ) {
         event.preventDefault();
         open();
       }
@@ -105,11 +109,7 @@ export function TokenSearch({
               aria-autocomplete="list"
               aria-controls="token-results"
               aria-expanded={isOpen}
-              aria-activedescendant={
-                results[highlight]
-                  ? `result-${results[highlight].symbol}`
-                  : undefined
-              }
+              aria-activedescendant={active ? `result-${active.id}` : undefined}
               onChange={(event) => {
                 setQuery(event.target.value);
                 setHighlight(0);
@@ -118,7 +118,7 @@ export function TokenSearch({
                 if (event.key === 'Escape' || !results.length) return;
                 if (event.key === 'Enter') {
                   event.preventDefault();
-                  choose(results[highlight]);
+                  if (active) choose(active);
                 }
                 if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
                   event.preventDefault();
@@ -140,12 +140,16 @@ export function TokenSearch({
             </button>
           </div>
           <div className="search-results">
-            <p className="technical-label">Preview tokens</p>
+            <p className="technical-label">
+              {query.trim()
+                ? `${results.length} of ${matches.length} matches`
+                : 'Featured and simulated tokens'}
+            </p>
             <ul id="token-results" role="listbox" aria-label="Matching tokens">
               {results.map((token, index) => (
                 <li
-                  key={token.symbol}
-                  id={`result-${token.symbol}`}
+                  key={token.id}
+                  id={`result-${token.id}`}
                   role="option"
                   aria-selected={index === highlight}
                   onPointerMove={(event) => {
