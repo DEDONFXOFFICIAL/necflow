@@ -25,6 +25,7 @@ Use the standard **Next.js** framework preset with automatic output detection. N
 - The landing animation rotates through up to 50 CoinGecko listings, drawn mainly from its Solana meme coin category. The paths are illustrative.
 - Holder counts are holding addresses. Coverage varies by mint. Historical holder data is shown only when CoinGecko supplies it. Access to the historical holder API depends on the configured plan.
 - Radar ranks observed GeckoTerminal pools and reports trading activity. These signals do not identify migrating funds or wallet cohorts. The separate Timeline sandbox contains labeled illustrative routes, amounts, and shares. There is currently no verified transaction-linked migration or retention dataset.
+- The Overview migration preview is illustrative. Its observed 24-hour buyer and seller counts come from a named CoinGecko Onchain pool. All-time participation and migration percentages require separate evidence.
 
 Data sources: [CoinGecko API](https://docs.coingecko.com/) and [GeckoTerminal](https://www.geckoterminal.com/solana/pools).
 

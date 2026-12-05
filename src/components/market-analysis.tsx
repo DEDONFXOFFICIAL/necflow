@@ -21,8 +21,10 @@ import {
   type History,
   type HistoryRange,
   type HolderCoverage,
+  type PoolActivity,
   type TokenProfile,
 } from '../lib/market-types';
+import { StaticFlowPreview } from './landing-flow';
 import { useMarket } from './use-market';
 
 export function DataStatus({
@@ -341,6 +343,80 @@ function HolderSummary({ token }: { token: TokenProfile }) {
   );
 }
 
+function OverviewMigration({ token }: { token: TokenProfile }) {
+  const activity = useMarket<PoolActivity | null>(
+    token.address ? { op: 'pool-activity', token: token.address } : null,
+  );
+  const pool = activity.data;
+  const unavailable = <span aria-label="Unavailable">—</span>;
+
+  return (
+    <section
+      className="research-panel overview-chart-panel"
+      aria-labelledby="overview-migration-title"
+    >
+      <div className="research-heading">
+        <span className="panel-icon">
+          <GitBranch size={19} />
+        </span>
+        <div>
+          <h2 id="overview-migration-title">Migration timeline</h2>
+        </div>
+        <span className="data-badge">Illustrative preview</span>
+      </div>
+      <StaticFlowPreview token={token} />
+      <dl
+        className="market-metrics overview-chart-metrics"
+        aria-label="Buyer and seller counts"
+      >
+        <Metric title="24h buyers">
+          {pool?.buyers24h == null
+            ? unavailable
+            : number.format(pool.buyers24h)}
+        </Metric>
+        <Metric title="24h sellers">
+          {pool?.sellers24h == null
+            ? unavailable
+            : number.format(pool.sellers24h)}
+        </Metric>
+        <Metric title="Total buyers">{unavailable}</Metric>
+        <Metric title="Total sellers">{unavailable}</Metric>
+      </dl>
+      <p className="overview-metric-note" role="status">
+        {pool ? (
+          <>
+            24h counts from{' '}
+            <a
+              href={`https://www.geckoterminal.com/solana/pools/${pool.poolAddress}`}
+              target="_blank"
+              rel="noreferrer"
+            >
+              {pool.poolName}
+            </a>{' '}
+            · CoinGecko Onchain.
+          </>
+        ) : activity.loading ? (
+          'Loading 24h pool counts…'
+        ) : (
+          '24h pool counts unavailable.'
+        )}{' '}
+        All-time counts unavailable.
+      </p>
+      <dl
+        className="market-metrics overview-chart-metrics overview-migration-metrics"
+        aria-label="Verified migration percentages"
+      >
+        <Metric title="Migrated in (%)">{unavailable}</Metric>
+        <Metric title="Migrated out (%)">{unavailable}</Metric>
+        <Metric title="In stablecoins (%)">{unavailable}</Metric>
+      </dl>
+      <p className="overview-metric-note">
+        Migration percentages require transaction-linked evidence.
+      </p>
+    </section>
+  );
+}
+
 export function Overview({ token }: { token: TokenProfile }) {
   const [days, setDays] = useState<HistoryRange>(
     token.source === 'GeckoTerminal' ? 1 : 30,
@@ -368,38 +444,18 @@ export function Overview({ token }: { token: TokenProfile }) {
       : null;
   return (
     <>
-      <section
-        className="research-panel overview-metrics"
-        aria-label="Latest market statistics"
-      >
-        <dl className="market-metrics">
-          <Metric title="Price">{usd(token.price)}</Metric>
-          <Metric title="24h change">
-            <span
-              className="market-change"
-              data-negative={(token.change ?? 0) < 0}
-            >
-              {token.change !== null &&
-                (token.change < 0 ? (
-                  <ArrowDownRight size={17} />
-                ) : (
-                  <ArrowUpRight size={17} />
-                ))}
-              {changePercent(token.change)}
-            </span>
-          </Metric>
-          <Metric title="Market cap">{usd(token.cap, true)}</Metric>
-          <Metric title="24h volume">{usd(token.volume, true)}</Metric>
-        </dl>
-      </section>
-      <div className="overview-grid">
-        <section className="research-panel price-panel">
+      <div className="overview-chart-grid">
+        <OverviewMigration token={token} />
+        <section
+          className="research-panel overview-chart-panel price-panel"
+          aria-labelledby="overview-price-title"
+        >
           <div className="research-heading">
             <span className="panel-icon">
               <ChartNoAxesCombined size={19} />
             </span>
             <div>
-              <h2>Price history</h2>
+              <h2 id="overview-price-title">Price history</h2>
               <p>{history.data?.source ?? `${token.source} · USD`}</p>
             </div>
             <div
@@ -419,19 +475,45 @@ export function Overview({ token }: { token: TokenProfile }) {
               ))}
             </div>
           </div>
-          {history.loading || history.error ? (
-            <DataStatus {...history} />
-          ) : (
-            <SeriesChart
-              points={history.data?.points ?? []}
-              format={usd}
-              formatTick={(value) => usd(value, true)}
-              name={`${token.symbol} price`}
-              intervalMs={history.data?.intervalMs}
-              empty="CoinGecko has no recorded price history in this range."
-            />
-          )}
+          <div className="overview-price-stage">
+            {history.loading || history.error ? (
+              <DataStatus {...history} />
+            ) : (
+              <SeriesChart
+                points={history.data?.points ?? []}
+                format={usd}
+                formatTick={(value) => usd(value, true)}
+                name={`${token.symbol} price`}
+                intervalMs={history.data?.intervalMs}
+                empty="CoinGecko has no recorded price history in this range."
+              />
+            )}
+          </div>
+          <dl
+            className="market-metrics overview-chart-metrics"
+            aria-label="Latest market statistics"
+          >
+            <Metric title="Price">{usd(token.price)}</Metric>
+            <Metric title="24h change">
+              <span
+                className="market-change"
+                data-negative={(token.change ?? 0) < 0}
+              >
+                {token.change !== null &&
+                  (token.change < 0 ? (
+                    <ArrowDownRight size={17} />
+                  ) : (
+                    <ArrowUpRight size={17} />
+                  ))}
+                {changePercent(token.change)}
+              </span>
+            </Metric>
+            <Metric title="Market cap">{usd(token.cap, true)}</Metric>
+            <Metric title="24h volume">{usd(token.volume, true)}</Metric>
+          </dl>
         </section>
+      </div>
+      <div className="overview-grid overview-details">
         <section className="research-panel token-brief">
           <div className="research-heading">
             <span className="panel-icon">
@@ -481,8 +563,6 @@ export function Overview({ token }: { token: TokenProfile }) {
             Open token source <ArrowUpRight size={15} />
           </a>
         </section>
-      </div>
-      <div className="overview-grid overview-evidence">
         <EvidenceSummary token={token} />
         <HolderSummary token={token} />
       </div>

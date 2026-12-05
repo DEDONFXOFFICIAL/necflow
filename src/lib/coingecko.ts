@@ -9,6 +9,7 @@ import {
   type HolderCoverage,
   type LandingToken,
   type MarketAsset,
+  type PoolActivity,
   type PoolSignal,
   type TokenProfile,
 } from './market-types';
@@ -212,7 +213,14 @@ type Pool = {
     reserve_in_usd?: string;
     volume_usd?: { h24?: string };
     price_change_percentage?: { h24?: string };
-    transactions?: { h24?: { buys?: number; sells?: number } };
+    transactions?: {
+      h24?: {
+        buys?: number;
+        sells?: number;
+        buyers?: number;
+        sellers?: number;
+      };
+    };
     pool_created_at?: string;
   };
   relationships?: {
@@ -535,6 +543,30 @@ const getPricePools = unstable_cache(
   ['solana-price-pools-v1'],
   { revalidate: 300 },
 );
+
+export async function getPoolActivity(
+  address: string,
+): Promise<PoolActivity | null> {
+  const pools = await getPricePools(address).catch((error: unknown) => {
+    if (isMissing(error)) return [];
+    throw error;
+  });
+  for (const { attributes } of pools) {
+    // The token-scoped endpoint already reports activity from the requested token's side.
+    const activity = attributes.transactions?.h24;
+    const buyers24h = numeric(activity?.buyers);
+    const sellers24h = numeric(activity?.sellers);
+    if (buyers24h !== null || sellers24h !== null) {
+      return {
+        poolAddress: attributes.address,
+        poolName: attributes.name,
+        buyers24h,
+        sellers24h,
+      };
+    }
+  }
+  return null;
+}
 
 const getPoolCloses = unstable_cache(
   async (

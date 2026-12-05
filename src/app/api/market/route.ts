@@ -3,12 +3,13 @@ import {
   getHistory,
   getHolders,
   getLandingTokens,
+  getPoolActivity,
   getProfile,
   getRadar,
   MarketProblem,
   searchTokens,
 } from '../../../lib/coingecko';
-import { historyRanges, isTokenRef } from '../../../lib/market-types';
+import { historyRanges, isMint, isTokenRef } from '../../../lib/market-types';
 
 const read = (data: unknown, seconds = 180) =>
   Response.json(data, {
@@ -60,6 +61,11 @@ export async function GET(request: Request) {
       return read(await getRadar(pageNumber(params.get('page'), 3)), 180);
     if (operation === 'landing-tokens')
       return read(await getLandingTokens(), 21_600);
+    if (operation === 'pool-activity') {
+      if (!isMint(ref))
+        throw new MarketProblem(400, 'A Solana mint address is required.');
+      return read(await getPoolActivity(ref), 180);
+    }
     if (
       !['token', 'chart', 'holders'].includes(operation ?? '') ||
       !isTokenRef(ref)

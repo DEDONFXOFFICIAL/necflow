@@ -34,6 +34,13 @@ export type History = {
   intervalMs?: number;
 };
 
+export type PoolActivity = {
+  poolAddress: string;
+  poolName: string;
+  buyers24h: number | null;
+  sellers24h: number | null;
+};
+
 export const historyRanges = [1, 7, 30, 90] as const;
 export type HistoryRange = (typeof historyRanges)[number];
 

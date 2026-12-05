@@ -1,8 +1,9 @@
 'use client';
 
 import { Pause, Play } from 'lucide-react';
-import { useRef, useState } from 'react';
+import { useId, useRef, useState } from 'react';
 import type { Kind, LandingToken } from '../lib/market-types';
+import { TokenIcon, type Token } from './tokens';
 import { useLandingRiders, type LandingRider } from './use-landing-riders';
 
 const localTokens = {
@@ -129,6 +130,59 @@ function TokenMarker({ token }: { token: LandingToken }) {
         {symbol.length > 10 ? symbol.slice(0, 9) + '…' : symbol}
       </text>
     </>
+  );
+}
+
+export function StaticFlowPreview({ token }: { token: Token }) {
+  const trail = useId().replace(/[^\w-]/g, '');
+  return (
+    <figure className="overview-flow">
+      <div className="overview-flow-art">
+        <svg
+          viewBox="0 96 750 415"
+          preserveAspectRatio="none"
+          aria-hidden="true"
+          focusable="false"
+        >
+          <defs>
+            <linearGradient id={trail}>
+              <stop stopColor="var(--plot-gold)" stopOpacity="0.15" />
+              <stop offset=".52" stopColor="var(--plot-gold)" />
+              <stop
+                offset="1"
+                stopColor="var(--plot-gold)"
+                stopOpacity="0.19"
+              />
+            </linearGradient>
+          </defs>
+          <g fill="none" stroke={`url(#${trail})`}>
+            {branches.map((path) => (
+              <path key={path} d={path} strokeDasharray="3 6" opacity=".43" />
+            ))}
+            {tracks.map(({ path }) => (
+              <g key={path}>
+                <path d={path} strokeWidth="2" opacity=".78" />
+                <path d={path} transform="translate(0 -8)" opacity=".25" />
+                <path d={path} transform="translate(0 8)" opacity=".25" />
+              </g>
+            ))}
+          </g>
+          <g fill="var(--plot-gold)">
+            {junctions.map(([x, y]) => (
+              <circle key={x} cx={x} cy={y} r="3.5" />
+            ))}
+          </g>
+        </svg>
+        <div className="overview-flow-hub">
+          <TokenIcon token={token} />
+          <strong title={token.symbol}>{token.symbol}</strong>
+        </div>
+      </div>
+      <figcaption>
+        <span>Capital origins</span>
+        <span>Possible destinations</span>
+      </figcaption>
+    </figure>
   );
 }
 
