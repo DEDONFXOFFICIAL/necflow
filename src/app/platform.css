@@ -1051,21 +1051,24 @@
     min-height: 43px;
   }
   .landing-hero {
-    padding-block: 4px;
+    padding-block: 2px;
+  }
+  .landing-kicker {
+    font-size: 10px;
   }
   .landing-copy h1 {
-    margin-top: 6px;
-    font-size: clamp(30px, min(9dvh, 15.6cqw), 50px);
+    margin-top: 4px;
+    font-size: clamp(28px, min(8.6dvh, 15.6cqw), 50px);
   }
   .landing-question {
     max-width: none;
-    margin-top: 6px;
-    font-size: 16px;
+    margin-top: 5px;
+    font-size: 15px;
     line-height: 1.15;
   }
   .landing-description {
     max-width: none;
-    margin-top: 5px;
+    margin-top: 4px;
     font-size: 11px;
     line-height: 1.35;
   }
@@ -1073,7 +1076,12 @@
     margin-top: 6px;
   }
   .landing-examples {
-    margin-top: 5px;
+    margin-top: 4px;
+    font-size: 10px;
+  }
+  .landing-examples .token-icon {
+    width: 15px;
+    height: 15px;
   }
   .landing .live-search-prominent .live-search-field {
     min-height: 43px;
@@ -1090,7 +1098,7 @@
   .landing-capabilities > a {
     gap: 7px;
     min-height: 52px;
-    padding: 7px;
+    padding: 6px;
   }
   .landing-capabilities h2 {
     font-size: 14px;
