@@ -39,6 +39,19 @@ export type PoolActivity = {
   poolName: string;
   buyers24h: number | null;
   sellers24h: number | null;
+  buys24h: number | null;
+  sells24h: number | null;
+  buyVolume24h: number | null;
+  sellVolume24h: number | null;
+};
+
+export type PoolSwap = {
+  id: string;
+  signature: string;
+  timestamp: number;
+  side: 'Buy' | 'Sell';
+  tokenAmount: number | null;
+  volume: number | null;
 };
 
 export const historyRanges = [1, 7, 30, 90] as const;

@@ -5,6 +5,7 @@ import {
   getHolders,
   getLandingTokens,
   getPoolActivity,
+  getPoolSwaps,
   getProfile,
   getRadar,
   MarketProblem,
@@ -71,6 +72,15 @@ export async function GET(request: Request) {
       if (!isMint(ref))
         throw new MarketProblem(400, 'A Solana mint address is required.');
       return read(await getPoolActivity(ref), 180);
+    }
+    if (operation === 'pool-swaps') {
+      const pool = params.get('pool') ?? '';
+      if (!isMint(ref) || !isMint(pool))
+        throw new MarketProblem(
+          400,
+          'Valid Solana token and pool addresses are required.',
+        );
+      return read(await getPoolSwaps(pool, ref), 60);
     }
     if (
       !['token', 'chart', 'holders'].includes(operation ?? '') ||

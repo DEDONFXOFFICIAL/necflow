@@ -27,13 +27,9 @@ import {
 } from '../lib/market-types';
 import { Attribution, ThemeToggle, Wordmark } from './brand';
 import { Graveyard, MigrationRadar, TokenExplorer } from './live-discovery';
-import {
-  CommunityAnalysis,
-  DataStatus,
-  EvidenceSummary,
-  Overview,
-} from './market-analysis';
+import { CommunityAnalysis, DataStatus, Overview } from './market-analysis';
 import { buildScenario, getMigration, snapshots } from './migration-data';
+import { MigrationEvidence } from './migration-evidence';
 import { Timeline } from './timeline';
 import { TokenSearch } from './token-search';
 import {
@@ -294,9 +290,11 @@ function TokenContext({
 function IllustrativeSandbox({
   selected,
   onToken,
+  tokenRef,
 }: {
   selected: Token;
   onToken: (token: Token, keyboard: boolean) => void;
+  tokenRef: string;
 }) {
   const [snapshot, setSnapshot] = useState(snapshots.length - 1);
   const catalog = useMemo(
@@ -316,13 +314,21 @@ function IllustrativeSandbox({
   );
 
   return (
-    <Timeline
-      token={selected}
-      snapshot={snapshot}
-      setSnapshot={setSnapshot}
-      onToken={onToken}
-      data={data}
-    />
+    <>
+      <Timeline
+        token={selected}
+        snapshot={snapshot}
+        setSnapshot={setSnapshot}
+        onToken={onToken}
+        data={data}
+      />
+      <MigrationEvidence
+        token={selected}
+        tokenRef={tokenRef}
+        snapshot={snapshot}
+        data={data}
+      />
+    </>
   );
 }
 
@@ -466,24 +472,22 @@ function Workspace({
               <Overview key={token.id} token={token} />
             )}
             {section === 'migration-timeline' && token && (
-              <>
-                <IllustrativeSandbox
-                  key={tokenRef}
-                  selected={token}
-                  onToken={(next, keyboard) => {
-                    if (next.id === token.id) return;
-                    focusAfterRefocus.current = keyboard ? next.id : null;
-                    scrollToWorkspaceStart();
-                    router.push(workspaceUrl('migration-timeline', next.id), {
-                      scroll: false,
-                    });
-                  }}
-                />
-                <EvidenceSummary token={token} />
-              </>
+              <IllustrativeSandbox
+                key={tokenRef}
+                selected={token}
+                tokenRef={tokenRef}
+                onToken={(next, keyboard) => {
+                  if (next.id === token.id) return;
+                  focusAfterRefocus.current = keyboard ? next.id : null;
+                  scrollToWorkspaceStart();
+                  router.push(workspaceUrl('migration-timeline', next.id), {
+                    scroll: false,
+                  });
+                }}
+              />
             )}
             {section === 'community-intelligence' && token && (
-              <CommunityAnalysis token={token} />
+              <CommunityAnalysis token={token} tokenRef={tokenRef} />
             )}
             {section === 'token-explorer' && <TokenExplorer />}
             {section === 'migration-radar' && <MigrationRadar />}

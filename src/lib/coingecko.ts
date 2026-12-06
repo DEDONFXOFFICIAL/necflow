@@ -13,6 +13,7 @@ import {
   type LandingToken,
   type MarketAsset,
   type PoolActivity,
+  type PoolSwap,
   type PoolSignal,
   type TokenProfile,
 } from './market-types';
@@ -218,6 +219,8 @@ type Pool = {
     address: string;
     reserve_in_usd?: string;
     volume_usd?: { h24?: string };
+    buy_volume_usd?: { h24?: string };
+    sell_volume_usd?: { h24?: string };
     price_change_percentage?: { h24?: string };
     transactions?: {
       h24?: {
@@ -574,17 +577,77 @@ export async function getPoolActivity(
     const activity = attributes.transactions?.h24;
     const buyers24h = numeric(activity?.buyers);
     const sellers24h = numeric(activity?.sellers);
-    if (buyers24h !== null || sellers24h !== null) {
+    const buys24h = numeric(activity?.buys);
+    const sells24h = numeric(activity?.sells);
+    const buyVolume24h = numeric(attributes.buy_volume_usd?.h24);
+    const sellVolume24h = numeric(attributes.sell_volume_usd?.h24);
+    if (
+      [
+        buyers24h,
+        sellers24h,
+        buys24h,
+        sells24h,
+        buyVolume24h,
+        sellVolume24h,
+      ].some((value) => value !== null)
+    ) {
       return {
         poolAddress: attributes.address,
         poolName: attributes.name,
         buyers24h,
         sellers24h,
+        buys24h,
+        sells24h,
+        buyVolume24h,
+        sellVolume24h,
       };
     }
   }
   return null;
 }
+
+export const getPoolSwaps = unstable_cache(
+  async (pool: string, token: string): Promise<PoolSwap[]> => {
+    const result = await upstream<{
+      data: {
+        id: string;
+        attributes: {
+          tx_hash: string;
+          block_timestamp: string;
+          from_token_address?: string;
+          to_token_address?: string;
+          from_token_amount?: string;
+          to_token_amount?: string;
+          volume_in_usd?: string;
+        };
+      }[];
+    }>(`/onchain/networks/solana/pools/${pool}/trades?token=${token}`);
+    const swaps: PoolSwap[] = [];
+    const seen = new Set<string>();
+    for (const { id, attributes } of result.data) {
+      const timestamp = Date.parse(attributes.block_timestamp);
+      if (seen.has(id) || !Number.isFinite(timestamp) || !attributes.tx_hash)
+        continue;
+      const sold = attributes.from_token_address === token;
+      const bought = attributes.to_token_address === token;
+      if (sold === bought) continue;
+      seen.add(id);
+      swaps.push({
+        id,
+        signature: attributes.tx_hash,
+        timestamp,
+        side: sold ? 'Sell' : 'Buy',
+        tokenAmount: numeric(
+          sold ? attributes.from_token_amount : attributes.to_token_amount,
+        ),
+        volume: numeric(attributes.volume_in_usd),
+      });
+    }
+    return swaps.sort((a, b) => b.timestamp - a.timestamp).slice(0, 8);
+  },
+  ['solana-pool-swaps-v1'],
+  { revalidate: 60 },
+);
 
 const getPoolCloses = unstable_cache(
   async (

@@ -5,7 +5,6 @@ import {
   ArrowDownRight,
   ArrowUpRight,
   ChartNoAxesCombined,
-  GitBranch,
   Info,
   Users,
 } from 'lucide-react';
@@ -19,9 +18,11 @@ import {
   type HistoryRange,
   type HolderCoverage,
   type PoolActivity,
+  type PoolSwap,
   type TokenProfile,
 } from '../lib/market-types';
 import { useMarket } from './use-market';
+import { WorkspaceLink } from './workspace-link';
 
 export function DataStatus({
   loading,
@@ -263,48 +264,68 @@ export function Metric({
   );
 }
 
-export function EvidenceSummary({ token }: { token: TokenProfile }) {
+function TradingActivity({ token }: { token: TokenProfile }) {
   const activity = useMarket<PoolActivity | null>(
     token.address ? { op: 'pool-activity', token: token.address } : null,
   );
   const pool = activity.data;
-
+  const [showSwaps, setShowSwaps] = useState(false);
+  const recent = useMarket<PoolSwap[]>(
+    showSwaps && pool && token.address
+      ? { op: 'pool-swaps', pool: pool.poolAddress, token: token.address }
+      : null,
+  );
+  const amount = (value: number | null) =>
+    value == null ? '—' : number.format(value);
   return (
-    <section className="research-panel evidence-summary">
+    <section className="research-panel">
       <div className="research-heading">
         <span className="panel-icon">
-          <GitBranch size={18} />
+          <Activity size={18} aria-hidden="true" />
         </span>
         <div>
-          <h2>Migration evidence</h2>
-          <p>Capital and community pathways</p>
+          <h2>Trading activity</h2>
+          <p>
+            {pool
+              ? `24h · ${pool.poolName} · GeckoTerminal`
+              : '24h pool coverage'}
+          </p>
         </div>
       </div>
-      <p>
-        No transaction-linked flows have been verified in NecFlow for{' '}
-        {token.symbol}. Market movements, buys and venue transfers do not
-        establish where sale proceeds went.
-      </p>
-      {pool && (
+      {activity.loading || activity.error ? (
+        <DataStatus {...activity} />
+      ) : pool ? (
         <>
-          <dl className="brief-facts" aria-label="Observed pool activity">
-            <div>
-              <dt>24h buyers</dt>
-              <dd>
-                {pool.buyers24h == null
-                  ? 'Unavailable'
-                  : number.format(pool.buyers24h)}
-              </dd>
-            </div>
-            <div>
-              <dt>24h sellers</dt>
-              <dd>
-                {pool.sellers24h == null
-                  ? 'Unavailable'
-                  : number.format(pool.sellers24h)}
-              </dd>
-            </div>
-          </dl>
+          <table className="analytics-table">
+            <caption className="sr-only">
+              Pool-reported 24-hour trading activity
+            </caption>
+            <thead>
+              <tr>
+                <th scope="col">Side</th>
+                <th scope="col">Swaps</th>
+                <th scope="col">Addresses</th>
+                <th scope="col">Volume</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <th scope="row">Buy</th>
+                <td>{amount(pool.buys24h)}</td>
+                <td>{amount(pool.buyers24h)}</td>
+                <td>{usd(pool.buyVolume24h ?? null, true)}</td>
+              </tr>
+              <tr>
+                <th scope="row">Sell</th>
+                <td>{amount(pool.sells24h)}</td>
+                <td>{amount(pool.sellers24h)}</td>
+                <td>{usd(pool.sellVolume24h ?? null, true)}</td>
+              </tr>
+            </tbody>
+          </table>
+          <p className="research-note">
+            Counts cover one pool. An address can appear on both sides.
+          </p>
           <a
             className="text-link"
             href={`https://www.geckoterminal.com/solana/pools/${pool.poolAddress}`}
@@ -313,7 +334,161 @@ export function EvidenceSummary({ token }: { token: TokenProfile }) {
           >
             {pool.poolName} on GeckoTerminal <ArrowUpRight size={15} />
           </a>
+          <details
+            className="analytics-details"
+            onToggle={(event) => {
+              if (event.currentTarget.open) setShowSwaps(true);
+            }}
+          >
+            <summary>Recent swaps</summary>
+            {showSwaps &&
+              (recent.loading || recent.error || !recent.data?.length ? (
+                <DataStatus
+                  {...recent}
+                  empty="No recent swaps were returned for this token in the selected pool."
+                />
+              ) : (
+                <>
+                  <p className="research-note">
+                    Latest reported swaps involving {token.symbol} in this pool.
+                    Times are UTC.
+                  </p>
+                  <table className="analytics-table">
+                    <thead>
+                      <tr>
+                        <th scope="col">Time UTC</th>
+                        <th scope="col">Side</th>
+                        <th scope="col">{token.symbol}</th>
+                        <th scope="col">Value</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {recent.data.map((swap) => (
+                        <tr key={swap.id}>
+                          <td>
+                            <a
+                              className="analytics-link"
+                              href={`https://solscan.io/tx/${encodeURIComponent(swap.signature)}`}
+                              target="_blank"
+                              rel="noreferrer"
+                              title="View transaction on Solscan"
+                            >
+                              {dateLabel.format(swap.timestamp)} ·{' '}
+                              {clockLabel.format(swap.timestamp)}
+                            </a>
+                          </td>
+                          <td>{swap.side}</td>
+                          <td>{amount(swap.tokenAmount)}</td>
+                          <td>{usd(swap.volume, true)}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </>
+              ))}
+          </details>
         </>
+      ) : (
+        <DataStatus empty="Pool activity coverage is unavailable for this asset." />
+      )}
+    </section>
+  );
+}
+
+function MarketRead({
+  token,
+  history,
+  days,
+}: {
+  token: TokenProfile;
+  history: ReturnType<typeof useMarket<History>>;
+  days: HistoryRange;
+}) {
+  const points = history.data?.points ?? [];
+  const first = points[0];
+  const last = points.at(-1);
+  const change =
+    first && last && last[0] > first[0] && first[1] > 0
+      ? ((last[1] - first[1]) / first[1]) * 100
+      : null;
+  const timed = points.length > 1 && first && last;
+  const intraday =
+    timed &&
+    new Date(first[0]).toISOString().slice(0, 10) ===
+      new Date(last[0]).toISOString().slice(0, 10);
+  const label = (timestamp: number) =>
+    intraday
+      ? clockLabel.format(timestamp)
+      : days === 1
+        ? `${dateLabel.format(timestamp)} · ${clockLabel.format(timestamp)}`
+        : dateLabel.format(timestamp);
+  const high = Math.max(...points.map(([, value]) => value));
+  const low = Math.min(...points.map(([, value]) => value));
+  const daily = Number(token.change?.toFixed(2));
+  const range = Number(change?.toFixed(2));
+  const diverges =
+    days !== 1 && ((daily > 0 && range < 0) || (daily < 0 && range > 0));
+  const position = last && high > low ? (last[1] - low) / (high - low) : null;
+  const zone =
+    position === null
+      ? null
+      : position > 2 / 3
+        ? 'upper third'
+        : position < 1 / 3
+          ? 'lower third'
+          : 'middle third';
+  return (
+    <section className="research-panel">
+      <div className="research-heading">
+        <span className="panel-icon">
+          <Activity size={18} aria-hidden="true" />
+        </span>
+        <div>
+          <h2>Market read</h2>
+          <p>
+            {timed
+              ? `${label(first[0])} – ${label(last[0])} UTC · ${history.data?.source}`
+              : 'Price interpretation'}
+          </p>
+        </div>
+      </div>
+      {change === null ? (
+        <DataStatus
+          {...history}
+          empty="Two recorded prices are needed to interpret this range."
+        />
+      ) : (
+        <dl className="analysis-read">
+          <div>
+            <dt>What changed</dt>
+            <dd>
+              {token.symbol}{' '}
+              {range === 0 ? 'was flat' : `moved ${changePercent(change)}`}{' '}
+              across the available chart observations.
+            </dd>
+          </div>
+          <div>
+            <dt>What it suggests</dt>
+            <dd>
+              {diverges
+                ? daily > 0
+                  ? 'The reported 24h gain comes within a weaker chart window.'
+                  : 'The reported 24h decline comes within a stronger chart window.'
+                : zone
+                  ? `The latest close sits in the ${zone} of the observed range.`
+                  : 'The recorded prices establish a flat range for this window.'}
+            </dd>
+          </div>
+          <div>
+            <dt>What to watch</dt>
+            <dd>
+              {high > low
+                ? `Watch whether later closes move above ${usd(high)} or below ${usd(low)}, the observed range boundaries.`
+                : 'Watch for additional closes to establish a price range.'}{' '}
+              Volume history is unavailable in this chart.
+            </dd>
+          </div>
+        </dl>
       )}
     </section>
   );
@@ -328,22 +503,6 @@ export function Overview({ token }: { token: TokenProfile }) {
     token: token.id,
     days: String(days),
   });
-  const direction =
-    token.change === null
-      ? null
-      : token.change > 0
-        ? 'rose'
-        : token.change < 0
-          ? 'fell'
-          : 'was flat';
-  const marketChange =
-    token.change === null || token.change === 0
-      ? ''
-      : ` ${Math.abs(token.change).toFixed(2)}%`;
-  const turnover =
-    token.volume !== null && token.cap !== null && token.cap > 0
-      ? token.volume / token.cap
-      : null;
   return (
     <>
       <section
@@ -412,6 +571,7 @@ export function Overview({ token }: { token: TokenProfile }) {
           <Metric title="24h volume">{usd(token.volume, true)}</Metric>
         </dl>
       </section>
+      <MarketRead token={token} history={history} days={days} />
       <section className="research-panel token-brief">
         <div className="research-heading">
           <span className="panel-icon">
@@ -425,14 +585,6 @@ export function Overview({ token }: { token: TokenProfile }) {
         <p>
           {token.description ||
             `${token.name} is a Solana asset covered by ${token.source}. An issuer description is unavailable for this listing.`}
-        </p>
-        <p>
-          {direction
-            ? `${token.symbol} ${direction}${marketChange} over 24 hours.`
-            : 'A 24-hour price change is unavailable for this listing.'}{' '}
-          {turnover === null
-            ? ''
-            : `Reported trading volume was ${(turnover * 100).toFixed(1)}% of market capitalization.`}
         </p>
         <dl className="brief-facts">
           <div>
@@ -465,7 +617,13 @@ export function Overview({ token }: { token: TokenProfile }) {
   );
 }
 
-export function CommunityAnalysis({ token }: { token: TokenProfile }) {
+export function CommunityAnalysis({
+  token,
+  tokenRef,
+}: {
+  token: TokenProfile;
+  tokenRef: string;
+}) {
   const state = useMarket<HolderCoverage>({ op: 'holders', token: token.id });
   const holding = state.data;
   const points = holding?.points ?? [];
@@ -502,7 +660,7 @@ export function CommunityAnalysis({ token }: { token: TokenProfile }) {
               <DataStatus empty={holding?.detail} />
             )}
             <dl className="market-metrics">
-              <Metric title="Reported holders">
+              <Metric title="Latest reported holders">
                 {holding?.count != null
                   ? number.format(holding.count)
                   : latest !== undefined
@@ -520,6 +678,12 @@ export function CommunityAnalysis({ token }: { token: TokenProfile }) {
               </Metric>
             </dl>
             <p className="research-note">
+              {holding?.count != null && latest !== undefined && (
+                <>
+                  Last chart observation on{' '}
+                  {dateLabel.format(points.at(-1)![0])} UTC.{' '}
+                </>
+              )}
               A holder is an address with a balance. Custodians and pools can
               represent many people, and one person can control several
               addresses.
@@ -527,6 +691,7 @@ export function CommunityAnalysis({ token }: { token: TokenProfile }) {
           </>
         )}
       </section>
+      <TradingActivity key={token.id} token={token} />
       <section className="research-panel evidence-summary">
         <div className="research-heading">
           <span className="panel-icon">
@@ -544,6 +709,29 @@ export function CommunityAnalysis({ token }: { token: TokenProfile }) {
           Retention requires tracking the same cohort over time. NecFlow has no
           verified cohort-retention dataset for this token.
         </p>
+      </section>
+      <section className="research-panel evidence-summary">
+        <div className="research-heading">
+          <span className="panel-icon">
+            <Users size={18} aria-hidden="true" />
+          </span>
+          <div>
+            <h2>Where sellers traded next</h2>
+            <p>Address-level coverage</p>
+          </div>
+        </div>
+        <p>
+          Destination activity requires matching selling addresses to later
+          swaps across pools. Address-linked destinations for {token.symbol} are
+          currently unavailable.
+        </p>
+        <WorkspaceLink
+          view="migration-timeline"
+          token={tokenRef}
+          className="text-link"
+        >
+          Explore example pathways <ArrowUpRight size={15} aria-hidden="true" />
+        </WorkspaceLink>
       </section>
     </>
   );
