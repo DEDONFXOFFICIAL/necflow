@@ -407,12 +407,6 @@ html[data-theme='light'] .app {
 }
 
 @media (max-width: 680px) {
-  .migration-header .simulation-label {
-    position: static;
-  }
-  .migration-header .timeline-title {
-    flex-basis: 150px;
-  }
   .migration-header-actions {
     gap: 5px;
   }
@@ -428,7 +422,7 @@ html[data-theme='light'] .app {
     justify-self: end;
   }
   .map-scroll {
-    height: 369px;
+    height: clamp(164px, calc(100dvh - 365px), 350px);
   }
   .map-column {
     top: 21px;
@@ -532,11 +526,47 @@ html[data-theme='light'] .app {
     right: calc(100% + 7px);
   }
 }
-@media (max-width: 370px) {
-  .migration-header-actions .simulation-label {
-    padding-inline: 5px;
+@media (max-width: 680px) and (max-height: 670px) {
+  .timeline-shell:not(:modal) .migration-header {
+    min-height: 48px;
+    padding-block: 5px;
   }
-  .migration-header .timeline-title p {
-    max-width: 26ch;
+  .timeline-shell:not(:modal) .migration-header .panel-icon {
+    display: none;
+  }
+  .timeline-shell:not(:modal) .migration-header .timeline-title h2 {
+    font-size: 16px;
+  }
+  .timeline-shell:not(:modal) .map-tools {
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+  }
+  .timeline-shell:not(:modal) .map-stages button {
+    justify-content: center;
+    align-items: center;
+    min-height: 32px;
+  }
+  .timeline-shell:not(:modal) .map-stages button > span:not(.map-stage-short) {
+    display: none;
+  }
+  .timeline-shell:not(:modal) .map-stage-short {
+    display: inline;
+  }
+  .timeline-shell:not(:modal) .map-scroll {
+    height: clamp(164px, calc(100dvh - 402px), 268px);
+  }
+  .timeline-shell:not(:modal) .map-column {
+    top: 13px;
+  }
+  .timeline-shell:not(:modal) .map-node:not([data-stage='1']) .map-node-label {
+    display: none;
+  }
+  .timeline-shell:not(:modal) .map-node:not([data-stage='1']) .map-node-glyph {
+    min-width: 20px;
+    height: 20px;
+  }
+  .timeline-shell:not(:modal) .map-logo-stack .token-icon {
+    width: 15px;
+    height: 15px;
   }
 }

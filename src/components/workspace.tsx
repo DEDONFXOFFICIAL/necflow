@@ -184,22 +184,26 @@ function TokenContext({ token }: { token: TokenProfile }) {
           <Copy size={15} />
         </button>
       )}
-      <span className="data-badge">
-        <span className="status-dot" /> {token.source}
-      </span>
     </div>
   );
 }
 
-function IllustrativeSandbox() {
+function IllustrativeSandbox({ selected }: { selected: Token }) {
   const [snapshot, setSnapshot] = useState(snapshots.length - 1);
   const [exploration, setExploration] = useState<{
     trail: Token[];
     index: number;
-  }>({ trail: [illustrativeTokens[0]], index: 0 });
+  }>({ trail: [selected], index: 0 });
+  const catalog = useMemo(
+    () => [
+      selected,
+      ...illustrativeTokens.filter(({ id }) => id !== selected.id),
+    ],
+    [selected],
+  );
   const scenario = useMemo(
-    () => buildScenario(illustrativeTokens, snapshot),
-    [snapshot],
+    () => buildScenario(catalog, snapshot),
+    [catalog, snapshot],
   );
   const token = exploration.trail[exploration.index];
   const data = useMemo(() => getMigration(token, scenario), [token, scenario]);
@@ -213,30 +217,18 @@ function IllustrativeSandbox() {
   }
 
   return (
-    <section className="sandbox" aria-labelledby="sandbox-title">
-      <div className="sandbox-intro">
-        <div>
-          <p className="technical-label">Illustrative data</p>
-          <h2 id="sandbox-title">Timeline sandbox</h2>
-          <p>
-            Explore a separate scenario with fictional routes and amounts. These
-            links do not describe the selected asset’s observed activity.
-          </p>
-        </div>
-      </div>
-      <Timeline
-        token={token}
-        snapshot={snapshot}
-        setSnapshot={setSnapshot}
-        trail={exploration.trail}
-        trailIndex={exploration.index}
-        setTrailIndex={(index) =>
-          setExploration(({ trail }) => ({ trail, index }))
-        }
-        onToken={explore}
-        data={data}
-      />
-    </section>
+    <Timeline
+      token={token}
+      snapshot={snapshot}
+      setSnapshot={setSnapshot}
+      trail={exploration.trail}
+      trailIndex={exploration.index}
+      setTrailIndex={(index) =>
+        setExploration(({ trail }) => ({ trail, index }))
+      }
+      onToken={explore}
+      data={data}
+    />
   );
 }
 
@@ -296,13 +288,19 @@ export function Workspace({
           {section !== 'token-explorer' && <TokenSearch key={section} />}
           <ThemeToggle />
         </header>
-        <main className="workspace-main" id="workspace-main" tabIndex={-1}>
+        <main
+          className="workspace-main"
+          id="workspace-main"
+          data-section={section}
+          tabIndex={-1}
+        >
           <div className="workspace-page-heading">
             <p className="technical-label">NecFlow workspace</p>
             <h1>{current.label}</h1>
             <p>{current.detail}</p>
           </div>
           {!isDirectory &&
+            section !== 'migration-timeline' &&
             (token ? (
               <TokenContext key={token.id} token={token} />
             ) : (
@@ -312,12 +310,15 @@ export function Workspace({
             {section === 'overview' && token && (
               <Overview key={token.id} token={token} />
             )}
-            {section === 'migration-timeline' && (
-              <>
-                {token && <EvidenceSummary token={token} />}
-                <IllustrativeSandbox />
-              </>
-            )}
+            {section === 'migration-timeline' &&
+              (token ? (
+                <>
+                  <IllustrativeSandbox key={tokenRef} selected={token} />
+                  <EvidenceSummary token={token} showTimelineLink={false} />
+                </>
+              ) : (
+                <DataStatus {...profile} />
+              ))}
             {section === 'community-intelligence' && token && (
               <CommunityAnalysis token={token} />
             )}

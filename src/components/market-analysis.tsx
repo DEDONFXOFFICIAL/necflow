@@ -270,9 +270,11 @@ export function Metric({
 export function EvidenceSummary({
   token,
   distribution = false,
+  showTimelineLink = true,
 }: {
   token: TokenProfile;
   distribution?: boolean;
+  showTimelineLink?: boolean;
 }) {
   return (
     <section className="research-panel evidence-summary">
@@ -292,12 +294,14 @@ export function EvidenceSummary({
         {token.symbol}. Market movements, buys and venue transfers do not
         establish where sale proceeds went.
       </p>
-      <Link
-        className="text-link"
-        href={workspaceUrl('migration-timeline', token.id)}
-      >
-        Open Migration Timeline <ArrowRight size={15} />
-      </Link>
+      {showTimelineLink && (
+        <Link
+          className="text-link"
+          href={workspaceUrl('migration-timeline', token.id)}
+        >
+          Open Migration Timeline <ArrowRight size={15} />
+        </Link>
+      )}
     </section>
   );
 }
@@ -362,7 +366,6 @@ function OverviewMigration({ token }: { token: TokenProfile }) {
         <div>
           <h2 id="overview-migration-title">Migration timeline</h2>
         </div>
-        <span className="data-badge">Illustrative preview</span>
       </div>
       <StaticFlowPreview token={token} />
       <dl

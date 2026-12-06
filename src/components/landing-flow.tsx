@@ -179,7 +179,7 @@ export function StaticFlowPreview({ token }: { token: Token }) {
         </div>
       </div>
       <figcaption>
-        <span>Capital origins</span>
+        <span>Possible origins</span>
         <span>Possible destinations</span>
       </figcaption>
     </figure>

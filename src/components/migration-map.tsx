@@ -34,6 +34,7 @@ import { GroupGlyph, PathwayDetails } from './pathway-details';
 import { TokenIcon, type Token } from './tokens';
 
 export type FlowFilter = 'all' | Evidence;
+const compactStages = ['In', 'Token', 'Out', 'Next'];
 type Tip = {
   lines: Flow[];
   title: string;
@@ -114,6 +115,14 @@ export function MigrationMap({
   const worldWidth = Math.round(viewport.width * zoom);
   const worldHeight = Math.round(viewport.height * zoom);
   const shown = (flow: Flow) => filter === 'all' || flow.evidence === filter;
+  const highlights = [0, 1, 2].map(
+    (stage) =>
+      links.find(
+        (link) =>
+          link.start.stage === stage &&
+          (filter === 'all' || link.evidence === filter),
+      )?.id,
+  );
 
   const current = useRef({ zoom, worldWidth, worldHeight });
   current.current = { zoom, worldWidth, worldHeight };
@@ -371,9 +380,13 @@ export function MigrationMap({
               key={stage}
               onClick={() => goToStage(index)}
               title={`Jump to ${stage}`}
+              aria-label={`Jump to ${stage}`}
             >
               <span>0{index + 1}</span>
               <span>{stage}</span>
+              <span className="map-stage-short" aria-hidden="true">
+                {compactStages[index]}
+              </span>
             </button>
           ))}
         </div>
@@ -486,6 +499,15 @@ export function MigrationMap({
                         d={svgPath}
                         strokeWidth={1.15 + Math.sqrt(share) * 2}
                       />
+                      {visible && highlights.includes(link.id) && (
+                        <path
+                          className="map-path-current"
+                          pathLength={100}
+                          d={svgPath}
+                          style={{ animationDelay: start.stage * -0.55 + 's' }}
+                          aria-hidden="true"
+                        />
+                      )}
                       {active && visible && (
                         <path
                           className="map-path-signal"

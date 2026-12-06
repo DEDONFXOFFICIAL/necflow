@@ -88,13 +88,10 @@ export function Timeline({
           </span>
           <div>
             <h2 id="timeline-title">Illustrative migration timeline</h2>
-            <p>Follow the communities and capital around {token.symbol}.</p>
+            <p>Simulated pathways for {token.symbol}</p>
           </div>
         </div>
         <div className="migration-header-actions">
-          <span className="simulation-label">
-            <span className="status-dot" /> Illustrative
-          </span>
           <button
             ref={fullscreenButton}
             className="map-fullscreen"
