@@ -11,9 +11,11 @@ import { scrollToWorkspaceStart } from './workspace-link';
 export function TokenSearch({
   prominent = false,
   mintOnly = false,
+  descriptionId,
 }: {
   prominent?: boolean;
   mintOnly?: boolean;
+  descriptionId?: string;
 }) {
   const router = useRouter();
   const id = useId();
@@ -146,6 +148,7 @@ export function TokenSearch({
           aria-label={mintOnly ? 'Solana mint address' : 'Search Solana tokens'}
           aria-expanded={expanded}
           aria-autocomplete="list"
+          aria-describedby={descriptionId}
           aria-controls={
             expanded && results?.length ? `${id}-results` : undefined
           }

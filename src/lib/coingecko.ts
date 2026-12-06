@@ -1,9 +1,12 @@
 import 'server-only';
 import { unstable_cache } from 'next/cache';
 import {
+  graveyardDrawdown,
   isMint,
   type Asset,
   type DirectoryPage,
+  type GraveyardAsset,
+  type GraveyardPage,
   type History,
   type HistoryRange,
   type HolderCoverage,
@@ -175,6 +178,9 @@ type MarketRow = Listed & {
   market_cap?: number;
   total_volume?: number;
   price_change_percentage_24h?: number;
+  price_change_percentage_30d_in_currency?: number | null;
+  ath?: number | null;
+  ath_date?: string | null;
   last_updated?: string;
 };
 type Coin = Listed & {
@@ -341,13 +347,19 @@ async function getOnchainProfile(address: string): Promise<TokenProfile> {
   };
 }
 
+type CatalogAsset = MarketAsset & {
+  peak: number | null;
+  peakDate: string | null;
+  change30d: number | null;
+};
+
 const directory = unstable_cache(
   async () => {
     const assets = new Map((await index()).map((asset) => [asset.id, asset]));
-    const rows = new Map<string, MarketAsset>();
+    const rows = new Map<string, CatalogAsset>();
     for (let page = 1; page <= 5 && rows.size < 500; page++) {
       const fetched = await upstream<MarketRow[]>(
-        `/coins/markets?vs_currency=usd&category=solana-ecosystem&order=market_cap_desc&per_page=250&page=${page}`,
+        `/coins/markets?vs_currency=usd&category=solana-ecosystem&order=market_cap_desc&per_page=250&page=${page}&price_change_percentage=30d`,
       );
       for (const row of fetched) {
         const asset = assets.get(row.id);
@@ -359,6 +371,12 @@ const directory = unstable_cache(
           cap: numeric(row.market_cap),
           volume: numeric(row.total_volume),
           change: numeric(row.price_change_percentage_24h),
+          change30d: numeric(row.price_change_percentage_30d_in_currency),
+          peak: numeric(row.ath),
+          peakDate:
+            row.ath_date && Number.isFinite(Date.parse(row.ath_date))
+              ? row.ath_date
+              : null,
           updated: row.last_updated ?? null,
         });
         if (rows.size === 500) break;
@@ -367,7 +385,7 @@ const directory = unstable_cache(
     }
     return [...rows.values()];
   },
-  ['solana-market-directory-v1'],
+  ['solana-market-directory-v2'],
   { revalidate: 900 },
 );
 
@@ -750,6 +768,46 @@ export async function getDirectory(
     rows.sort((a, b) => (b.volume ?? -1) - (a.volume ?? -1));
   if (order === 'change')
     rows.sort((a, b) => (b.change ?? -Infinity) - (a.change ?? -Infinity));
+  const limit = 24;
+  const pages = Math.max(1, Math.ceil(rows.length / limit));
+  const current = Math.min(page, pages);
+  return {
+    rows: rows.slice((current - 1) * limit, current * limit),
+    page: current,
+    pages,
+    total: rows.length,
+    universe: catalog.length,
+  };
+}
+
+export async function getGraveyard(
+  query: string,
+  page: number,
+): Promise<GraveyardPage> {
+  const catalog = await directory();
+  const search = query.toLowerCase();
+  const rows: GraveyardAsset[] = [];
+  for (const row of catalog) {
+    const { peak, price, change30d } = row;
+    if (
+      row.kind !== 'tokens' ||
+      peak === null ||
+      peak <= 0 ||
+      price === null ||
+      price <= 0 ||
+      change30d === null ||
+      change30d >= 0 ||
+      !`${row.name} ${row.symbol} ${row.address ?? ''}`
+        .toLowerCase()
+        .includes(search)
+    )
+      continue;
+    const fromPeak = ((price - peak) / peak) * 100;
+    if (fromPeak <= -graveyardDrawdown) {
+      rows.push({ ...row, peak, fromPeak, change30d });
+    }
+  }
+  rows.sort((a, b) => a.fromPeak - b.fromPeak || a.id.localeCompare(b.id));
   const limit = 24;
   const pages = Math.max(1, Math.ceil(rows.length / limit));
   const current = Math.min(page, pages);

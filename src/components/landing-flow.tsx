@@ -1,7 +1,6 @@
 'use client';
 
-import { Pause, Play } from 'lucide-react';
-import { useRef, useState } from 'react';
+import { useRef } from 'react';
 import type { Kind, LandingToken } from '../lib/market-types';
 import { useLandingRiders, type LandingRider } from './use-landing-riders';
 
@@ -134,17 +133,10 @@ function TokenMarker({ token }: { token: LandingToken }) {
 
 export function LandingFlow() {
   const artwork = useRef<SVGSVGElement>(null);
-  const [paused, setPaused] = useState(false);
-  const riders = useLandingRiders(artwork, initialRiders, fallback, paused);
-
-  function toggleMotion() {
-    if (paused) artwork.current?.unpauseAnimations();
-    else artwork.current?.pauseAnimations();
-    setPaused(!paused);
-  }
+  const riders = useLandingRiders(artwork, initialRiders, fallback);
 
   return (
-    <div className="landing-art" data-paused={paused}>
+    <div className="landing-art">
       <svg
         ref={artwork}
         viewBox="0 96 750 415"
@@ -283,15 +275,6 @@ export function LandingFlow() {
           />
         </g>
       </svg>
-      <button
-        type="button"
-        className="landing-motion-toggle"
-        aria-label={paused ? 'Play wave animation' : 'Pause wave animation'}
-        title={paused ? 'Play wave animation' : 'Pause wave animation'}
-        onClick={toggleMotion}
-      >
-        {paused ? <Play size={14} /> : <Pause size={14} />}
-      </button>
     </div>
   );
 }

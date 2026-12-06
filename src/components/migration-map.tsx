@@ -9,6 +9,7 @@ import {
   useState,
   type KeyboardEvent,
   type PointerEvent,
+  type ReactNode,
 } from 'react';
 import {
   evidenceName,
@@ -70,19 +71,19 @@ export function MigrationMap({
   filter,
   fullscreen,
   onToken,
+  actions,
 }: {
   token: Token;
   snapshot: number;
   data: Migration;
   filter: FlowFilter;
   fullscreen: boolean;
-  onToken: (token: Token) => void;
+  onToken: (token: Token, keyboard: boolean) => void;
+  actions: ReactNode;
 }) {
   const { nodes, links } = useMemo(() => projectMigration(data), [data]);
   const scroller = useRef<HTMLDivElement>(null);
   const wrapper = useRef<HTMLDivElement>(null);
-  const focal = useRef<HTMLButtonElement>(null);
-  const focusFocal = useRef(false);
   const categoryTrigger = useRef<HTMLButtonElement>(null);
   const gesture = useRef<{
     id: number;
@@ -147,10 +148,6 @@ export function MigrationMap({
           element.clientHeight / 2,
       ),
     });
-    if (focusFocal.current) {
-      focal.current?.focus({ preventScroll: true });
-      focusFocal.current = false;
-    }
   }, [token.id, viewport.width, viewport.height]);
 
   useLayoutEffect(() => {
@@ -356,9 +353,7 @@ export function MigrationMap({
 
   function refocus(next: Token, keyboard: boolean) {
     setCategory(null);
-    reset();
-    focusFocal.current = keyboard;
-    onToken(next);
+    onToken(next, keyboard);
   }
 
   function hideTransient() {
@@ -386,6 +381,7 @@ export function MigrationMap({
             </button>
           ))}
         </div>
+        <span className="map-example">Example flows</span>
         <div className="map-zoom" role="group" aria-label="Map zoom controls">
           <button
             type="button"
@@ -413,6 +409,7 @@ export function MigrationMap({
             <LocateFixed size={16} />
           </button>
         </div>
+        {actions}
       </div>
       <div className="map-wrap" ref={wrapper}>
         <div
@@ -571,13 +568,18 @@ export function MigrationMap({
               {nodes.map((node) => {
                 const isFocal = node.stage === 1;
                 const stage = stages[node.stage];
+                const singleToken =
+                  !isFocal && node.members.length === 1
+                    ? node.members[0].asset.token
+                    : undefined;
+                const opensWorkspace =
+                  singleToken && singleToken.id !== token.id;
                 return (
                   <button
                     className="map-node"
                     data-stage={node.stage}
                     data-group={node.group}
                     key={node.id}
-                    ref={isFocal ? focal : undefined}
                     type="button"
                     style={{
                       left: `${(node.x / sceneWidth) * 100}%`,
@@ -586,9 +588,13 @@ export function MigrationMap({
                     aria-label={
                       isFocal
                         ? `Selected token ${token.symbol}, inspect flows`
-                        : `Expand ${node.label} in ${stage.toLowerCase()}`
+                        : opensWorkspace
+                          ? `Open ${singleToken.symbol} token workspace`
+                          : `Expand ${node.label} in ${stage.toLowerCase()}`
                     }
-                    aria-expanded={isFocal ? undefined : expanded === node}
+                    aria-expanded={
+                      isFocal || opensWorkspace ? undefined : expanded === node
+                    }
                     aria-controls={
                       expanded === node ? 'pathway-details' : undefined
                     }
@@ -605,6 +611,10 @@ export function MigrationMap({
                     onClick={(event) => {
                       if (isFocal) {
                         inspectNode(node, 'pinned', event.currentTarget);
+                        return;
+                      }
+                      if (opensWorkspace) {
+                        refocus(singleToken, event.detail === 0);
                         return;
                       }
                       setTip(null);

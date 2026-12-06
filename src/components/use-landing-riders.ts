@@ -64,7 +64,6 @@ export function useLandingRiders(
   artwork: RefObject<SVGSVGElement | null>,
   initial: LandingRider[],
   fallback: LandingToken[],
-  paused: boolean,
 ) {
   const { data } = useMarket<LandingToken[]>({ op: 'landing-tokens' });
   const pool = data && data.length >= fallback.length ? data : fallback;
@@ -75,7 +74,7 @@ export function useLandingRiders(
 
   useEffect(() => {
     const svg = artwork.current;
-    if (!svg || paused) return;
+    if (!svg) return;
     const reduced = window.matchMedia('(prefers-reduced-motion: reduce)');
     let timer: number | undefined;
 
@@ -118,7 +117,7 @@ export function useLandingRiders(
       document.removeEventListener('visibilitychange', advance);
       reduced.removeEventListener('change', advance);
     };
-  }, [artwork, paused, pool]);
+  }, [artwork, pool]);
 
   return riders;
 }

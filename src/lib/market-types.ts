@@ -72,6 +72,19 @@ export type DirectoryPage = {
   universe: number;
 };
 
+export const graveyardDrawdown = 70;
+
+export type GraveyardAsset = MarketAsset & {
+  peak: number;
+  peakDate: string | null;
+  fromPeak: number;
+  change30d: number;
+};
+
+export type GraveyardPage = Omit<DirectoryPage, 'rows'> & {
+  rows: GraveyardAsset[];
+};
+
 export const defaultToken = 'bonk';
 const base58 = '123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz';
 
@@ -96,6 +109,7 @@ export const sections = [
   'community-intelligence',
   'token-explorer',
   'migration-radar',
+  'graveyard',
 ] as const;
 export type Section = (typeof sections)[number];
 export const workspaceUrl = (view: Section, token: string) =>

@@ -7,13 +7,17 @@ import {
   ChevronRight,
   Compass,
   Radar,
+  Search,
+  TrendingDown,
 } from 'lucide-react';
 import { useState } from 'react';
 import {
   changePercent,
+  graveyardDrawdown,
   number,
   usd,
   type DirectoryPage,
+  type GraveyardPage,
   type PoolSignal,
 } from '../lib/market-types';
 import { DataStatus } from './market-analysis';
@@ -188,6 +192,137 @@ const shortDate = new Intl.DateTimeFormat('en-US', {
   year: 'numeric',
   timeZone: 'UTC',
 });
+
+export function Graveyard() {
+  const [draft, setDraft] = useState('');
+  const [query, setQuery] = useState('');
+  const [page, setPage] = useState(1);
+  const state = useMarket<GraveyardPage>({
+    op: 'graveyard',
+    page: String(page),
+    q: query,
+  });
+  const data = state.data;
+
+  return (
+    <section className="research-panel market-directory graveyard-panel">
+      <div className="research-heading">
+        <span className="panel-icon">
+          <TrendingDown size={19} aria-hidden="true" />
+        </span>
+        <div>
+          <h2>Post-peak watchlist</h2>
+          <p>
+            At least {graveyardDrawdown}% below the recorded all-time high and
+            down over the last 30 days.
+          </p>
+        </div>
+      </div>
+      <form
+        className="discovery-controls graveyard-controls"
+        onSubmit={(event) => {
+          event.preventDefault();
+          setPage(1);
+          setQuery(draft.trim());
+        }}
+      >
+        <label className="catalog-search">
+          <Search size={15} aria-hidden="true" />
+          <input
+            type="search"
+            aria-label="Filter Graveyard tokens"
+            placeholder="Name, symbol or mint address"
+            value={draft}
+            maxLength={100}
+            onChange={(event) => {
+              setDraft(event.target.value);
+              if (!event.target.value) {
+                setPage(1);
+                setQuery('');
+              }
+            }}
+          />
+        </label>
+        <button type="submit" className="subtle-button">
+          Filter
+        </button>
+      </form>
+      {state.loading || state.error ? (
+        <DataStatus {...state} />
+      ) : data?.rows.length ? (
+        <>
+          <table className="catalog-table live-table graveyard-table">
+            <caption className="sr-only">
+              Solana tokens ranked by drawdown from their recorded peak
+            </caption>
+            <thead>
+              <tr>
+                <th scope="col">Token</th>
+                <th scope="col">From peak</th>
+                <th scope="col">30d change</th>
+                <th scope="col" className="catalog-optional">
+                  Peak price
+                </th>
+                <th scope="col" className="catalog-optional">
+                  Peak date
+                </th>
+                <th scope="col" className="catalog-optional">
+                  Current price
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              {data.rows.map((token) => (
+                <tr key={token.id}>
+                  <th scope="row">
+                    <WorkspaceLink
+                      prefetch={false}
+                      view="overview"
+                      token={token.id}
+                      className="catalog-row-link"
+                    >
+                      <TokenIcon token={token} />
+                      <span>
+                        <strong>{token.symbol}</strong>
+                        <small>{token.name}</small>
+                      </span>
+                      <ArrowUpRight size={14} aria-hidden="true" />
+                    </WorkspaceLink>
+                  </th>
+                  <td className="graveyard-decline">
+                    {changePercent(token.fromPeak)}
+                  </td>
+                  <td className="graveyard-decline">
+                    {changePercent(token.change30d)}
+                  </td>
+                  <td className="catalog-optional">{usd(token.peak)}</td>
+                  <td className="catalog-optional">
+                    {token.peakDate
+                      ? shortDate.format(new Date(token.peakDate))
+                      : '—'}
+                  </td>
+                  <td className="catalog-optional">{usd(token.price)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          <div className="workbench-footer">
+            <span>{number.format(data.total)} matching tokens</span>
+            <Pager page={data.page} last={data.pages} setPage={setPage} />
+          </div>
+        </>
+      ) : (
+        <DataStatus empty="No covered tokens match these criteria." />
+      )}
+      <p className="research-note">
+        CoinGecko USD prices for{' '}
+        {data ? number.format(data.universe) : 'up to 500'} Solana market
+        listings. The screen measures price decline. Activity and migration
+        evidence are available in each token’s workspace.
+      </p>
+    </section>
+  );
+}
 
 export function MigrationRadar() {
   const [page, setPage] = useState(1);

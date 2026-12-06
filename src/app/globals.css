@@ -261,20 +261,6 @@ html[data-theme='light'] .theme-toggle .to-dark {
   backdrop-filter: blur(22px);
   box-shadow: var(--shadow);
 }
-.timeline-header {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 20px;
-  padding: 17px 22px;
-  min-height: 85px;
-}
-.timeline-title {
-  display: flex;
-  align-items: center;
-  gap: 13px;
-  min-width: 0;
-}
 .panel-icon {
   display: grid;
   place-items: center;
@@ -285,15 +271,6 @@ html[data-theme='light'] .theme-toggle .to-dark {
   border-radius: 11px;
   color: var(--accent-ink);
   background: var(--positive-bg);
-}
-.timeline-title h2 {
-  font: 620 23px/1.15 var(--display);
-  letter-spacing: -0.04em;
-}
-.timeline-title p {
-  margin-top: 4px;
-  color: var(--muted);
-  font-size: 12px;
 }
 .flow-filters {
   display: flex;
@@ -367,15 +344,6 @@ html[data-theme='light'] .theme-toggle .to-dark {
   }
   .glass-panel {
     border-radius: 17px;
-  }
-  .timeline-title {
-    gap: 9px;
-  }
-  .timeline-title h2 {
-    font-size: 20px;
-  }
-  .timeline-title p {
-    font-size: 11px;
   }
   .panel-icon {
     width: 37px;

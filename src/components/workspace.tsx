@@ -2,6 +2,8 @@
 
 import Link from 'next/link';
 import {
+  ArrowLeft,
+  ArrowRight,
   ArrowUpRight,
   Compass,
   Copy,
@@ -10,19 +12,21 @@ import {
   PanelLeftOpen,
   Radar,
   Route,
+  TrendingDown,
   Users,
 } from 'lucide-react';
-import { useParams, useSearchParams } from 'next/navigation';
-import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useParams, useRouter, useSearchParams } from 'next/navigation';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import {
   defaultToken,
   isTokenRef,
   sections,
+  workspaceUrl,
   type Section,
   type TokenProfile,
 } from '../lib/market-types';
 import { Attribution, ThemeToggle, Wordmark } from './brand';
-import { MigrationRadar, TokenExplorer } from './live-discovery';
+import { Graveyard, MigrationRadar, TokenExplorer } from './live-discovery';
 import {
   CommunityAnalysis,
   DataStatus,
@@ -39,7 +43,7 @@ import {
   type Token,
 } from './tokens';
 import { useMarket } from './use-market';
-import { WorkspaceLink } from './workspace-link';
+import { scrollToWorkspaceStart, WorkspaceLink } from './workspace-link';
 
 const tokenViews = [
   {
@@ -74,6 +78,13 @@ const discovery = [
     label: 'Migration Radar',
     icon: Radar,
     detail: 'Watch active pools and emerging on-chain trading venues.',
+  },
+  {
+    id: 'graveyard',
+    label: 'Graveyard',
+    icon: TrendingDown,
+    detail:
+      'Explore Solana tokens in sustained decline after their recorded price peaks.',
   },
 ] as const;
 
@@ -199,7 +210,17 @@ function MobileNavigation({
   );
 }
 
-function TokenContext({ token }: { token: TokenProfile }) {
+function TokenContext({
+  token,
+  section,
+  previous,
+  next,
+}: {
+  token: TokenProfile;
+  section: Section;
+  previous?: string;
+  next?: string;
+}) {
   const [copied, setCopied] = useState(false);
   return (
     <div className="token-context">
@@ -235,16 +256,49 @@ function TokenContext({ token }: { token: TokenProfile }) {
           <Copy size={15} />
         </button>
       )}
+      {(previous || next) && (
+        <nav className="token-trail" aria-label="Token exploration history">
+          {[
+            { ref: previous, label: 'Previous token', Icon: ArrowLeft },
+            { ref: next, label: 'Next token', Icon: ArrowRight },
+          ].map(({ ref, label, Icon }) =>
+            ref ? (
+              <WorkspaceLink
+                key={label}
+                className="icon-button"
+                view={section}
+                token={ref}
+                aria-label={label}
+                title={label}
+              >
+                <Icon size={15} aria-hidden="true" />
+              </WorkspaceLink>
+            ) : (
+              <button
+                key={label}
+                className="icon-button"
+                type="button"
+                aria-label={label}
+                disabled
+              >
+                <Icon size={15} aria-hidden="true" />
+              </button>
+            ),
+          )}
+        </nav>
+      )}
     </div>
   );
 }
 
-function IllustrativeSandbox({ selected }: { selected: Token }) {
+function IllustrativeSandbox({
+  selected,
+  onToken,
+}: {
+  selected: Token;
+  onToken: (token: Token, keyboard: boolean) => void;
+}) {
   const [snapshot, setSnapshot] = useState(snapshots.length - 1);
-  const [exploration, setExploration] = useState<{
-    trail: Token[];
-    index: number;
-  }>({ trail: [selected], index: 0 });
   const catalog = useMemo(
     () => [
       selected,
@@ -256,28 +310,17 @@ function IllustrativeSandbox({ selected }: { selected: Token }) {
     () => buildScenario(catalog, snapshot),
     [catalog, snapshot],
   );
-  const token = exploration.trail[exploration.index];
-  const data = useMemo(() => getMigration(token, scenario), [token, scenario]);
-
-  function explore(next: Token) {
-    setExploration(({ trail, index }) =>
-      trail[index].id === next.id
-        ? { trail, index }
-        : { trail: [...trail.slice(0, index + 1), next], index: index + 1 },
-    );
-  }
+  const data = useMemo(
+    () => getMigration(selected, scenario),
+    [selected, scenario],
+  );
 
   return (
     <Timeline
-      token={token}
+      token={selected}
       snapshot={snapshot}
       setSnapshot={setSnapshot}
-      trail={exploration.trail}
-      trailIndex={exploration.index}
-      setTrailIndex={(index) =>
-        setExploration(({ trail }) => ({ trail, index }))
-      }
-      onToken={explore}
+      onToken={onToken}
       data={data}
     />
   );
@@ -310,12 +353,36 @@ function Workspace({
   section: Section;
   tokenRef: string;
 }) {
+  const router = useRouter();
   const [collapsed, setCollapsed] = useState(false);
+  const [trail, setTrail] = useState([tokenRef]);
+  const lastToken = useRef(tokenRef);
+  const focusAfterRefocus = useRef<string | null>(null);
+  const main = useRef<HTMLElement>(null);
+  const tokenIndex = trail.indexOf(tokenRef);
   const currentDiscovery = discovery.find(({ id }) => id === section);
   const profile = useMarket<TokenProfile>(
     currentDiscovery ? null : { op: 'token', token: tokenRef },
   );
   const token = profile.data;
+
+  useEffect(() => {
+    if (token && focusAfterRefocus.current === tokenRef) {
+      focusAfterRefocus.current = null;
+      main.current?.focus({ preventScroll: true });
+    }
+  }, [token, tokenRef]);
+
+  useEffect(() => {
+    const previous = lastToken.current;
+    lastToken.current = tokenRef;
+    if (previous === tokenRef) return;
+    setTrail((visited) => {
+      if (visited.includes(tokenRef)) return visited;
+      const from = visited.indexOf(previous);
+      return [...(from < 0 ? visited : visited.slice(0, from + 1)), tokenRef];
+    });
+  }, [tokenRef]);
 
   useEffect(() => {
     try {
@@ -359,6 +426,7 @@ function Workspace({
         <main
           className="workspace-main"
           id="workspace-main"
+          ref={main}
           data-section={section}
           data-workspace={currentDiscovery ? 'discovery' : 'token'}
           tabIndex={-1}
@@ -379,7 +447,13 @@ function Workspace({
           ) : (
             <header className="token-workspace-header">
               {token ? (
-                <TokenContext key={tokenRef} token={token} />
+                <TokenContext
+                  key={tokenRef}
+                  token={token}
+                  section={section}
+                  previous={trail[tokenIndex - 1]}
+                  next={tokenIndex >= 0 ? trail[tokenIndex + 1] : undefined}
+                />
               ) : (
                 <h1 className="sr-only">Token analysis</h1>
               )}
@@ -393,7 +467,18 @@ function Workspace({
             )}
             {section === 'migration-timeline' && token && (
               <>
-                <IllustrativeSandbox key={tokenRef} selected={token} />
+                <IllustrativeSandbox
+                  key={tokenRef}
+                  selected={token}
+                  onToken={(next, keyboard) => {
+                    if (next.id === token.id) return;
+                    focusAfterRefocus.current = keyboard ? next.id : null;
+                    scrollToWorkspaceStart();
+                    router.push(workspaceUrl('migration-timeline', next.id), {
+                      scroll: false,
+                    });
+                  }}
+                />
                 <EvidenceSummary token={token} />
               </>
             )}
@@ -402,6 +487,7 @@ function Workspace({
             )}
             {section === 'token-explorer' && <TokenExplorer />}
             {section === 'migration-radar' && <MigrationRadar />}
+            {section === 'graveyard' && <Graveyard />}
           </div>
         </main>
         <Attribution />

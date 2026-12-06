@@ -45,19 +45,21 @@ export function ThemeToggle() {
   );
 }
 
-export function Attribution() {
+export function Attribution({ showSource = true }: { showSource?: boolean }) {
   return (
     <footer className="product-footer">
       <a href="https://www.coingecko.com/" target="_blank" rel="noreferrer">
         Market data by CoinGecko <ArrowUpRight size={13} />
       </a>
-      <a
-        href="https://github.com/DEDONFXOFFICIAL/necflow"
-        target="_blank"
-        rel="noreferrer"
-      >
-        Open source on GitHub <ArrowUpRight size={13} />
-      </a>
+      {showSource && (
+        <a
+          href="https://github.com/DEDONFXOFFICIAL/necflow"
+          target="_blank"
+          rel="noreferrer"
+        >
+          Open source on GitHub <ArrowUpRight size={13} />
+        </a>
+      )}
     </footer>
   );
 }

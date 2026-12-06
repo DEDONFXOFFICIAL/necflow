@@ -2,17 +2,6 @@
   border-radius: 22px;
 }
 
-.migration-header {
-  min-height: 56px;
-  padding: 8px 16px;
-}
-.migration-header .timeline-title h2 {
-  font-size: clamp(17px, 2vw, 21px);
-}
-.migration-header .timeline-title p {
-  margin-top: 2px;
-}
-
 .migration-controls,
 .map-tools,
 .map-legend {
@@ -22,7 +11,7 @@
   padding-inline: 16px;
 }
 .migration-controls {
-  padding-block: 2px 8px;
+  padding-block: 7px;
 }
 .migration-controls .flow-filters {
   margin-left: auto;
@@ -95,6 +84,12 @@
   background:
     linear-gradient(95deg, var(--raised), transparent), var(--plot-bg);
   padding-block: 3px;
+}
+.map-example {
+  flex-shrink: 0;
+  color: var(--accent-ink);
+  font: 600 10px var(--mono);
+  white-space: nowrap;
 }
 .map-stages {
   display: grid;
@@ -616,29 +611,19 @@
   .timeline {
     border-radius: 17px;
   }
-  .migration-header {
-    position: relative;
-    flex-flow: row wrap;
-    align-items: center;
-    gap: 8px;
-  }
-  .migration-header .timeline-title {
-    flex: 1 1 150px;
-  }
   .migration-controls,
   .map-tools,
   .map-legend {
     padding-inline: 10px;
   }
   .migration-controls {
-    display: grid;
-    grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr);
+    display: flex;
+    flex-wrap: wrap;
     gap: 5px;
     padding-bottom: 6px;
   }
   .migration-controls .flow-filters {
-    grid-column: 1 / -1;
-    width: 100%;
+    flex: 1 0 210px;
   }
   .migration-controls .flow-filters button {
     flex: 1;
@@ -677,10 +662,7 @@
     min-height: 38px;
   }
   .map-tools {
-    position: relative;
-    display: grid;
-    grid-template-columns: minmax(0, 1fr);
-    gap: 3px;
+    gap: 5px;
   }
   .map-zoom {
     position: absolute;
@@ -691,11 +673,11 @@
     backdrop-filter: blur(9px);
   }
   .map-zoom button {
-    width: 29px;
+    width: 27px;
     min-height: 31px;
   }
   .map-zoom output {
-    min-width: 34px;
+    min-width: 31px;
   }
   .map-scroll {
     height: 350px;
@@ -747,10 +729,5 @@
   }
   .migration-note {
     padding-inline: 12px;
-  }
-}
-@media (max-width: 360px) {
-  .migration-header .timeline-title h2 {
-    font-size: 17px;
   }
 }

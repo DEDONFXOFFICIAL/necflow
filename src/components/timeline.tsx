@@ -1,15 +1,12 @@
 'use client';
 
 import {
-  ArrowLeft,
-  ArrowRight,
   CalendarDays,
   ChevronLeft,
   ChevronRight,
   CircleHelp,
   Maximize2,
   Minimize2,
-  Route,
   X,
 } from 'lucide-react';
 import { useId, useRef, useState } from 'react';
@@ -36,19 +33,13 @@ export function Timeline({
   token,
   snapshot,
   setSnapshot,
-  trail,
-  trailIndex,
-  setTrailIndex,
   onToken,
   data,
 }: {
   token: Token;
   snapshot: number;
   setSnapshot: (index: number) => void;
-  trail: Token[];
-  trailIndex: number;
-  setTrailIndex: (index: number) => void;
-  onToken: (token: Token) => void;
+  onToken: (token: Token, keyboard: boolean) => void;
   data: Migration;
 }) {
   const [filter, setFilter] = useState<FlowFilter>('all');
@@ -86,120 +77,13 @@ export function Timeline({
       open
       ref={shell}
       className="timeline glass-panel timeline-shell"
-      aria-labelledby="timeline-title"
+      aria-label="Migration timeline"
       onCancel={(event) => {
         event.preventDefault();
         setExplorationMode(false);
       }}
     >
-      <header className="timeline-header migration-header">
-        <div className="timeline-title">
-          <span className="panel-icon">
-            <Route size={19} aria-hidden="true" />
-          </span>
-          <div>
-            <h2 id="timeline-title">
-              <span className="migration-title-full">
-                Illustrative migration timeline
-              </span>
-              <span className="migration-title-compact">
-                Simulated pathways
-              </span>
-            </h2>
-            <p>Simulated pathways for {token.symbol}</p>
-          </div>
-        </div>
-        <div className="migration-header-actions">
-          <button
-            className="map-fullscreen map-guide-trigger"
-            type="button"
-            popoverTarget={guideId}
-            aria-label="How to read the timeline"
-          >
-            <CircleHelp size={17} aria-hidden="true" />
-          </button>
-          <div
-            className="map-guide"
-            id={guideId}
-            popover="auto"
-            role="dialog"
-            aria-labelledby={`${guideId}-title`}
-          >
-            <div className="map-guide-heading">
-              <h3 id={`${guideId}-title`}>How to read the timeline</h3>
-              <button
-                className="map-fullscreen"
-                type="button"
-                popoverTarget={guideId}
-                popoverTargetAction="hide"
-                aria-label="Close timeline guide"
-              >
-                <X size={17} aria-hidden="true" />
-              </button>
-            </div>
-            <dl>
-              {stages.map((stage, index) => (
-                <div key={stage}>
-                  <dt>{stage}</dt>
-                  <dd>{stageDescriptions[index]}</dd>
-                </div>
-              ))}
-            </dl>
-            <p>The map shows simulated pathways and amounts.</p>
-          </div>
-          <button
-            ref={fullscreenButton}
-            className="map-fullscreen"
-            type="button"
-            aria-label={
-              fullscreen
-                ? 'Exit fullscreen exploration'
-                : 'Fullscreen exploration'
-            }
-            aria-pressed={fullscreen}
-            onClick={() => setExplorationMode(!fullscreen)}
-          >
-            {fullscreen ? <Minimize2 size={16} /> : <Maximize2 size={16} />}
-            <span>{fullscreen ? 'Exit fullscreen' : 'Fullscreen'}</span>
-          </button>
-        </div>
-      </header>
-
       <div className="migration-controls">
-        <div
-          className="history-controls"
-          role="group"
-          aria-label="Token exploration history"
-        >
-          <button
-            type="button"
-            aria-label="Previous explored token"
-            disabled={trailIndex === 0}
-            onClick={() => setTrailIndex(trailIndex - 1)}
-          >
-            <ArrowLeft size={15} />
-          </button>
-          <select
-            aria-label="Explored tokens"
-            value={trailIndex}
-            onChange={(event) => setTrailIndex(Number(event.target.value))}
-          >
-            {trail.map((item, index) => (
-              <option key={`${index}-${item.id}`} value={index}>
-                {item.symbol}
-                {trail.length > 1 ? ` · ${index + 1}` : ''}
-              </option>
-            ))}
-          </select>
-          <button
-            type="button"
-            aria-label="Next explored token"
-            disabled={trailIndex === trail.length - 1}
-            onClick={() => setTrailIndex(trailIndex + 1)}
-          >
-            <ArrowRight size={15} />
-          </button>
-        </div>
         <div
           className="history-controls snapshot-controls"
           role="group"
@@ -239,7 +123,7 @@ export function Timeline({
         <div
           className="flow-filters"
           role="group"
-          aria-label="Filter migration evidence"
+          aria-label="Filter migration pathways"
           data-component="flow-filters"
         >
           {filters.map(({ id, label }) => (
@@ -262,6 +146,65 @@ export function Timeline({
         filter={filter}
         fullscreen={fullscreen}
         onToken={onToken}
+        actions={
+          <div className="map-actions">
+            <button
+              className="map-fullscreen"
+              type="button"
+              popoverTarget={guideId}
+              aria-label="How to read the timeline"
+            >
+              <CircleHelp size={17} aria-hidden="true" />
+            </button>
+            <div
+              className="map-guide"
+              id={guideId}
+              popover="auto"
+              role="dialog"
+              aria-labelledby={`${guideId}-title`}
+            >
+              <div className="map-guide-heading">
+                <h3 id={`${guideId}-title`}>How to read the timeline</h3>
+                <button
+                  className="map-fullscreen"
+                  type="button"
+                  popoverTarget={guideId}
+                  popoverTargetAction="hide"
+                  aria-label="Close timeline guide"
+                >
+                  <X size={17} aria-hidden="true" />
+                </button>
+              </div>
+              <dl>
+                {stages.map((stage, index) => (
+                  <div key={stage}>
+                    <dt>{stage}</dt>
+                    <dd>{stageDescriptions[index]}</dd>
+                  </div>
+                ))}
+              </dl>
+              <p>
+                Select a token to open its workspace. Groups expand to show
+                their tokens.
+              </p>
+              <p>The map shows simulated pathways and amounts.</p>
+            </div>
+            <button
+              ref={fullscreenButton}
+              className="map-fullscreen"
+              type="button"
+              aria-label={
+                fullscreen
+                  ? 'Exit fullscreen exploration'
+                  : 'Fullscreen exploration'
+              }
+              aria-pressed={fullscreen}
+              onClick={() => setExplorationMode(!fullscreen)}
+            >
+              {fullscreen ? <Minimize2 size={16} /> : <Maximize2 size={16} />}
+            </button>
+          </div>
+        }
       />
 
       <div className="map-legend">

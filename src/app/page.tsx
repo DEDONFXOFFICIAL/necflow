@@ -38,17 +38,24 @@ export default function Home() {
               Explore Solana token markets, holder coverage, and on-chain pool
               activity in NecFlow.
             </p>
-            <TokenSearch prominent mintOnly />
+            <TokenSearch prominent mintOnly descriptionId="landing-mint-hint" />
+            <p className="landing-mint-hint" id="landing-mint-hint">
+              Paste a Solana contract or mint address to open the workspace.
+            </p>
           </div>
-          <LandingFlow />
+          <div className="landing-flow-stage">
+            <LandingFlow />
+            <Link
+              className="landing-graveyard"
+              href={workspaceUrl('graveyard', defaultToken)}
+            >
+              Graveyard
+            </Link>
+          </div>
         </section>
-        <p className="landing-prompt">
-          Paste a <strong>Solana mint address</strong> to open the token’s
-          workspace.
-        </p>
       </main>
       <div className="frame">
-        <Attribution />
+        <Attribution showSource={false} />
       </div>
     </div>
   );

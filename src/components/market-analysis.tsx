@@ -492,6 +492,15 @@ export function CommunityAnalysis({ token }: { token: TokenProfile }) {
           <DataStatus {...state} />
         ) : (
           <>
+            {points.length > 0 ? (
+              <SeriesChart
+                points={points}
+                format={(value) => number.format(Math.round(value))}
+                name="Holding addresses"
+              />
+            ) : (
+              <DataStatus empty={holding?.detail} />
+            )}
             <dl className="market-metrics">
               <Metric title="Reported holders">
                 {holding?.count != null
@@ -510,15 +519,6 @@ export function CommunityAnalysis({ token }: { token: TokenProfile }) {
                 {holding?.top10 == null ? '—' : `${holding.top10.toFixed(1)}%`}
               </Metric>
             </dl>
-            {points.length > 1 ? (
-              <SeriesChart
-                points={points}
-                format={(value) => number.format(Math.round(value))}
-                name="Holding addresses"
-              />
-            ) : (
-              <DataStatus empty={holding?.detail} />
-            )}
             <p className="research-note">
               A holder is an address with a balance. Custodians and pools can
               represent many people, and one person can control several

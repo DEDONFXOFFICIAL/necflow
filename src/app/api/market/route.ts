@@ -1,5 +1,6 @@
 import {
   getDirectory,
+  getGraveyard,
   getHistory,
   getHolders,
   getLandingTokens,
@@ -59,6 +60,11 @@ export async function GET(request: Request) {
     }
     if (operation === 'radar')
       return read(await getRadar(pageNumber(params.get('page'), 3)), 180);
+    if (operation === 'graveyard')
+      return read(
+        await getGraveyard(query, pageNumber(params.get('page'), 25)),
+        300,
+      );
     if (operation === 'landing-tokens')
       return read(await getLandingTokens(), 21_600);
     if (operation === 'pool-activity') {
