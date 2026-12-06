@@ -9,20 +9,24 @@ import {
   Radar,
   Search,
   TrendingDown,
+  X,
 } from 'lucide-react';
-import { useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import {
   changePercent,
   graveyardDrawdown,
   number,
   usd,
   type DirectoryPage,
+  type GraveyardAsset,
   type GraveyardPage,
   type PoolSignal,
 } from '../lib/market-types';
 import { DataStatus } from './market-analysis';
+import { buildScenario, getMigration, snapshots } from './migration-data';
+import { DemoBadge } from './signals';
 import { TokenSearch } from './token-search';
-import { TokenIcon } from './tokens';
+import { illustrativeTokens, TokenIcon } from './tokens';
 import { useMarket } from './use-market';
 import { WorkspaceLink } from './workspace-link';
 
@@ -193,10 +197,126 @@ const shortDate = new Intl.DateTimeFormat('en-US', {
   timeZone: 'UTC',
 });
 
+function formatPeakDate(peakDate: string | null) {
+  return peakDate && Number.isFinite(Date.parse(peakDate))
+    ? shortDate.format(new Date(peakDate))
+    : 'Unavailable';
+}
+
+function GraveyardDrawer({
+  token,
+  onClose,
+}: {
+  token: GraveyardAsset;
+  onClose: () => void;
+}) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  const title = useId();
+  const scenario = buildScenario(
+    [token, ...illustrativeTokens.filter(({ id }) => id !== token.id)],
+    snapshots.length - 1,
+  );
+  const destinations = getMigration(token, scenario)
+    .destinations.filter(({ evidence }) => evidence === 'community')
+    .sort((a, b) => b.amount - a.amount)
+    .slice(0, 3);
+
+  useEffect(() => {
+    const drawer = dialog.current;
+    if (drawer && !drawer.open) drawer.showModal();
+  }, []);
+
+  return (
+    <dialog
+      className="graveyard-drawer"
+      ref={dialog}
+      aria-labelledby={title}
+      onClose={onClose}
+    >
+      <header className="graveyard-drawer-heading">
+        <TokenIcon token={token} />
+        <div>
+          <p>{token.symbol} · Graveyard</p>
+          <h2 id={title}>{token.name}</h2>
+        </div>
+        <button
+          className="icon-button"
+          type="button"
+          aria-label="Close Graveyard details"
+          onClick={() => dialog.current?.close()}
+        >
+          <X size={18} aria-hidden="true" />
+        </button>
+      </header>
+      <div className="graveyard-drawer-section">
+        <h3>Recorded peak and decline</h3>
+        <p>CoinGecko USD market data</p>
+        <dl className="graveyard-drawer-metrics">
+          <div>
+            <dt>Peak price</dt>
+            <dd>{usd(token.peak)}</dd>
+          </div>
+          <div>
+            <dt>Peak date</dt>
+            <dd>{formatPeakDate(token.peakDate)}</dd>
+          </div>
+          <div>
+            <dt>From peak</dt>
+            <dd className="graveyard-decline">
+              {changePercent(token.fromPeak)}
+            </dd>
+          </div>
+          <div>
+            <dt>30d change</dt>
+            <dd className="graveyard-decline">
+              {changePercent(token.change30d)}
+            </dd>
+          </div>
+        </dl>
+      </div>
+      <div className="graveyard-drawer-section">
+        <div className="graveyard-drawer-demo-heading">
+          <h3>Likely cause of death</h3>
+          <DemoBadge />
+        </div>
+        <span className="signal-pill">Liquidity dried up</span>
+        <p>
+          Example hypothesis. The price decline alone cannot establish a cause.
+        </p>
+      </div>
+      <div className="graveyard-drawer-section">
+        <div className="graveyard-drawer-demo-heading">
+          <h3>Where the community went</h3>
+          <DemoBadge />
+        </div>
+        <p>Simulated follow-on activity from the Timeline scenario.</p>
+        <ul className="graveyard-drawer-destinations">
+          {destinations.map(({ to }) => (
+            <li key={to.id}>
+              {to.token && <TokenIcon token={to.token} />}
+              <strong>{to.label}</strong>
+              {to.token && <span>{to.token.name}</span>}
+            </li>
+          ))}
+        </ul>
+      </div>
+      <WorkspaceLink
+        prefetch={false}
+        view="overview"
+        token={token.id}
+        className="subtle-button graveyard-open-analysis"
+      >
+        Open analysis <ArrowUpRight size={16} aria-hidden="true" />
+      </WorkspaceLink>
+    </dialog>
+  );
+}
+
 export function Graveyard() {
   const [draft, setDraft] = useState('');
   const [query, setQuery] = useState('');
   const [page, setPage] = useState(1);
+  const [selection, setSelection] = useState<GraveyardAsset | null>(null);
   const state = useMarket<GraveyardPage>({
     op: 'graveyard',
     page: String(page),
@@ -275,19 +395,19 @@ export function Graveyard() {
               {data.rows.map((token) => (
                 <tr key={token.id}>
                   <th scope="row">
-                    <WorkspaceLink
-                      prefetch={false}
-                      view="overview"
-                      token={token.id}
-                      className="catalog-row-link"
+                    <button
+                      type="button"
+                      className="catalog-row-link graveyard-row-trigger"
+                      aria-haspopup="dialog"
+                      onClick={() => setSelection(token)}
                     >
                       <TokenIcon token={token} />
                       <span>
                         <strong>{token.symbol}</strong>
                         <small>{token.name}</small>
                       </span>
-                      <ArrowUpRight size={14} aria-hidden="true" />
-                    </WorkspaceLink>
+                      <ChevronRight size={14} aria-hidden="true" />
+                    </button>
                   </th>
                   <td className="graveyard-decline">
                     {changePercent(token.fromPeak)}
@@ -297,9 +417,7 @@ export function Graveyard() {
                   </td>
                   <td className="catalog-optional">{usd(token.peak)}</td>
                   <td className="catalog-optional">
-                    {token.peakDate
-                      ? shortDate.format(new Date(token.peakDate))
-                      : '—'}
+                    {formatPeakDate(token.peakDate)}
                   </td>
                   <td className="catalog-optional">{usd(token.price)}</td>
                 </tr>
@@ -320,6 +438,9 @@ export function Graveyard() {
         listings. The screen measures price decline. Activity and migration
         evidence are available in each token’s workspace.
       </p>
+      {selection && (
+        <GraveyardDrawer token={selection} onClose={() => setSelection(null)} />
+      )}
     </section>
   );
 }
@@ -400,7 +521,7 @@ export function MigrationRadar() {
                     <dd>{usd(pool.volume, true)}</dd>
                   </div>
                   <div>
-                    <dt>Liquidity</dt>
+                    <dt>Current liquidity</dt>
                     <dd>{usd(pool.liquidity, true)}</dd>
                   </div>
                   <div>

@@ -1024,9 +1024,148 @@
 .graveyard-controls .subtle-button {
   margin-left: 0;
 }
-.graveyard-table td.graveyard-decline {
+.graveyard-decline {
   color: var(--down);
   font-weight: 620;
+}
+.graveyard-table .graveyard-row-trigger {
+  width: 100%;
+  padding: 0;
+  border: 0;
+  border-radius: 5px;
+  background: transparent;
+  text-align: left;
+}
+.graveyard-drawer {
+  position: fixed;
+  inset: 0 0 0 auto;
+  width: min(100%, 430px);
+  max-width: none;
+  height: 100dvh;
+  max-height: none;
+  margin: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 22px clamp(16px, 5vw, 25px) max(22px, env(safe-area-inset-bottom));
+  border: 1px solid var(--line-strong);
+  border-radius: 18px 0 0 18px;
+  background: var(--surface-solid);
+  color: var(--text);
+  box-shadow: -12px 0 48px rgb(0 0 0 / 22%);
+}
+.graveyard-drawer::backdrop {
+  background: rgb(12 12 17 / 45%);
+  backdrop-filter: blur(5px);
+}
+.graveyard-drawer-heading {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 11px;
+  padding-bottom: 15px;
+  border-bottom: 1px solid var(--line);
+}
+.graveyard-drawer-heading .token-icon {
+  width: 40px;
+  height: 40px;
+}
+.graveyard-drawer-heading h2 {
+  margin: 0;
+  font-size: 23px;
+  line-height: 1.12;
+  overflow-wrap: anywhere;
+}
+.graveyard-drawer p {
+  margin: 4px 0;
+  color: var(--secondary);
+  font-size: 12px;
+  line-height: 1.5;
+}
+.graveyard-drawer-section {
+  padding-block: 15px;
+  border-bottom: 1px solid var(--line);
+}
+.graveyard-drawer-section h3 {
+  margin: 0;
+  font-size: 15px;
+}
+.graveyard-drawer-metrics {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px 12px;
+  margin: 10px 0 0;
+}
+.graveyard-drawer-metrics > div {
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--raised);
+}
+.graveyard-drawer-metrics dt {
+  color: var(--secondary);
+  font-size: 11px;
+}
+.graveyard-drawer-metrics dd {
+  margin: 4px 0 0;
+  font-size: 14px;
+  font-weight: 620;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+.graveyard-drawer-demo-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px 8px;
+  margin-bottom: 6px;
+}
+.graveyard-drawer-destinations {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.graveyard-drawer-destinations li {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+  padding: 4px 7px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  font-size: 12px;
+}
+.graveyard-drawer-destinations .token-icon {
+  width: 19px;
+  height: 19px;
+}
+.graveyard-drawer-destinations li > span:last-child {
+  color: var(--secondary);
+}
+.graveyard-open-analysis {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 38px;
+  margin: 15px 0 0;
+  color: var(--accent-ink);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .graveyard-drawer:modal {
+    animation: graveyard-drawer-enter 0.2s var(--ease) both;
+  }
+  @keyframes graveyard-drawer-enter {
+    from {
+      transform: translateX(32px);
+      opacity: 0;
+    }
+    to {
+      transform: translateX(0);
+      opacity: 1;
+    }
+  }
 }
 .data-status {
   display: flex;
