@@ -2,19 +2,24 @@
   border-radius: 22px;
 }
 
-.migration-controls,
-.map-tools,
-.map-legend {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding-inline: 16px;
-}
 .migration-controls {
-  padding-block: 7px;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 12px;
+  border-bottom: 1px solid var(--line);
 }
 .migration-controls .flow-filters {
-  margin-left: auto;
+  justify-self: end;
+}
+.flow-filter-short {
+  display: none;
+}
+.map-view-controls {
+  display: flex;
+  align-items: center;
+  gap: 6px;
 }
 .history-controls,
 .map-zoom {
@@ -28,8 +33,7 @@
   background: var(--raised);
 }
 .history-controls button,
-.map-zoom button,
-.map-stages button {
+.map-zoom button {
   display: grid;
   place-items: center;
   width: 34px;
@@ -51,8 +55,7 @@
   cursor: default;
 }
 .history-controls button:active:not(:disabled),
-.map-zoom button:active:not(:disabled),
-.map-stages button:active {
+.map-zoom button:active:not(:disabled) {
   scale: 0.94;
 }
 .history-controls select {
@@ -78,40 +81,11 @@
   color: var(--muted);
 }
 
-.map-tools {
-  justify-content: space-between;
-  border-block: 1px solid var(--line);
-  background:
-    linear-gradient(95deg, var(--raised), transparent), var(--plot-bg);
-  padding-block: 3px;
-}
 .map-example {
   flex-shrink: 0;
   color: var(--accent-ink);
   font: 600 10px var(--mono);
   white-space: nowrap;
-}
-.map-stages {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  flex: 1;
-  gap: 5px;
-}
-.map-stages button {
-  display: flex;
-  gap: 7px;
-  width: 100%;
-  height: auto;
-  min-height: 36px;
-  padding: 4px 6px;
-  font-size: 12px;
-  font-weight: 620;
-  text-align: left;
-}
-.map-stages button span:first-child {
-  flex-shrink: 0;
-  color: var(--accent-ink);
-  font: 600 10px var(--mono);
 }
 .map-zoom output {
   min-width: 39px;
@@ -476,6 +450,8 @@
 }
 
 .map-legend {
+  display: flex;
+  align-items: center;
   flex-wrap: wrap;
   gap: 5px 14px;
   min-height: 41px;
@@ -512,6 +488,9 @@
   grid-template-columns: minmax(0, 1.28fr) minmax(0, 1fr);
   gap: 20px;
   padding: 14px 20px 12px;
+}
+.migration-figures .map-example {
+  margin-bottom: 5px;
 }
 .migration-metrics {
   display: grid;
@@ -588,8 +567,7 @@
 
 @media (hover: hover) {
   .history-controls button:hover:not(:disabled),
-  .map-zoom button:hover:not(:disabled),
-  .map-stages button:hover {
+  .map-zoom button:hover:not(:disabled) {
     background: var(--hover);
     color: var(--accent-ink);
   }
@@ -611,73 +589,8 @@
   .timeline {
     border-radius: 17px;
   }
-  .migration-controls,
-  .map-tools,
   .map-legend {
     padding-inline: 10px;
-  }
-  .migration-controls {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 5px;
-    padding-bottom: 6px;
-  }
-  .migration-controls .flow-filters {
-    flex: 1 0 210px;
-  }
-  .migration-controls .flow-filters button {
-    flex: 1;
-    min-width: 0;
-    min-height: 29px;
-    padding-inline: 4px;
-  }
-  .migration-controls .history-controls {
-    min-width: 0;
-    min-height: 34px;
-  }
-  .migration-controls .history-controls button {
-    width: 27px;
-    height: 30px;
-    min-height: 30px;
-    flex-shrink: 0;
-  }
-  .migration-controls .history-controls select,
-  .migration-controls .history-controls > span {
-    min-width: 0;
-    flex: 1;
-  }
-  .migration-controls .history-controls select {
-    min-height: 30px;
-    font-size: 11px;
-  }
-  .migration-controls .snapshot-controls > span > svg {
-    display: none;
-  }
-  .history-controls button,
-  .map-zoom button {
-    width: 34px;
-    min-height: 38px;
-  }
-  .history-controls select {
-    min-height: 38px;
-  }
-  .map-tools {
-    gap: 5px;
-  }
-  .map-zoom {
-    position: absolute;
-    z-index: 3;
-    top: calc(100% + 7px);
-    right: 8px;
-    background: var(--surface);
-    backdrop-filter: blur(9px);
-  }
-  .map-zoom button {
-    width: 27px;
-    min-height: 31px;
-  }
-  .map-zoom output {
-    min-width: 31px;
   }
   .map-scroll {
     height: 350px;

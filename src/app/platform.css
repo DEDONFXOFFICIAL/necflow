@@ -512,6 +512,7 @@
 }
 .token-workspace-header {
   display: grid;
+  grid-template-areas: 'identity' 'views';
   gap: 9px;
   align-items: center;
   margin-bottom: 12px;
@@ -524,6 +525,7 @@
 }
 .token-context {
   display: flex;
+  grid-area: identity;
   align-items: center;
   gap: 9px;
   min-width: 0;
@@ -532,6 +534,9 @@
   width: 38px;
   height: 38px;
   flex-shrink: 0;
+}
+.token-context-placeholder {
+  background: var(--raised);
 }
 .token-context > div {
   display: grid;
@@ -589,6 +594,7 @@
 }
 .token-views {
   display: grid;
+  grid-area: views;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 3px;
   min-width: 0;
@@ -1165,6 +1171,7 @@
 }
 @media (min-width: 1101px) {
   .token-workspace-header {
+    grid-template-areas: 'identity views';
     grid-template-columns: minmax(0, 1fr) auto;
     gap: 16px;
     padding-inline: 11px;

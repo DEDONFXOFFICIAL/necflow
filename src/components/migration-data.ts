@@ -118,7 +118,20 @@ export function buildScenario(catalog: readonly Token[], snapshot: number) {
 
 export type Scenario = ReturnType<typeof buildScenario>;
 
-export function getMigration(token: Token, scenario: Scenario) {
+export type Migration = {
+  focal: Asset;
+  origins: Flow[];
+  destinations: Flow[];
+  nextWave: Flow[];
+  proceeds: number;
+  attributed: number;
+  inflow: number;
+  communityBuys: number;
+  retained: number;
+  unresolved: number;
+};
+
+export function getMigration(token: Token, scenario: Scenario): Migration {
   const { byId, fromIndex, toIndex, seed } = scenario;
   const focal = byId.get(token.id)!;
   const seedKey = hash(`${token.id}:${seed}`);
@@ -206,8 +219,6 @@ export function getMigration(token: Token, scenario: Scenario) {
     unresolved: destinations.find(({ to }) => to === unresolved)!.amount,
   };
 }
-
-export type Migration = ReturnType<typeof getMigration>;
 
 export function roundedShares(amounts: number[]) {
   const total = amounts.reduce((sum, amount) => sum + amount, 0);

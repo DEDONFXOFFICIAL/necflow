@@ -6,6 +6,7 @@ import {
   ArrowUpRight,
   ChartNoAxesCombined,
   Info,
+  Gauge,
   Users,
 } from 'lucide-react';
 import { useId, useState, type ReactNode } from 'react';
@@ -21,6 +22,15 @@ import {
   type PoolSwap,
   type TokenProfile,
 } from '../lib/market-types';
+import { CommunityPreviews } from './community-previews';
+import { percent, roundedShares } from './migration-data';
+import { computeHealthRead, healthRules } from './overview-insights';
+import {
+  ConfidenceLabel,
+  EvidenceChips,
+  EvidenceTag,
+  InsightCard,
+} from './signals';
 import { useMarket } from './use-market';
 import { WorkspaceLink } from './workspace-link';
 
@@ -277,6 +287,12 @@ function TradingActivity({ token }: { token: TokenProfile }) {
   );
   const amount = (value: number | null) =>
     value == null ? '—' : number.format(value);
+  const buys = pool?.buys24h;
+  const sells = pool?.sells24h;
+  const split =
+    buys != null && sells != null && buys + sells > 0
+      ? roundedShares([buys, sells])
+      : null;
   return (
     <section className="research-panel">
       <div className="research-heading">
@@ -296,6 +312,28 @@ function TradingActivity({ token }: { token: TokenProfile }) {
         <DataStatus {...activity} />
       ) : pool ? (
         <>
+          <h3 className="community-buy-sell-title">Buy vs sell</h3>
+          {split && (
+            <div className="community-swap-mix">
+              <div
+                className="community-split"
+                data-side="swaps"
+                aria-hidden="true"
+              >
+                {split.map((share, index) => (
+                  <span
+                    key={index}
+                    style={{ flexBasis: percent.format(share) }}
+                  />
+                ))}
+              </div>
+              <div className="community-mix-labels">
+                <span>Buy {percent.format(split[0])}</span>
+                <span>Share of reported swaps</span>
+                <span>Sell {percent.format(split[1])}</span>
+              </div>
+            </div>
+          )}
           <table className="analytics-table">
             <caption className="sr-only">
               Pool-reported 24-hour trading activity
@@ -354,6 +392,9 @@ function TradingActivity({ token }: { token: TokenProfile }) {
                     Times are UTC.
                   </p>
                   <table className="analytics-table">
+                    <caption className="sr-only">
+                      Recent reported swaps for {token.symbol}
+                    </caption>
                     <thead>
                       <tr>
                         <th scope="col">Time UTC</th>
@@ -494,6 +535,135 @@ function MarketRead({
   );
 }
 
+function HealthRead({
+  token,
+  history,
+  days,
+}: {
+  token: TokenProfile;
+  history: ReturnType<typeof useMarket<History>>;
+  days: HistoryRange;
+}) {
+  const holders = useMarket<HolderCoverage>({ op: 'holders', token: token.id });
+  const pool = useMarket<PoolActivity | null>(
+    token.address ? { op: 'pool-activity', token: token.address } : null,
+  );
+  const read = computeHealthRead({
+    token,
+    history: history.data,
+    days,
+    holders: holders.data,
+    pool: pool.data,
+  });
+  const { growing, plateau, bleeding } = healthRules.lifecycle;
+
+  return (
+    <section
+      className="research-panel health-read"
+      aria-labelledby="overview-health-title"
+    >
+      <div className="research-heading">
+        <span className="panel-icon">
+          <Gauge size={18} aria-hidden="true" />
+        </span>
+        <div>
+          <h2 id="overview-health-title">Health read</h2>
+          <p>Rule-based read</p>
+        </div>
+        <div className="signal-labels">
+          <EvidenceTag status="Inferred" />
+          <ConfidenceLabel level={read.confidence} />
+        </div>
+      </div>
+      {read.score === null ? (
+        <DataStatus {...history} empty={read.reason} />
+      ) : (
+        <>
+          <div className="health-score">
+            <div
+              className="health-score-value"
+              aria-label={`Health score ${read.score} out of 100`}
+            >
+              <strong>{read.score}</strong>
+              <span> / 100</span>
+            </div>
+            <div>
+              <span
+                className="signal-pill health-stage"
+                data-stage={read.lifecycle}
+              >
+                {read.lifecycle}
+              </span>
+              <p>{read.reason}</p>
+            </div>
+          </div>
+          <EvidenceChips sources={read.factors.map(({ source }) => source)} />
+          <p className="research-note">
+            {read.factors.length} of {Object.keys(healthRules.inputs).length}{' '}
+            factors scored.
+            {holders.loading || pool.loading
+              ? ' Checking holder history and pool coverage.'
+              : read.missing.length > 0
+                ? ` Unscored: ${read.missing.join(', ').toLowerCase()}.`
+                : ''}
+          </p>
+          <details className="analytics-details">
+            <summary>How the score works</summary>
+            <p className="research-note">
+              The score averages the available factors by weight. Sparse charts
+              or missing inputs lower confidence. Drawdown uses the highest
+              recorded price in the selected chart window.
+            </p>
+            <dl className="health-factors">
+              {Object.values(healthRules.inputs).map((rule) => {
+                const factor = read.factors.find(
+                  ({ label }) => label === rule.label,
+                );
+                return (
+                  <div key={rule.label}>
+                    <dt>
+                      {rule.label} <span>· {rule.weight}% weight</span>
+                    </dt>
+                    <dd>
+                      {factor?.reading ?? 'Unscored'}{' '}
+                      <span>
+                        · 0 points at {rule.zeroAt}%, 100 at {rule.fullAt}%
+                      </span>
+                    </dd>
+                  </div>
+                );
+              })}
+            </dl>
+            <p className="research-note">
+              Pool buy share uses at least{' '}
+              {healthRules.coverage.minimumPoolSwaps} reported swaps. The
+              lifecycle label follows the score bands. Growing {growing}–100,
+              Plateau {plateau}–{growing - 1}, Bleeding {bleeding}–{plateau - 1}
+              , Dying 0–{bleeding - 1}.
+            </p>
+          </details>
+          <div className="health-outlook">
+            <h3>Conditional outlook</h3>
+            <p className="research-note">
+              Confidence reflects the available inputs for this read.
+            </p>
+            <div className="health-scenarios">
+              {read.outlook.map((caseRead) => (
+                <InsightCard
+                  key={caseRead.title}
+                  {...caseRead}
+                  evidence="Inferred"
+                  confidence={read.confidence}
+                />
+              ))}
+            </div>
+          </div>
+        </>
+      )}
+    </section>
+  );
+}
+
 export function Overview({ token }: { token: TokenProfile }) {
   const [days, setDays] = useState<HistoryRange>(
     token.source === 'GeckoTerminal' ? 1 : 30,
@@ -572,6 +742,7 @@ export function Overview({ token }: { token: TokenProfile }) {
         </dl>
       </section>
       <MarketRead token={token} history={history} days={days} />
+      <HealthRead token={token} history={history} days={days} />
       <section className="research-panel token-brief">
         <div className="research-heading">
           <span className="panel-icon">
@@ -733,6 +904,7 @@ export function CommunityAnalysis({
           Explore example pathways <ArrowUpRight size={15} aria-hidden="true" />
         </WorkspaceLink>
       </section>
+      <CommunityPreviews tokenId={token.id} />
     </>
   );
 }

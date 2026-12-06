@@ -3,6 +3,10 @@
 import { ArrowRight, Bookmark, GitBranch } from 'lucide-react';
 import { useId, useState, useSyncExternalStore } from 'react';
 import {
+  FollowTradeSheet,
+  type FollowTradeSheetProps,
+} from './follow-trade-sheet';
+import {
   flowTime,
   money,
   percent,
@@ -12,7 +16,9 @@ import {
   type Flow,
   type Migration,
 } from './migration-data';
+import { computeMigrationInsights } from './migration-insights';
 import { TokenIcon, type Token } from './tokens';
+import { DemoBadge, InsightCard } from './signals';
 import { WorkspaceLink } from './workspace-link';
 
 const watchKey = 'necflow-demo-route-watchlist';
@@ -76,27 +82,36 @@ function FollowFlows({
   );
   const routes = readRoutes(snapshot);
   const [message, setMessage] = useState('');
+  const [trade, setTrade] = useState<{
+    destination: Token;
+    modeledRoute: FollowTradeSheetProps['modeledRoute'];
+    watchRoute: WatchRoute;
+  } | null>(null);
   const total = totalAmount(outflow);
   const destinations = outflow.filter(({ to }) => to.token).slice(0, 3);
 
-  function toggle(route: WatchRoute) {
+  function updateWatchlist(route: WatchRoute, keep?: boolean) {
     const current = readRoutes(getWatchSnapshot());
     const matches = (item: WatchRoute) =>
       item.from === route.from && item.to === route.to;
     const saved = current.some(matches);
-    const next = saved
-      ? current.filter((item) => !matches(item))
-      : [...current, route];
+    const shouldSave = keep ?? !saved;
+    if (shouldSave === saved) return true;
+    const next = shouldSave
+      ? [...current, route]
+      : current.filter((item) => !matches(item));
     try {
       localStorage.setItem(watchKey, JSON.stringify(next));
       window.dispatchEvent(new Event(watchEvent));
       setMessage(
-        saved
-          ? `${route.toSymbol} route removed.`
-          : `${route.toSymbol} route saved to this browser.`,
+        shouldSave
+          ? `${route.toSymbol} route saved to this browser.`
+          : `${route.toSymbol} route removed.`,
       );
+      return true;
     } catch {
       setMessage('This browser could not save the watchlist.');
+      return false;
     }
   }
 
@@ -108,12 +123,12 @@ function FollowFlows({
         </span>
         <div>
           <h2>Follow the flow</h2>
-          <p>Example destinations · share of simulated sale proceeds</p>
+          <p>Demo data · share of simulated sale proceeds</p>
         </div>
       </div>
       {destinations.length ? (
         <ul className="flow-destinations">
-          {destinations.map(({ to, amount }) => {
+          {destinations.map(({ to, amount, hour }) => {
             const destination = to.token!;
             const share = amount / total;
             const route = {
@@ -145,15 +160,34 @@ function FollowFlows({
                   max={1}
                   value={share}
                 />
-                <button
-                  className="subtle-button"
-                  type="button"
-                  aria-label={`Watch ${destination.symbol} destination`}
-                  aria-pressed={saved}
-                  onClick={() => toggle(route)}
-                >
-                  {saved ? 'Watching' : 'Watch destination'}
-                </button>
+                <div className="follow-actions">
+                  <button
+                    className="follow-primary"
+                    type="button"
+                    aria-haspopup="dialog"
+                    onClick={() =>
+                      setTrade({
+                        destination,
+                        modeledRoute: {
+                          proceedsShare: share,
+                          hoursAfterSale: hour,
+                        },
+                        watchRoute: route,
+                      })
+                    }
+                  >
+                    Follow to {destination.symbol}
+                  </button>
+                  <button
+                    className="subtle-button"
+                    type="button"
+                    aria-label={`Watch ${destination.symbol} destination`}
+                    aria-pressed={saved}
+                    onClick={() => updateWatchlist(route)}
+                  >
+                    {saved ? 'Watching' : 'Watch destination'}
+                  </button>
+                </div>
               </li>
             );
           })}
@@ -184,12 +218,12 @@ function FollowFlows({
                   {route.fromSymbol} <ArrowRight size={13} aria-hidden="true" />{' '}
                   {route.toSymbol}
                 </WorkspaceLink>
-                <span>Example route · {route.exampleDate}</span>
+                <span>Demo data · {route.exampleDate}</span>
                 <button
                   type="button"
                   className="subtle-button"
                   aria-label={`Remove ${route.fromSymbol} to ${route.toSymbol} from watchlist`}
-                  onClick={() => toggle(route)}
+                  onClick={() => updateWatchlist(route, false)}
                 >
                   Remove
                 </button>
@@ -200,6 +234,15 @@ function FollowFlows({
           <p className="research-note">Save a destination to keep it here.</p>
         )}
       </details>
+      {trade && (
+        <FollowTradeSheet
+          source={token}
+          destination={trade.destination}
+          modeledRoute={trade.modeledRoute}
+          onWatch={() => updateWatchlist(trade.watchRoute, true)}
+          onClose={() => setTrade(null)}
+        />
+      )}
     </section>
   );
 }
@@ -217,6 +260,86 @@ const views = [
       'Where sellers traded next in the example. Share of later purchase activity',
   },
 ] as const;
+
+function MigrationReadBlock({
+  title,
+  description,
+  block,
+  eventTime,
+}: {
+  title: string;
+  description: string;
+  block: ReturnType<typeof computeMigrationInsights>['inflow'];
+  eventTime: number;
+}) {
+  const id = useId();
+  const formatHour = (hour: number) =>
+    flowTime.format(eventTime + hour * 3_600_000);
+  return (
+    <div className="migration-read-block">
+      <div className="migration-read-block-heading">
+        <h3 id={id}>{title}</h3>
+        <strong>{block.total > 0 ? money.format(block.total) : '—'}</strong>
+      </div>
+      <p className="research-note">{description}</p>
+      {block.routes.length ? (
+        <>
+          <table className="analytics-table" aria-labelledby={id}>
+            <thead>
+              <tr>
+                <th scope="col">Route</th>
+                <th scope="col">Amount</th>
+                <th scope="col">Share</th>
+                <th scope="col">Time UTC</th>
+              </tr>
+            </thead>
+            <tbody>
+              {block.routes.map(
+                ({
+                  id: routeId,
+                  label,
+                  amount,
+                  share,
+                  firstHour,
+                  lastHour,
+                }) => (
+                  <tr key={routeId}>
+                    <th scope="row">{label}</th>
+                    <td>{money.format(amount)}</td>
+                    <td
+                      data-share-of={
+                        block.shareStatus === 'complete' ? id : undefined
+                      }
+                    >
+                      {share === null ? '—' : percent.format(share)}
+                    </td>
+                    <td>
+                      {firstHour === null ? '—' : formatHour(firstHour)}
+                      {firstHour !== null &&
+                      lastHour !== null &&
+                      firstHour !== lastHour
+                        ? ` – ${formatHour(lastHour)}`
+                        : ''}
+                    </td>
+                  </tr>
+                ),
+              )}
+            </tbody>
+          </table>
+          {block.shareStatus !== 'complete' && (
+            <p className="research-note">
+              {block.shareStatus === 'partial'
+                ? 'The listed rows cover part of the reported total.'
+                : 'Shares are unavailable for this allocation.'}
+            </p>
+          )}
+        </>
+      ) : (
+        <p className="research-note">No capital entries for this window.</p>
+      )}
+    </div>
+  );
+}
 
 export function MigrationEvidence({
   data,
@@ -245,7 +368,7 @@ export function MigrationEvidence({
     ),
   ][view];
   const shares = roundedShares(rows.map(({ amount }) => amount));
-  const leading = outflow[0]?.to;
+  const insights = computeMigrationInsights(data);
 
   return (
     <>
@@ -273,7 +396,7 @@ export function MigrationEvidence({
         </WorkspaceLink>
         <div className="evidence-ledger">
           <div className="evidence-ledger-bar">
-            <span className="data-badge">Example · {date.label}</span>
+            <DemoBadge detail={date.label} />
             <div
               className="flow-filters"
               role="group"
@@ -295,7 +418,7 @@ export function MigrationEvidence({
           {rows.length ? (
             <table className="analytics-table">
               <caption className="sr-only">
-                Example {views[view].label.toLowerCase()}
+                Demo data for {views[view].label.toLowerCase()}
               </caption>
               <thead>
                 <tr>
@@ -330,42 +453,36 @@ export function MigrationEvidence({
           )}
         </div>
       </section>
-      <section className="research-panel" aria-labelledby={`${id}-read`}>
+      <section
+        className="research-panel migration-read"
+        aria-labelledby={`${id}-read`}
+      >
         <div className="research-heading">
           <div>
             <h2 id={`${id}-read`}>What this means</h2>
-            <p>Example interpretation · {date.label}</p>
+            <p>Capital allocation and later activity</p>
           </div>
+          <DemoBadge detail={date.label} />
         </div>
-        <dl className="analysis-read">
-          <div>
-            <dt>Observation</dt>
-            <dd>
-              {leading?.token
-                ? `${leading.label} is the largest destination in the example outflow.`
-                : `${leading?.label ?? 'An unclassified route'} is the largest part of the example outflow.`}
-            </dd>
-          </div>
-          <div>
-            <dt>Possible interpretation</dt>
-            <dd>
-              {leading?.group === 'stablecoins'
-                ? 'A rotation into stablecoins could indicate lower exposure to volatile tokens.'
-                : leading?.group === 'retained'
-                  ? 'A large retained balance could indicate that sellers are waiting to redeploy.'
-                  : leading?.group === 'unresolved'
-                    ? 'Unresolved proceeds leave the destination of the rotation uncertain.'
-                    : `Activity in ${leading?.label ?? 'a destination token'} could indicate traders rotating into another asset.`}
-            </dd>
-          </div>
-          <div>
-            <dt>What would change this view</dt>
-            <dd>
-              Linked swaps across repeated windows would strengthen the read.
-              Transfers to venues and unresolved proceeds lower coverage.
-            </dd>
-          </div>
-        </dl>
+        <div className="migration-read-grid">
+          <MigrationReadBlock
+            title="Inflow"
+            description="Sources ranked by share of attributable inflow."
+            block={insights.inflow}
+            eventTime={date.day}
+          />
+          <MigrationReadBlock
+            title="Outflow"
+            description="Share of sale proceeds, including retained and unresolved amounts."
+            block={insights.outflow}
+            eventTime={date.day}
+          />
+        </div>
+        <div className="migration-read-grid migration-read-cards">
+          {insights.cards.map((card) => (
+            <InsightCard key={card.title} {...card} evidence="Inferred" demo />
+          ))}
+        </div>
       </section>
       <FollowFlows token={token} outflow={outflow} exampleDate={date.label} />
     </>

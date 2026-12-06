@@ -16,10 +16,10 @@ import { stages } from './migration-projection';
 import type { Token } from './tokens';
 
 const filters = [
-  { id: 'all', label: 'All flows' },
-  { id: 'capital', label: 'Capital' },
-  { id: 'community', label: 'Community' },
-  { id: 'transfer', label: 'Transfers' },
+  { id: 'all', label: 'All flows', short: 'All' },
+  { id: 'capital', label: 'Capital', short: 'Cap.' },
+  { id: 'community', label: 'Community', short: 'Comm.' },
+  { id: 'transfer', label: 'Transfers', short: 'Xfers' },
 ] as const;
 
 const stageDescriptions = [
@@ -83,62 +83,6 @@ export function Timeline({
         setExplorationMode(false);
       }}
     >
-      <div className="migration-controls">
-        <div
-          className="history-controls snapshot-controls"
-          role="group"
-          aria-label="Illustrative historical snapshots"
-        >
-          <button
-            type="button"
-            aria-label="Older snapshot"
-            disabled={snapshot === 0}
-            onClick={() => setSnapshot(snapshot - 1)}
-          >
-            <ChevronLeft size={17} />
-          </button>
-          <span>
-            <CalendarDays size={14} aria-hidden="true" />
-            <select
-              aria-label="Historical snapshot"
-              value={snapshot}
-              onChange={(event) => setSnapshot(Number(event.target.value))}
-            >
-              {snapshots.map(({ label }, index) => (
-                <option value={index} key={label}>
-                  {label}
-                </option>
-              ))}
-            </select>
-          </span>
-          <button
-            type="button"
-            aria-label="Newer snapshot"
-            disabled={snapshot === snapshots.length - 1}
-            onClick={() => setSnapshot(snapshot + 1)}
-          >
-            <ChevronRight size={17} />
-          </button>
-        </div>
-        <div
-          className="flow-filters"
-          role="group"
-          aria-label="Filter migration pathways"
-          data-component="flow-filters"
-        >
-          {filters.map(({ id, label }) => (
-            <button
-              type="button"
-              key={id}
-              aria-pressed={filter === id}
-              onClick={() => setFilter(id)}
-            >
-              {label}
-            </button>
-          ))}
-        </div>
-      </div>
-
       <MigrationMap
         token={token}
         snapshot={snapshot}
@@ -146,6 +90,67 @@ export function Timeline({
         filter={filter}
         fullscreen={fullscreen}
         onToken={onToken}
+        controls={
+          <>
+            <div
+              className="history-controls snapshot-controls"
+              role="group"
+              aria-label="Demo data snapshots"
+            >
+              <button
+                type="button"
+                aria-label="Older snapshot"
+                disabled={snapshot === 0}
+                onClick={() => setSnapshot(snapshot - 1)}
+              >
+                <ChevronLeft size={17} />
+              </button>
+              <span>
+                <CalendarDays size={14} aria-hidden="true" />
+                <select
+                  aria-label="Historical snapshot"
+                  value={snapshot}
+                  onChange={(event) => setSnapshot(Number(event.target.value))}
+                >
+                  {snapshots.map(({ label }, index) => (
+                    <option value={index} key={label}>
+                      {label}
+                    </option>
+                  ))}
+                </select>
+              </span>
+              <button
+                type="button"
+                aria-label="Newer snapshot"
+                disabled={snapshot === snapshots.length - 1}
+                onClick={() => setSnapshot(snapshot + 1)}
+              >
+                <ChevronRight size={17} />
+              </button>
+            </div>
+            <div
+              className="flow-filters"
+              role="group"
+              aria-label="Filter migration pathways"
+              data-component="flow-filters"
+            >
+              {filters.map(({ id, label, short }) => (
+                <button
+                  type="button"
+                  key={id}
+                  aria-label={label}
+                  aria-pressed={filter === id}
+                  onClick={() => setFilter(id)}
+                >
+                  <span className="flow-filter-label">{label}</span>
+                  <span className="flow-filter-short" aria-hidden="true">
+                    {short}
+                  </span>
+                </button>
+              ))}
+            </div>
+          </>
+        }
         actions={
           <div className="map-actions">
             <button
@@ -187,7 +192,7 @@ export function Timeline({
                 Select a token to open its workspace. Groups expand to show
                 their tokens.
               </p>
-              <p>The map shows simulated pathways and amounts.</p>
+              <p>Demo data shows simulated pathways and amounts.</p>
             </div>
             <button
               ref={fullscreenButton}
@@ -220,6 +225,7 @@ export function Timeline({
         <span>
           <i /> Venue transfers
         </span>
+        <span className="map-example">Demo data</span>
         <span className="map-help">
           <span className="desktop-map-help">
             Select a group to expand · Zoom to pan
@@ -232,24 +238,27 @@ export function Timeline({
 
       <div
         className="migration-summary"
-        aria-label={`Illustrative activity for ${token.symbol}`}
+        aria-label={`Demo data for ${token.symbol}`}
       >
-        <dl className="migration-metrics">
-          <div>
-            <dt>Attributed inflow</dt>
-            <dd>{money.format(data.inflow)}</dd>
-          </div>
-          <div>
-            <dt>Community buys</dt>
-            <dd>{money.format(data.communityBuys)}</dd>
-          </div>
-          <div>
-            <dt>Sale proceeds</dt>
-            <dd>{money.format(data.proceeds)}</dd>
-          </div>
-        </dl>
+        <div className="migration-figures">
+          <p className="map-example">Demo data</p>
+          <dl className="migration-metrics">
+            <div>
+              <dt>Attributed inflow</dt>
+              <dd>{money.format(data.inflow)}</dd>
+            </div>
+            <div>
+              <dt>Community buys</dt>
+              <dd>{money.format(data.communityBuys)}</dd>
+            </div>
+            <div>
+              <dt>Sale proceeds</dt>
+              <dd>{money.format(data.proceeds)}</dd>
+            </div>
+          </dl>
+        </div>
         <div className="migration-allocation">
-          <p>Illustrative proceeds allocation</p>
+          <p>Demo proceeds allocation</p>
           <div className="allocation-bar" aria-hidden="true">
             {portions.map(({ label, amount }) => (
               <i key={label} style={{ flexGrow: amount }} />

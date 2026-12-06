@@ -71,6 +71,7 @@ export function MigrationMap({
   filter,
   fullscreen,
   onToken,
+  controls,
   actions,
 }: {
   token: Token;
@@ -79,6 +80,7 @@ export function MigrationMap({
   filter: FlowFilter;
   fullscreen: boolean;
   onToken: (token: Token, keyboard: boolean) => void;
+  controls: ReactNode;
   actions: ReactNode;
 }) {
   const { nodes, links } = useMemo(() => projectMigration(data), [data]);
@@ -366,50 +368,38 @@ export function MigrationMap({
 
   return (
     <>
-      <div className="map-tools">
-        <div className="map-stages" aria-label="Jump to a timeline stage">
-          {stages.map((stage, index) => (
+      <div className="migration-controls">
+        {controls}
+        <div className="map-view-controls">
+          <div className="map-zoom" role="group" aria-label="Map zoom controls">
             <button
               type="button"
-              key={stage}
-              onClick={() => goToStage(index)}
-              title={`Jump to ${stage}`}
-              aria-label={`Jump to ${stage}`}
+              aria-label="Zoom out"
+              disabled={zoom === 1}
+              onClick={() => changeZoom(zoom - 0.2)}
             >
-              <span>0{index + 1}</span>
-              <span>{stage}</span>
+              <Minus size={15} />
             </button>
-          ))}
+            <output aria-label="Map zoom">{Math.round(zoom * 100)}%</output>
+            <button
+              type="button"
+              aria-label="Zoom in"
+              disabled={zoom >= 2.2}
+              onClick={() => changeZoom(zoom + 0.2)}
+            >
+              <Plus size={15} />
+            </button>
+            <button
+              type="button"
+              aria-label="Fit full timeline"
+              title="Fit full timeline"
+              onClick={reset}
+            >
+              <LocateFixed size={16} />
+            </button>
+          </div>
+          {actions}
         </div>
-        <span className="map-example">Example flows</span>
-        <div className="map-zoom" role="group" aria-label="Map zoom controls">
-          <button
-            type="button"
-            aria-label="Zoom out"
-            disabled={zoom === 1}
-            onClick={() => changeZoom(zoom - 0.2)}
-          >
-            <Minus size={15} />
-          </button>
-          <output aria-label="Map zoom">{Math.round(zoom * 100)}%</output>
-          <button
-            type="button"
-            aria-label="Zoom in"
-            disabled={zoom >= 2.2}
-            onClick={() => changeZoom(zoom + 0.2)}
-          >
-            <Plus size={15} />
-          </button>
-          <button
-            type="button"
-            aria-label="Fit full timeline"
-            title="Fit full timeline"
-            onClick={reset}
-          >
-            <LocateFixed size={16} />
-          </button>
-        </div>
-        {actions}
       </div>
       <div className="map-wrap" ref={wrapper}>
         <div
@@ -457,7 +447,7 @@ export function MigrationMap({
                 className="map-art"
                 viewBox={`0 0 ${sceneWidth} ${sceneHeight}`}
                 preserveAspectRatio="none"
-                aria-label="Directed illustrative migration connections"
+                aria-label="Demo data for migration connections"
               >
                 {links.map((link) => {
                   const { evidence, flows, amount, share, start, end } = link;
@@ -514,7 +504,7 @@ export function MigrationMap({
                           d={svgPath}
                           role="button"
                           tabIndex={0}
-                          aria-label={`${title}, ${evidenceName[evidence]}, illustrative ${money.format(amount)}, ${percent.format(share)}`}
+                          aria-label={`${title}, ${evidenceName[evidence]}, demo data: ${money.format(amount)}, ${percent.format(share)}`}
                           onPointerEnter={(event) => {
                             if (event.pointerType === 'mouse')
                               show(
@@ -664,7 +654,7 @@ export function MigrationMap({
             style={{ left: tip.x, top: tip.y }}
           >
             <p className="technical-label">
-              <Coins size={12} /> Illustrative movement
+              <Coins size={12} aria-hidden="true" /> Demo data
             </p>
             <strong>{tip.title}</strong>
             <div className="map-tooltip-values">

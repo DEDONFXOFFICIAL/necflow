@@ -19,6 +19,7 @@ import { useParams, useRouter, useSearchParams } from 'next/navigation';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import {
   defaultToken,
+  isMint,
   isTokenRef,
   sections,
   workspaceUrl,
@@ -208,31 +209,47 @@ function MobileNavigation({
 
 function TokenContext({
   token,
+  tokenRef,
+  loading,
   section,
   previous,
   next,
 }: {
-  token: TokenProfile;
+  token?: TokenProfile;
+  tokenRef: string;
+  loading: boolean;
   section: Section;
   previous?: string;
   next?: string;
 }) {
-  const [copied, setCopied] = useState(false);
+  const [copiedAddress, setCopiedAddress] = useState<string | null>(null);
+  const address = token ? token.address : isMint(tokenRef) ? tokenRef : null;
+  const copied = address !== null && copiedAddress === address;
+  const title = token?.name ?? (loading ? 'Loading token…' : 'Token analysis');
   return (
-    <div className="token-context">
-      <TokenIcon token={token} />
+    <div className="token-context" aria-busy={loading && !token}>
+      {token ? (
+        <TokenIcon token={token} />
+      ) : (
+        <span
+          className="token-icon token-context-placeholder"
+          aria-hidden="true"
+        />
+      )}
       <div>
         <h1>
-          <span className="token-context-name" title={token.name}>
-            {token.name}
+          <span className="token-context-name" title={title}>
+            {title}
           </span>
-          <span className="token-context-symbol" title={token.symbol}>
-            {token.symbol}
-          </span>
+          {token && (
+            <span className="token-context-symbol" title={token.symbol}>
+              {token.symbol}
+            </span>
+          )}
         </h1>
-        {token.address && <code title={token.address}>{token.address}</code>}
+        {address && <code title={address}>{address}</code>}
       </div>
-      {token.address && (
+      {address && (
         <button
           className="icon-button token-copy"
           type="button"
@@ -242,10 +259,10 @@ function TokenContext({
           title={copied ? 'Copied' : 'Copy contract address'}
           onClick={async () => {
             try {
-              await navigator.clipboard.writeText(token.address!);
-              setCopied(true);
+              await navigator.clipboard.writeText(address);
+              setCopiedAddress(address);
             } catch {
-              setCopied(false);
+              setCopiedAddress(null);
             }
           }}
         >
@@ -362,6 +379,9 @@ function Workspace({
   const router = useRouter();
   const [collapsed, setCollapsed] = useState(false);
   const [trail, setTrail] = useState([tokenRef]);
+  const [knownProfiles, setKnownProfiles] = useState(
+    () => new Map<string, TokenProfile>(),
+  );
   const lastToken = useRef(tokenRef);
   const focusAfterRefocus = useRef<string | null>(null);
   const main = useRef<HTMLElement>(null);
@@ -370,7 +390,14 @@ function Workspace({
   const profile = useMarket<TokenProfile>(
     currentDiscovery ? null : { op: 'token', token: tokenRef },
   );
-  const token = profile.data;
+  const token =
+    profile.data ?? (profile.loading ? knownProfiles.get(tokenRef) : undefined);
+
+  useEffect(() => {
+    const loaded = profile.data;
+    if (!loaded) return;
+    setKnownProfiles((known) => new Map(known).set(tokenRef, loaded));
+  }, [profile.data, tokenRef]);
 
   useEffect(() => {
     if (token && focusAfterRefocus.current === tokenRef) {
@@ -452,17 +479,14 @@ function Workspace({
             </header>
           ) : (
             <header className="token-workspace-header">
-              {token ? (
-                <TokenContext
-                  key={tokenRef}
-                  token={token}
-                  section={section}
-                  previous={trail[tokenIndex - 1]}
-                  next={tokenIndex >= 0 ? trail[tokenIndex + 1] : undefined}
-                />
-              ) : (
-                <h1 className="sr-only">Token analysis</h1>
-              )}
+              <TokenContext
+                token={token}
+                tokenRef={tokenRef}
+                loading={profile.loading}
+                section={section}
+                previous={trail[tokenIndex - 1]}
+                next={tokenIndex >= 0 ? trail[tokenIndex + 1] : undefined}
+              />
               <TokenNavigation section={section} token={tokenRef} />
             </header>
           )}
