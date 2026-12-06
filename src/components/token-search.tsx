@@ -6,6 +6,7 @@ import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
 import { isMint, workspaceUrl, type Asset } from '../lib/market-types';
 import { marketRequest, useMarket } from './use-market';
 import { TokenIcon } from './tokens';
+import { scrollToWorkspaceStart } from './workspace-link';
 
 export function TokenSearch({
   prominent = false,
@@ -81,7 +82,8 @@ export function TokenSearch({
   function select(asset: Asset) {
     setOpen(false);
     setQuery('');
-    router.push(workspaceUrl('overview', asset.id));
+    scrollToWorkspaceStart();
+    router.push(workspaceUrl('overview', asset.id), { scroll: false });
   }
 
   async function searchNow(event: FormEvent) {

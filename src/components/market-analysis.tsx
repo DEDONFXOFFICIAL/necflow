@@ -1,6 +1,5 @@
 'use client';
 
-import Link from 'next/link';
 import {
   Activity,
   ArrowDownRight,
@@ -17,7 +16,6 @@ import {
   historyRanges,
   number,
   usd,
-  workspaceUrl,
   type History,
   type HistoryRange,
   type HolderCoverage,
@@ -26,6 +24,7 @@ import {
 } from '../lib/market-types';
 import { StaticFlowPreview } from './landing-flow';
 import { useMarket } from './use-market';
+import { WorkspaceLink } from './workspace-link';
 
 export function DataStatus({
   loading,
@@ -269,10 +268,12 @@ export function Metric({
 
 export function EvidenceSummary({
   token,
+  tokenRef = token.id,
   distribution = false,
   showTimelineLink = true,
 }: {
   token: TokenProfile;
+  tokenRef?: string;
   distribution?: boolean;
   showTimelineLink?: boolean;
 }) {
@@ -295,18 +296,25 @@ export function EvidenceSummary({
         establish where sale proceeds went.
       </p>
       {showTimelineLink && (
-        <Link
+        <WorkspaceLink
           className="text-link"
-          href={workspaceUrl('migration-timeline', token.id)}
+          view="migration-timeline"
+          token={tokenRef}
         >
           Open Migration Timeline <ArrowRight size={15} />
-        </Link>
+        </WorkspaceLink>
       )}
     </section>
   );
 }
 
-function HolderSummary({ token }: { token: TokenProfile }) {
+function HolderSummary({
+  token,
+  tokenRef,
+}: {
+  token: TokenProfile;
+  tokenRef: string;
+}) {
   const state = useMarket<HolderCoverage>({ op: 'holders', token: token.id });
   return (
     <section className="research-panel evidence-summary">
@@ -337,12 +345,13 @@ function HolderSummary({ token }: { token: TokenProfile }) {
           available feed.
         </p>
       )}
-      <Link
+      <WorkspaceLink
         className="text-link"
-        href={workspaceUrl('community-intelligence', token.id)}
+        view="community-intelligence"
+        token={tokenRef}
       >
         Open Community Intelligence <ArrowRight size={15} />
-      </Link>
+      </WorkspaceLink>
     </section>
   );
 }
@@ -420,7 +429,13 @@ function OverviewMigration({ token }: { token: TokenProfile }) {
   );
 }
 
-export function Overview({ token }: { token: TokenProfile }) {
+export function Overview({
+  token,
+  tokenRef,
+}: {
+  token: TokenProfile;
+  tokenRef: string;
+}) {
   const [days, setDays] = useState<HistoryRange>(
     token.source === 'GeckoTerminal' ? 1 : 30,
   );
@@ -566,14 +581,20 @@ export function Overview({ token }: { token: TokenProfile }) {
             Open token source <ArrowUpRight size={15} />
           </a>
         </section>
-        <EvidenceSummary token={token} />
-        <HolderSummary token={token} />
+        <EvidenceSummary token={token} tokenRef={tokenRef} />
+        <HolderSummary token={token} tokenRef={tokenRef} />
       </div>
     </>
   );
 }
 
-export function CommunityAnalysis({ token }: { token: TokenProfile }) {
+export function CommunityAnalysis({
+  token,
+  tokenRef,
+}: {
+  token: TokenProfile;
+  tokenRef: string;
+}) {
   const state = useMarket<HolderCoverage>({ op: 'holders', token: token.id });
   const holding = state.data;
   const points = holding?.points ?? [];
@@ -654,7 +675,7 @@ export function CommunityAnalysis({ token }: { token: TokenProfile }) {
             no verified cohort-retention dataset for this token.
           </p>
         </section>
-        <EvidenceSummary token={token} distribution />
+        <EvidenceSummary token={token} tokenRef={tokenRef} distribution />
       </div>
     </>
   );

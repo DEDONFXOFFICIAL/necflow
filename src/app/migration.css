@@ -137,7 +137,7 @@
 }
 .map-scroll {
   overflow: auto;
-  height: clamp(185px, calc(100dvh - 322px), 390px);
+  height: clamp(185px, calc(100dvh - 330px), 390px);
   scrollbar-width: none;
   overscroll-behavior-x: contain;
   cursor: grab;

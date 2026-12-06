@@ -12,9 +12,12 @@ import {
   Route,
   Users,
 } from 'lucide-react';
-import { useEffect, useMemo, useState } from 'react';
+import { useParams, useSearchParams } from 'next/navigation';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import {
-  workspaceUrl,
+  defaultToken,
+  isTokenRef,
+  sections,
   type Section,
   type TokenProfile,
 } from '../lib/market-types';
@@ -36,44 +39,69 @@ import {
   type Token,
 } from './tokens';
 import { useMarket } from './use-market';
+import { WorkspaceLink } from './workspace-link';
 
-const navigation = [
+const tokenViews = [
   {
     id: 'overview',
     label: 'Overview',
-    mobile: 'Overview',
+    shortLabel: 'Overview',
     icon: LayoutGrid,
-    detail: 'Token brief, market context and evidence coverage.',
   },
   {
     id: 'migration-timeline',
     label: 'Migration Timeline',
-    mobile: 'Timeline',
+    shortLabel: 'Timeline',
     icon: Route,
-    detail: 'Inspect pathways, provenance and evidence gaps.',
   },
   {
     id: 'community-intelligence',
     label: 'Community Intelligence',
-    mobile: 'Community',
+    shortLabel: 'Community',
     icon: Users,
-    detail: 'Holder coverage, concentration and historical change.',
   },
+] as const;
+
+const discovery = [
   {
     id: 'token-explorer',
     label: 'Token Explorer',
-    mobile: 'Explorer',
     icon: Compass,
     detail: 'Search, rank and compare genuine Solana token markets.',
   },
   {
     id: 'migration-radar',
     label: 'Migration Radar',
-    mobile: 'Radar',
     icon: Radar,
     detail: 'Watch active pools and emerging on-chain trading venues.',
   },
 ] as const;
+
+function TokenNavigation({
+  section,
+  token,
+}: {
+  section: Section;
+  token: string;
+}) {
+  return (
+    <nav className="token-views" aria-label="Token analysis views">
+      {tokenViews.map(({ id, label, shortLabel, icon: Icon }) => (
+        <WorkspaceLink
+          key={id}
+          view={id}
+          token={token}
+          aria-current={id === section ? 'page' : undefined}
+          aria-label={label}
+        >
+          <Icon size={16} aria-hidden="true" />
+          <span className="token-view-label">{label}</span>
+          <span className="token-view-short">{shortLabel}</span>
+        </WorkspaceLink>
+      ))}
+    </nav>
+  );
+}
 
 function Sidebar({
   section,
@@ -105,19 +133,36 @@ function Sidebar({
         </button>
       </div>
       <p className="technical-label sidebar-label">Research workspace</p>
-      <nav className="workspace-nav" aria-label="Workspace navigation">
-        {navigation.map(({ id, label, icon: Icon }) => (
-          <Link
+      <nav className="workspace-nav" aria-label="Platform navigation">
+        <WorkspaceLink
+          view="overview"
+          token={token}
+          aria-current={
+            section === 'overview'
+              ? 'page'
+              : tokenViews.some(({ id }) => id === section)
+                ? 'location'
+                : undefined
+          }
+          aria-label="Token analysis"
+          title="Token analysis"
+        >
+          <LayoutGrid size={19} aria-hidden="true" />
+          <span>Token analysis</span>
+        </WorkspaceLink>
+        {discovery.map(({ id, label, icon: Icon }) => (
+          <WorkspaceLink
             key={id}
             prefetch={false}
-            href={workspaceUrl(id, token)}
+            view={id}
+            token={token}
             aria-current={id === section ? 'page' : undefined}
             aria-label={label}
             title={label}
           >
             <Icon size={19} aria-hidden="true" />
             <span>{label}</span>
-          </Link>
+          </WorkspaceLink>
         ))}
       </nav>
       <Link className="sidebar-home" href="/">
@@ -136,18 +181,19 @@ function MobileNavigation({
   token: string;
 }) {
   return (
-    <nav className="workspace-mobile" aria-label="Mobile workspace navigation">
-      {navigation.map(({ id, label, mobile, icon: Icon }) => (
-        <Link
+    <nav className="workspace-mobile" aria-label="Discovery navigation">
+      {discovery.map(({ id, label, icon: Icon }) => (
+        <WorkspaceLink
           key={id}
           prefetch={false}
-          href={workspaceUrl(id, token)}
+          view={id}
+          token={token}
           aria-current={id === section ? 'page' : undefined}
           aria-label={label}
         >
           <Icon size={17} aria-hidden="true" />
-          <span>{mobile}</span>
-        </Link>
+          <span>{label}</span>
+        </WorkspaceLink>
       ))}
     </nav>
   );
@@ -159,9 +205,14 @@ function TokenContext({ token }: { token: TokenProfile }) {
     <div className="token-context">
       <TokenIcon token={token} />
       <div>
-        <strong>
-          {token.name} <span>{token.symbol}</span>
-        </strong>
+        <h1>
+          <span className="token-context-name" title={token.name}>
+            {token.name}
+          </span>
+          <span className="token-context-symbol" title={token.symbol}>
+            {token.symbol}
+          </span>
+        </h1>
         {token.address && <code title={token.address}>{token.address}</code>}
       </div>
       {token.address && (
@@ -232,7 +283,27 @@ function IllustrativeSandbox({ selected }: { selected: Token }) {
   );
 }
 
-export function Workspace({
+export function WorkspaceRoute({ children }: { children: ReactNode }) {
+  const { section } = useParams<{ section?: Section }>();
+  const search = useSearchParams();
+  const tokenRef =
+    search.getAll('token').length === 1 ? search.get('token') : null;
+  if (
+    !section ||
+    !sections.includes(section) ||
+    (tokenRef !== null && !isTokenRef(tokenRef))
+  ) {
+    return children;
+  }
+  return (
+    <>
+      <Workspace section={section} tokenRef={tokenRef ?? defaultToken} />
+      {children}
+    </>
+  );
+}
+
+function Workspace({
   section,
   tokenRef,
 }: {
@@ -240,14 +311,11 @@ export function Workspace({
   tokenRef: string;
 }) {
   const [collapsed, setCollapsed] = useState(false);
-  const current = navigation.find(({ id }) => id === section)!;
-  const isDirectory =
-    section === 'token-explorer' || section === 'migration-radar';
+  const currentDiscovery = discovery.find(({ id }) => id === section);
   const profile = useMarket<TokenProfile>(
-    isDirectory ? null : { op: 'token', token: tokenRef },
+    currentDiscovery ? null : { op: 'token', token: tokenRef },
   );
   const token = profile.data;
-  const selected = token?.id ?? tokenRef;
 
   useEffect(() => {
     try {
@@ -273,7 +341,7 @@ export function Workspace({
       </a>
       <Sidebar
         section={section}
-        token={selected}
+        token={tokenRef}
         collapsed={collapsed}
         toggle={toggle}
       />
@@ -285,42 +353,52 @@ export function Workspace({
           <span className="network-pill">
             <SolanaMark /> Solana
           </span>
-          {section !== 'token-explorer' && <TokenSearch key={section} />}
+          {section !== 'token-explorer' && <TokenSearch />}
           <ThemeToggle />
         </header>
         <main
           className="workspace-main"
           id="workspace-main"
           data-section={section}
+          data-workspace={currentDiscovery ? 'discovery' : 'token'}
           tabIndex={-1}
         >
-          <div className="workspace-page-heading">
-            <p className="technical-label">NecFlow workspace</p>
-            <h1>{current.label}</h1>
-            <p>{current.detail}</p>
-          </div>
-          {!isDirectory &&
-            section !== 'migration-timeline' &&
-            (token ? (
-              <TokenContext key={token.id} token={token} />
-            ) : (
-              <DataStatus {...profile} />
-            ))}
-          <div className="research-content" key={section}>
-            {section === 'overview' && token && (
-              <Overview key={token.id} token={token} />
-            )}
-            {section === 'migration-timeline' &&
-              (token ? (
-                <>
-                  <IllustrativeSandbox key={tokenRef} selected={token} />
-                  <EvidenceSummary token={token} showTimelineLink={false} />
-                </>
+          {currentDiscovery ? (
+            <header className="workspace-page-heading">
+              <p className="technical-label">Discovery</p>
+              <h1>{currentDiscovery.label}</h1>
+              <p>{currentDiscovery.detail}</p>
+              <WorkspaceLink
+                className="discovery-return text-link"
+                view="overview"
+                token={tokenRef}
+              >
+                <LayoutGrid size={15} aria-hidden="true" /> Token analysis
+              </WorkspaceLink>
+            </header>
+          ) : (
+            <header className="token-workspace-header">
+              {token ? (
+                <TokenContext key={tokenRef} token={token} />
               ) : (
-                <DataStatus {...profile} />
-              ))}
+                <h1 className="sr-only">Token analysis</h1>
+              )}
+              <TokenNavigation section={section} token={tokenRef} />
+            </header>
+          )}
+          <div className="research-content" key={section}>
+            {!currentDiscovery && !token && <DataStatus {...profile} />}
+            {section === 'overview' && token && (
+              <Overview key={token.id} token={token} tokenRef={tokenRef} />
+            )}
+            {section === 'migration-timeline' && token && (
+              <>
+                <IllustrativeSandbox key={tokenRef} selected={token} />
+                <EvidenceSummary token={token} showTimelineLink={false} />
+              </>
+            )}
             {section === 'community-intelligence' && token && (
-              <CommunityAnalysis token={token} />
+              <CommunityAnalysis token={token} tokenRef={tokenRef} />
             )}
             {section === 'token-explorer' && <TokenExplorer />}
             {section === 'migration-radar' && <MigrationRadar />}
@@ -328,7 +406,7 @@ export function Workspace({
         </main>
         <Attribution />
       </div>
-      <MobileNavigation section={section} token={selected} />
+      <MobileNavigation section={section} token={tokenRef} />
     </div>
   );
 }

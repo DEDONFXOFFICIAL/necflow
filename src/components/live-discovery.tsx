@@ -1,6 +1,5 @@
 'use client';
 
-import Link from 'next/link';
 import {
   Activity,
   ArrowUpRight,
@@ -14,7 +13,6 @@ import {
   changePercent,
   number,
   usd,
-  workspaceUrl,
   type DirectoryPage,
   type PoolSignal,
 } from '../lib/market-types';
@@ -22,6 +20,7 @@ import { DataStatus } from './market-analysis';
 import { TokenSearch } from './token-search';
 import { TokenIcon } from './tokens';
 import { useMarket } from './use-market';
+import { WorkspaceLink } from './workspace-link';
 
 function Pager({
   page,
@@ -140,9 +139,10 @@ export function TokenExplorer() {
               {data.rows.map((token) => (
                 <tr key={token.id}>
                   <th scope="row">
-                    <Link
+                    <WorkspaceLink
                       prefetch={false}
-                      href={workspaceUrl('overview', token.id)}
+                      view="overview"
+                      token={token.id}
                       className="catalog-row-link"
                     >
                       <TokenIcon token={token} />
@@ -151,7 +151,7 @@ export function TokenExplorer() {
                         <small>{token.name}</small>
                       </span>
                       <ArrowUpRight size={14} />
-                    </Link>
+                    </WorkspaceLink>
                   </th>
                   <td>{usd(token.price)}</td>
                   <td>
@@ -244,11 +244,12 @@ export function MigrationRadar() {
         ) : cards.length ? (
           <div className="pool-grid">
             {cards.map((pool) => (
-              <Link
+              <WorkspaceLink
                 key={pool.id}
                 className="pool-card"
                 prefetch={false}
-                href={workspaceUrl('overview', pool.token.id)}
+                view="overview"
+                token={pool.token.id}
               >
                 <div className="pool-title">
                   <TokenIcon token={pool.token} />
@@ -285,7 +286,7 @@ export function MigrationRadar() {
                     ? `· Pool since ${shortDate.format(new Date(pool.created))}`
                     : ''}
                 </small>
-              </Link>
+              </WorkspaceLink>
             ))}
           </div>
         ) : (
