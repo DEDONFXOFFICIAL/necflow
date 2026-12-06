@@ -42,16 +42,17 @@ export default function Home() {
             <p className="landing-mint-hint" id="landing-mint-hint">
               Paste a Solana contract or mint address to open the workspace.
             </p>
+            <div className="landing-discovery">
+              <p>Browse tokens and explore their flows.</p>
+              <Link
+                className="landing-graveyard"
+                href={workspaceUrl('graveyard', defaultToken)}
+              >
+                Graveyard
+              </Link>
+            </div>
           </div>
-          <div className="landing-flow-stage">
-            <LandingFlow />
-            <Link
-              className="landing-graveyard"
-              href={workspaceUrl('graveyard', defaultToken)}
-            >
-              Graveyard
-            </Link>
-          </div>
+          <LandingFlow />
         </section>
       </main>
       <div className="frame">
