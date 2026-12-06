@@ -3,7 +3,6 @@
 import {
   Activity,
   ArrowDownRight,
-  ArrowRight,
   ArrowUpRight,
   ChartNoAxesCombined,
   GitBranch,
@@ -22,9 +21,7 @@ import {
   type PoolActivity,
   type TokenProfile,
 } from '../lib/market-types';
-import { StaticFlowPreview } from './landing-flow';
 import { useMarket } from './use-market';
-import { WorkspaceLink } from './workspace-link';
 
 export function DataStatus({
   loading,
@@ -266,17 +263,12 @@ export function Metric({
   );
 }
 
-export function EvidenceSummary({
-  token,
-  tokenRef = token.id,
-  distribution = false,
-  showTimelineLink = true,
-}: {
-  token: TokenProfile;
-  tokenRef?: string;
-  distribution?: boolean;
-  showTimelineLink?: boolean;
-}) {
+export function EvidenceSummary({ token }: { token: TokenProfile }) {
+  const activity = useMarket<PoolActivity | null>(
+    token.address ? { op: 'pool-activity', token: token.address } : null,
+  );
+  const pool = activity.data;
+
   return (
     <section className="research-panel evidence-summary">
       <div className="research-heading">
@@ -284,9 +276,7 @@ export function EvidenceSummary({
           <GitBranch size={18} />
         </span>
         <div>
-          <h2>
-            {distribution ? 'Migration distributions' : 'Migration evidence'}
-          </h2>
+          <h2>Migration evidence</h2>
           <p>Capital and community pathways</p>
         </div>
       </div>
@@ -295,147 +285,41 @@ export function EvidenceSummary({
         {token.symbol}. Market movements, buys and venue transfers do not
         establish where sale proceeds went.
       </p>
-      {showTimelineLink && (
-        <WorkspaceLink
-          className="text-link"
-          view="migration-timeline"
-          token={tokenRef}
-        >
-          Open Migration Timeline <ArrowRight size={15} />
-        </WorkspaceLink>
-      )}
-    </section>
-  );
-}
-
-function HolderSummary({
-  token,
-  tokenRef,
-}: {
-  token: TokenProfile;
-  tokenRef: string;
-}) {
-  const state = useMarket<HolderCoverage>({ op: 'holders', token: token.id });
-  return (
-    <section className="research-panel evidence-summary">
-      <div className="research-heading">
-        <span className="panel-icon">
-          <Users size={18} />
-        </span>
-        <div>
-          <h2>Community Intelligence</h2>
-          <p>Coverage for holding addresses</p>
-        </div>
-      </div>
-      {state.loading || state.error ? (
-        <DataStatus {...state} />
-      ) : state.data?.count != null ? (
+      {pool && (
         <>
-          <strong className="holder-count">
-            {number.format(state.data.count)}
-          </strong>
-          <p>
-            Addresses holding {token.symbol} in the latest available CoinGecko
-            snapshot. One person can control multiple addresses.
-          </p>
+          <dl className="brief-facts" aria-label="Observed pool activity">
+            <div>
+              <dt>24h buyers</dt>
+              <dd>
+                {pool.buyers24h == null
+                  ? 'Unavailable'
+                  : number.format(pool.buyers24h)}
+              </dd>
+            </div>
+            <div>
+              <dt>24h sellers</dt>
+              <dd>
+                {pool.sellers24h == null
+                  ? 'Unavailable'
+                  : number.format(pool.sellers24h)}
+              </dd>
+            </div>
+          </dl>
+          <a
+            className="text-link"
+            href={`https://www.geckoterminal.com/solana/pools/${pool.poolAddress}`}
+            target="_blank"
+            rel="noreferrer"
+          >
+            {pool.poolName} on GeckoTerminal <ArrowUpRight size={15} />
+          </a>
         </>
-      ) : (
-        <p>
-          CoinGecko has not reported a holder count for this token in the
-          available feed.
-        </p>
       )}
-      <WorkspaceLink
-        className="text-link"
-        view="community-intelligence"
-        token={tokenRef}
-      >
-        Open Community Intelligence <ArrowRight size={15} />
-      </WorkspaceLink>
     </section>
   );
 }
 
-function OverviewMigration({ token }: { token: TokenProfile }) {
-  const activity = useMarket<PoolActivity | null>(
-    token.address ? { op: 'pool-activity', token: token.address } : null,
-  );
-  const pool = activity.data;
-  const unavailable = <span aria-label="Unavailable">—</span>;
-
-  return (
-    <section
-      className="research-panel overview-chart-panel"
-      aria-labelledby="overview-migration-title"
-    >
-      <div className="research-heading">
-        <span className="panel-icon">
-          <GitBranch size={19} />
-        </span>
-        <div>
-          <h2 id="overview-migration-title">Migration timeline</h2>
-        </div>
-      </div>
-      <StaticFlowPreview token={token} />
-      <dl
-        className="market-metrics overview-chart-metrics"
-        aria-label="Buyer and seller counts"
-      >
-        <Metric title="24h buyers">
-          {pool?.buyers24h == null
-            ? unavailable
-            : number.format(pool.buyers24h)}
-        </Metric>
-        <Metric title="24h sellers">
-          {pool?.sellers24h == null
-            ? unavailable
-            : number.format(pool.sellers24h)}
-        </Metric>
-        <Metric title="Total buyers">{unavailable}</Metric>
-        <Metric title="Total sellers">{unavailable}</Metric>
-      </dl>
-      <p className="overview-metric-note" role="status">
-        {pool ? (
-          <>
-            24h counts from{' '}
-            <a
-              href={`https://www.geckoterminal.com/solana/pools/${pool.poolAddress}`}
-              target="_blank"
-              rel="noreferrer"
-            >
-              {pool.poolName}
-            </a>{' '}
-            · CoinGecko Onchain.
-          </>
-        ) : activity.loading ? (
-          'Loading 24h pool counts…'
-        ) : (
-          '24h pool counts unavailable.'
-        )}{' '}
-        All-time counts unavailable.
-      </p>
-      <dl
-        className="market-metrics overview-chart-metrics overview-migration-metrics"
-        aria-label="Verified migration percentages"
-      >
-        <Metric title="Migrated in (%)">{unavailable}</Metric>
-        <Metric title="Migrated out (%)">{unavailable}</Metric>
-        <Metric title="In stablecoins (%)">{unavailable}</Metric>
-      </dl>
-      <p className="overview-metric-note">
-        Migration percentages require transaction-linked evidence.
-      </p>
-    </section>
-  );
-}
-
-export function Overview({
-  token,
-  tokenRef,
-}: {
-  token: TokenProfile;
-  tokenRef: string;
-}) {
+export function Overview({ token }: { token: TokenProfile }) {
   const [days, setDays] = useState<HistoryRange>(
     token.source === 'GeckoTerminal' ? 1 : 30,
   );
@@ -462,139 +346,126 @@ export function Overview({
       : null;
   return (
     <>
-      <div className="overview-chart-grid">
-        <OverviewMigration token={token} />
-        <section
-          className="research-panel overview-chart-panel price-panel"
-          aria-labelledby="overview-price-title"
-        >
-          <div className="research-heading">
-            <span className="panel-icon">
-              <ChartNoAxesCombined size={19} />
-            </span>
-            <div>
-              <h2 id="overview-price-title">Price history</h2>
-              <p>{history.data?.source ?? `${token.source} · USD`}</p>
-            </div>
-            <div
-              className="flow-filters"
-              role="group"
-              aria-label="Price chart period"
-            >
-              {historyRanges.map((range) => (
-                <button
-                  type="button"
-                  key={range}
-                  aria-pressed={range === days}
-                  onClick={() => setDays(range)}
-                >
-                  {range === 1 ? '24H' : range + 'D'}
-                </button>
-              ))}
-            </div>
+      <section
+        className="research-panel price-panel"
+        aria-labelledby="overview-price-title"
+      >
+        <div className="research-heading">
+          <span className="panel-icon">
+            <ChartNoAxesCombined size={19} />
+          </span>
+          <div>
+            <h2 id="overview-price-title">Price history</h2>
+            <p>{history.data?.source ?? `${token.source} · USD`}</p>
           </div>
-          <div className="overview-price-stage">
-            {history.loading || history.error ? (
-              <DataStatus {...history} />
-            ) : (
-              <SeriesChart
-                points={history.data?.points ?? []}
-                format={usd}
-                formatTick={(value) => usd(value, true)}
-                name={`${token.symbol} price`}
-                intervalMs={history.data?.intervalMs}
-                empty="CoinGecko has no recorded price history in this range."
-              />
-            )}
-          </div>
-          <dl
-            className="market-metrics overview-chart-metrics"
-            aria-label="Latest market statistics"
+          <div
+            className="flow-filters"
+            role="group"
+            aria-label="Price chart period"
           >
-            <Metric title="Price">{usd(token.price)}</Metric>
-            <Metric title="24h change">
-              <span
-                className="market-change"
-                data-negative={(token.change ?? 0) < 0}
+            {historyRanges.map((range) => (
+              <button
+                type="button"
+                key={range}
+                aria-pressed={range === days}
+                onClick={() => setDays(range)}
               >
-                {token.change !== null &&
-                  (token.change < 0 ? (
-                    <ArrowDownRight size={17} />
-                  ) : (
-                    <ArrowUpRight size={17} />
-                  ))}
-                {changePercent(token.change)}
-              </span>
-            </Metric>
-            <Metric title="Market cap">{usd(token.cap, true)}</Metric>
-            <Metric title="24h volume">{usd(token.volume, true)}</Metric>
-          </dl>
-        </section>
-      </div>
-      <div className="overview-grid overview-details">
-        <section className="research-panel token-brief">
-          <div className="research-heading">
-            <span className="panel-icon">
-              <Activity size={19} />
-            </span>
-            <div>
-              <h2>Technical brief</h2>
-              <p>{token.source} market coverage</p>
-            </div>
+                {range === 1 ? '24H' : range + 'D'}
+              </button>
+            ))}
           </div>
-          <p>
-            {token.description ||
-              `${token.name} is a Solana asset covered by ${token.source}. An issuer description is unavailable for this listing.`}
-          </p>
-          <p>
-            {direction
-              ? `${token.symbol} ${direction}${marketChange} over 24 hours.`
-              : 'A 24-hour price change is unavailable for this listing.'}{' '}
-            {turnover === null
-              ? ''
-              : `Reported trading volume was ${(turnover * 100).toFixed(1)}% of market capitalization. That ratio measures trading activity and does not identify the source or destination of capital.`}
-          </p>
-          <dl className="brief-facts">
-            <div>
-              <dt>CoinGecko rank</dt>
-              <dd>
-                {token.rank === null
-                  ? 'Unavailable'
-                  : `#${number.format(token.rank)}`}
-              </dd>
-            </div>
-            <div>
-              <dt>Circulating supply</dt>
-              <dd>
-                {token.supply === null
-                  ? 'Unavailable'
-                  : number.format(token.supply)}
-              </dd>
-            </div>
-          </dl>
-          <a
-            className="text-link"
-            href={token.sourceUrl}
-            target="_blank"
-            rel="noreferrer"
-          >
-            Open token source <ArrowUpRight size={15} />
-          </a>
-        </section>
-        <EvidenceSummary token={token} tokenRef={tokenRef} />
-        <HolderSummary token={token} tokenRef={tokenRef} />
-      </div>
+        </div>
+        <div className="overview-price-stage">
+          {history.loading || history.error ? (
+            <DataStatus {...history} />
+          ) : (
+            <SeriesChart
+              points={history.data?.points ?? []}
+              format={usd}
+              formatTick={(value) => usd(value, true)}
+              name={`${token.symbol} price`}
+              intervalMs={history.data?.intervalMs}
+              empty="CoinGecko has no recorded price history in this range."
+            />
+          )}
+        </div>
+        <dl
+          className="market-metrics overview-chart-metrics"
+          aria-label="Latest market statistics"
+        >
+          <Metric title="Price">{usd(token.price)}</Metric>
+          <Metric title="24h change">
+            <span
+              className="market-change"
+              data-negative={(token.change ?? 0) < 0}
+            >
+              {token.change !== null &&
+                (token.change < 0 ? (
+                  <ArrowDownRight size={17} />
+                ) : (
+                  <ArrowUpRight size={17} />
+                ))}
+              {changePercent(token.change)}
+            </span>
+          </Metric>
+          <Metric title="Market cap">{usd(token.cap, true)}</Metric>
+          <Metric title="24h volume">{usd(token.volume, true)}</Metric>
+        </dl>
+      </section>
+      <section className="research-panel token-brief">
+        <div className="research-heading">
+          <span className="panel-icon">
+            <Activity size={19} />
+          </span>
+          <div>
+            <h2>Technical brief</h2>
+            <p>{token.source} market coverage</p>
+          </div>
+        </div>
+        <p>
+          {token.description ||
+            `${token.name} is a Solana asset covered by ${token.source}. An issuer description is unavailable for this listing.`}
+        </p>
+        <p>
+          {direction
+            ? `${token.symbol} ${direction}${marketChange} over 24 hours.`
+            : 'A 24-hour price change is unavailable for this listing.'}{' '}
+          {turnover === null
+            ? ''
+            : `Reported trading volume was ${(turnover * 100).toFixed(1)}% of market capitalization.`}
+        </p>
+        <dl className="brief-facts">
+          <div>
+            <dt>CoinGecko rank</dt>
+            <dd>
+              {token.rank === null
+                ? 'Unavailable'
+                : `#${number.format(token.rank)}`}
+            </dd>
+          </div>
+          <div>
+            <dt>Circulating supply</dt>
+            <dd>
+              {token.supply === null
+                ? 'Unavailable'
+                : number.format(token.supply)}
+            </dd>
+          </div>
+        </dl>
+        <a
+          className="text-link"
+          href={token.sourceUrl}
+          target="_blank"
+          rel="noreferrer"
+        >
+          Open token source <ArrowUpRight size={15} />
+        </a>
+      </section>
     </>
   );
 }
 
-export function CommunityAnalysis({
-  token,
-  tokenRef,
-}: {
-  token: TokenProfile;
-  tokenRef: string;
-}) {
+export function CommunityAnalysis({ token }: { token: TokenProfile }) {
   const state = useMarket<HolderCoverage>({ op: 'holders', token: token.id });
   const holding = state.data;
   const points = holding?.points ?? [];
@@ -656,27 +527,24 @@ export function CommunityAnalysis({
           </>
         )}
       </section>
-      <div className="overview-grid overview-evidence">
-        <section className="research-panel evidence-summary">
-          <div className="research-heading">
-            <span className="panel-icon">
-              <Activity size={18} />
-            </span>
-            <div>
-              <h2>Growth and retention</h2>
-              <p>Holder history and cohort coverage</p>
-            </div>
+      <section className="research-panel evidence-summary">
+        <div className="research-heading">
+          <span className="panel-icon">
+            <Activity size={18} />
+          </span>
+          <div>
+            <h2>Growth and retention</h2>
+            <p>Holder history and cohort coverage</p>
           </div>
-          <p>
-            {growth === null
-              ? `Growth or contraction cannot be calculated from the available holder coverage for ${token.symbol}.`
-              : `Reported holding addresses changed ${changePercent(growth)} across the available observations.`}{' '}
-            Retention requires tracking the same cohort over time. NecFlow has
-            no verified cohort-retention dataset for this token.
-          </p>
-        </section>
-        <EvidenceSummary token={token} tokenRef={tokenRef} distribution />
-      </div>
+        </div>
+        <p>
+          {growth === null
+            ? `Growth or contraction cannot be calculated from the available holder coverage for ${token.symbol}.`
+            : `Reported holding addresses changed ${changePercent(growth)} across the available observations.`}{' '}
+          Retention requires tracking the same cohort over time. NecFlow has no
+          verified cohort-retention dataset for this token.
+        </p>
+      </section>
     </>
   );
 }

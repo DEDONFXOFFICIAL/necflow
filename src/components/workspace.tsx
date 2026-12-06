@@ -389,16 +389,16 @@ function Workspace({
           <div className="research-content" key={section}>
             {!currentDiscovery && !token && <DataStatus {...profile} />}
             {section === 'overview' && token && (
-              <Overview key={token.id} token={token} tokenRef={tokenRef} />
+              <Overview key={token.id} token={token} />
             )}
             {section === 'migration-timeline' && token && (
               <>
                 <IllustrativeSandbox key={tokenRef} selected={token} />
-                <EvidenceSummary token={token} showTimelineLink={false} />
+                <EvidenceSummary token={token} />
               </>
             )}
             {section === 'community-intelligence' && token && (
-              <CommunityAnalysis token={token} tokenRef={tokenRef} />
+              <CommunityAnalysis token={token} />
             )}
             {section === 'token-explorer' && <TokenExplorer />}
             {section === 'migration-radar' && <MigrationRadar />}
