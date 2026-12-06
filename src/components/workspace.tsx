@@ -8,6 +8,7 @@ import {
   Compass,
   Copy,
   LayoutGrid,
+  MessageCircle,
   PanelLeftClose,
   PanelLeftOpen,
   Radar,
@@ -26,6 +27,7 @@ import {
   type Section,
   type TokenProfile,
 } from '../lib/market-types';
+import { AskNecFlow } from './ask-necflow';
 import { Attribution, ThemeToggle, Wordmark } from './brand';
 import { Graveyard, MigrationRadar, TokenExplorer } from './live-discovery';
 import { CommunityAnalysis, DataStatus, Overview } from './market-analysis';
@@ -378,6 +380,7 @@ function Workspace({
 }) {
   const router = useRouter();
   const [collapsed, setCollapsed] = useState(false);
+  const [askOpen, setAskOpen] = useState(false);
   const [trail, setTrail] = useState([tokenRef]);
   const [knownProfiles, setKnownProfiles] = useState(
     () => new Map<string, TokenProfile>(),
@@ -385,13 +388,16 @@ function Workspace({
   const lastToken = useRef(tokenRef);
   const focusAfterRefocus = useRef<string | null>(null);
   const main = useRef<HTMLElement>(null);
+  const askTrigger = useRef<HTMLButtonElement>(null);
   const tokenIndex = trail.indexOf(tokenRef);
   const currentDiscovery = discovery.find(({ id }) => id === section);
+  const knownToken = knownProfiles.get(tokenRef);
   const profile = useMarket<TokenProfile>(
-    currentDiscovery ? null : { op: 'token', token: tokenRef },
+    currentDiscovery && (!askOpen || knownToken)
+      ? null
+      : { op: 'token', token: tokenRef },
   );
-  const token =
-    profile.data ?? (profile.loading ? knownProfiles.get(tokenRef) : undefined);
+  const token = profile.data ?? (profile.loading ? knownToken : undefined);
 
   useEffect(() => {
     const loaded = profile.data;
@@ -435,7 +441,11 @@ function Workspace({
   }
 
   return (
-    <div className="app workspace-app" data-collapsed={collapsed}>
+    <div
+      className="app workspace-app"
+      data-collapsed={collapsed}
+      data-ask-open={askOpen}
+    >
       <a className="skip-link" href="#workspace-main">
         Skip to research
       </a>
@@ -454,6 +464,18 @@ function Workspace({
             <SolanaMark /> Solana
           </span>
           {section !== 'token-explorer' && <TokenSearch />}
+          <button
+            type="button"
+            className="subtle-button ask-necflow-trigger"
+            ref={askTrigger}
+            aria-label="Ask NecFlow"
+            aria-expanded={askOpen}
+            aria-controls={askOpen ? 'ask-necflow-panel' : undefined}
+            onClick={() => setAskOpen((previous) => !previous)}
+          >
+            <MessageCircle size={17} aria-hidden="true" />
+            <span>Ask NecFlow</span>
+          </button>
           <ThemeToggle />
         </header>
         <main
@@ -520,6 +542,17 @@ function Workspace({
         </main>
         <Attribution />
       </div>
+      <AskNecFlow
+        open={askOpen}
+        section={section}
+        token={token ?? knownToken}
+        tokenRef={tokenRef}
+        onOpen={() => setAskOpen(true)}
+        onClose={(restoreDesktopFocus) => {
+          setAskOpen(false);
+          if (restoreDesktopFocus) askTrigger.current?.focus();
+        }}
+      />
       <MobileNavigation section={section} token={tokenRef} />
     </div>
   );
