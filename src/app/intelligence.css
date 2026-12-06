@@ -520,10 +520,11 @@ html[data-theme='light'] .app {
     left: calc(100% + 8px);
   }
 }
-@media (min-width: 681px) and (max-width: 1000px) {
+@media (min-width: 681px) {
   .map-node[data-stage='3'] .map-node-label {
-    left: auto;
-    right: calc(100% + 7px);
+    top: calc(100% - 2px);
+    left: 50%;
+    transform: translateX(-50%);
   }
 }
 @media (max-width: 680px) and (max-height: 670px) {
