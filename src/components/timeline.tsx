@@ -6,13 +6,16 @@ import {
   CalendarDays,
   ChevronLeft,
   ChevronRight,
+  CircleHelp,
   Maximize2,
   Minimize2,
   Route,
+  X,
 } from 'lucide-react';
-import { useRef, useState } from 'react';
+import { useId, useRef, useState } from 'react';
 import { money, percent, snapshots, type Migration } from './migration-data';
 import { MigrationMap, type FlowFilter } from './migration-map';
+import { stages } from './migration-projection';
 import type { Token } from './tokens';
 
 const filters = [
@@ -21,6 +24,13 @@ const filters = [
   { id: 'community', label: 'Community' },
   { id: 'transfer', label: 'Transfers' },
 ] as const;
+
+const stageDescriptions = [
+  'Possible sources of funds before the selected token was bought.',
+  'The asset at the center of the map. Choose another token to refocus.',
+  'Possible destinations such as SOL, stablecoins, venues or retained balances.',
+  'What the community might buy next. A later buy alone cannot trace sale proceeds.',
+];
 
 export function Timeline({
   token,
@@ -43,6 +53,7 @@ export function Timeline({
 }) {
   const [filter, setFilter] = useState<FlowFilter>('all');
   const [fullscreen, setFullscreen] = useState(false);
+  const guideId = useId();
   const shell = useRef<HTMLDialogElement>(null);
   const fullscreenButton = useRef<HTMLButtonElement>(null);
 
@@ -87,11 +98,55 @@ export function Timeline({
             <Route size={19} aria-hidden="true" />
           </span>
           <div>
-            <h2 id="timeline-title">Illustrative migration timeline</h2>
+            <h2 id="timeline-title">
+              <span className="migration-title-full">
+                Illustrative migration timeline
+              </span>
+              <span className="migration-title-compact">
+                Simulated pathways
+              </span>
+            </h2>
             <p>Simulated pathways for {token.symbol}</p>
           </div>
         </div>
         <div className="migration-header-actions">
+          <button
+            className="map-fullscreen map-guide-trigger"
+            type="button"
+            popoverTarget={guideId}
+            aria-label="How to read the timeline"
+          >
+            <CircleHelp size={17} aria-hidden="true" />
+          </button>
+          <div
+            className="map-guide"
+            id={guideId}
+            popover="auto"
+            role="dialog"
+            aria-labelledby={`${guideId}-title`}
+          >
+            <div className="map-guide-heading">
+              <h3 id={`${guideId}-title`}>How to read the timeline</h3>
+              <button
+                className="map-fullscreen"
+                type="button"
+                popoverTarget={guideId}
+                popoverTargetAction="hide"
+                aria-label="Close timeline guide"
+              >
+                <X size={17} aria-hidden="true" />
+              </button>
+            </div>
+            <dl>
+              {stages.map((stage, index) => (
+                <div key={stage}>
+                  <dt>{stage}</dt>
+                  <dd>{stageDescriptions[index]}</dd>
+                </div>
+              ))}
+            </dl>
+            <p>The map shows simulated pathways and amounts.</p>
+          </div>
           <button
             ref={fullscreenButton}
             className="map-fullscreen"

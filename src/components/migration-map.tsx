@@ -34,7 +34,6 @@ import { GroupGlyph, PathwayDetails } from './pathway-details';
 import { TokenIcon, type Token } from './tokens';
 
 export type FlowFilter = 'all' | Evidence;
-const compactStages = ['In', 'Token', 'Out', 'Next'];
 type Tip = {
   lines: Flow[];
   title: string;
@@ -384,9 +383,6 @@ export function MigrationMap({
             >
               <span>0{index + 1}</span>
               <span>{stage}</span>
-              <span className="map-stage-short" aria-hidden="true">
-                {compactStages[index]}
-              </span>
             </button>
           ))}
         </div>

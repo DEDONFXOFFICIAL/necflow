@@ -118,9 +118,6 @@
   color: var(--accent-ink);
   font: 600 10px var(--mono);
 }
-.map-stage-short {
-  display: none;
-}
 .map-zoom output {
   min-width: 39px;
   text-align: center;
@@ -684,18 +681,6 @@
     display: grid;
     grid-template-columns: minmax(0, 1fr);
     gap: 3px;
-  }
-  .map-stages {
-    gap: 3px;
-  }
-  .map-stages button {
-    flex-direction: column;
-    align-items: flex-start;
-    justify-content: flex-start;
-    gap: 3px;
-    min-height: 36px;
-    font-size: 10px;
-    line-height: 1.2;
   }
   .map-zoom {
     position: absolute;
