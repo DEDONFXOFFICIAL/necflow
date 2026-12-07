@@ -24,6 +24,7 @@ import {
   isMint,
   isTokenRef,
   sections,
+  usd,
   workspaceUrl,
   type Section,
   type TokenProfile,
@@ -35,7 +36,9 @@ import { CommunityAnalysis, DataStatus, Overview } from './market-analysis';
 import { buildScenario, getMigration, snapshots } from './migration-data';
 import { MigrationEvidence } from './migration-evidence';
 import { Timeline } from './timeline';
-import { TokenSearch } from './token-search';
+import { TokenPalette } from './token-palette';
+import { WorkbenchSkeleton, WorkspaceDataSkeleton } from './workbench-loading';
+import { WorkbenchNumber } from './workbench-number';
 import {
   illustrativeTokens,
   SolanaMark,
@@ -217,6 +220,7 @@ function TokenContext({
   section,
   previous,
   next,
+  primary,
 }: {
   token?: TokenProfile;
   tokenRef: string;
@@ -224,11 +228,13 @@ function TokenContext({
   section: Section;
   previous?: string;
   next?: string;
+  primary: boolean;
 }) {
   const [copiedAddress, setCopiedAddress] = useState<string | null>(null);
   const address = token ? token.address : isMint(tokenRef) ? tokenRef : null;
   const copied = address !== null && copiedAddress === address;
-  const title = token?.name ?? (loading ? 'Loading token…' : 'Token analysis');
+  const title = token?.name ?? (loading ? 'Loading token' : 'Token analysis');
+  const Heading = primary ? 'h1' : 'p';
   return (
     <div className="token-context" aria-busy={loading && !token}>
       {token ? (
@@ -236,12 +242,13 @@ function TokenContext({
       ) : (
         <span
           className="token-icon token-context-placeholder"
+          data-loading={loading}
           aria-hidden="true"
         />
       )}
       <div>
-        <h1>
-          <span className="token-context-name" title={title}>
+        <Heading className="token-context-title">
+          <span className="token-context-name" data-loading={loading && !token} title={title}>
             {title}
           </span>
           {token && (
@@ -249,7 +256,7 @@ function TokenContext({
               {token.symbol}
             </span>
           )}
-        </h1>
+        </Heading>
         {address && <code title={address}>{address}</code>}
       </div>
       {address && (
@@ -393,11 +400,7 @@ function Workspace({
   const tokenIndex = trail.indexOf(tokenRef);
   const currentDiscovery = discovery.find(({ id }) => id === section);
   const knownToken = knownProfiles.get(tokenRef);
-  const profile = useMarket<TokenProfile>(
-    currentDiscovery && (!askOpen || knownToken)
-      ? null
-      : { op: 'token', token: tokenRef },
-  );
+  const profile = useMarket<TokenProfile>({ op: 'token', token: tokenRef });
   const token = profile.data ?? (profile.loading ? knownToken : undefined);
 
   useEffect(() => {
@@ -456,7 +459,6 @@ function Workspace({
           <span className="network-pill">
             <SolanaMark /> Solana
           </span>
-          {section !== 'token-explorer' && <TokenSearch />}
           <button
             type="button"
             className="subtle-button ask-necflow-trigger"
@@ -479,7 +481,34 @@ function Workspace({
           data-workspace={currentDiscovery ? 'discovery' : 'token'}
           tabIndex={-1}
         >
-          {currentDiscovery ? (
+          <header className="token-workspace-header">
+            <div className="workbench-header-identity">
+              <TokenContext
+                token={token}
+                tokenRef={tokenRef}
+                loading={profile.loading}
+                section={section}
+                previous={trail[tokenIndex - 1]}
+                next={tokenIndex >= 0 ? trail[tokenIndex + 1] : undefined}
+                primary={!currentDiscovery}
+              />
+              <TokenPalette />
+            </div>
+            <div className="workbench-header-research">
+              <TokenNavigation section={section} token={tokenRef} />
+              <div className="workbench-token-price" role="group" aria-label="Latest token price">
+                {profile.loading && !token ? (
+                  <WorkbenchSkeleton kind="metrics" label="Loading token price" />
+                ) : (
+                  <>
+                    <strong><WorkbenchNumber key={tokenRef} value={token?.price} format={usd} empty="Unavailable" /></strong>
+                    <span>{token ? 'USD · ' + token.source : 'USD price'}</span>
+                  </>
+                )}
+              </div>
+            </div>
+          </header>
+          {currentDiscovery && (
             <header className="workspace-page-heading">
               <p className="technical-label">Discovery</p>
               <h1>{currentDiscovery.label}</h1>
@@ -492,21 +521,11 @@ function Workspace({
                 <LayoutGrid size={15} aria-hidden="true" /> Token analysis
               </WorkspaceLink>
             </header>
-          ) : (
-            <header className="token-workspace-header">
-              <TokenContext
-                token={token}
-                tokenRef={tokenRef}
-                loading={profile.loading}
-                section={section}
-                previous={trail[tokenIndex - 1]}
-                next={tokenIndex >= 0 ? trail[tokenIndex + 1] : undefined}
-              />
-              <TokenNavigation section={section} token={tokenRef} />
-            </header>
           )}
           <div className="research-content" key={section}>
-            {!currentDiscovery && !token && <DataStatus {...profile} />}
+            {!currentDiscovery && !token && (
+              profile.loading ? <WorkspaceDataSkeleton section={section} /> : <DataStatus {...profile} />
+            )}
             {section === 'overview' && token && (
               <Overview key={token.id} token={token} />
             )}

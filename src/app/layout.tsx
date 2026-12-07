@@ -1,7 +1,6 @@
 import type { Metadata } from 'next';
 import localFont from 'next/font/local';
-import { Suspense, type ReactNode } from 'react';
-import { WorkspaceStage } from '../components/workspace-stage';
+import type { ReactNode } from 'react';
 import { getThemeRestoreScript } from '../lib/local-data';
 import '@fontsource-variable/inter';
 import '@fontsource-variable/space-grotesk';
@@ -12,6 +11,7 @@ import './intelligence.css';
 import './platform.css';
 import './ledger.css';
 import './ledger-story.css';
+import './workbench.css';
 
 const dmMono = localFont({
   src: '../../node_modules/@fontsource/dm-mono/files/dm-mono-latin-400-normal.woff2',
@@ -59,7 +59,6 @@ export default function RootLayout({ children }: { children: ReactNode }) {
         <script dangerouslySetInnerHTML={{ __html: restoreTheme }} />
       </head>
       <body>
-        <Suspense><WorkspaceStage /></Suspense>
         {children}
       </body>
     </html>

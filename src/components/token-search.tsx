@@ -6,6 +6,7 @@ import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
 import { isMint, workspaceUrl, type Asset } from '../lib/market-types';
 import { marketRequest, useMarket } from './use-market';
 import { TokenIcon } from './tokens';
+import { WorkbenchSkeleton } from './workbench-loading';
 import { scrollToWorkspaceStart } from './workspace-link';
 
 export function TokenSearch({
@@ -14,16 +15,21 @@ export function TokenSearch({
   descriptionId,
   landmarkLabel,
   keyboardShortcut = true,
+  palette = false,
+  onSelect,
 }: {
   prominent?: boolean;
   mintOnly?: boolean;
   descriptionId?: string;
   landmarkLabel?: string;
   keyboardShortcut?: boolean;
+  palette?: boolean;
+  onSelect?: () => void;
 }) {
   const router = useRouter();
   const id = useId();
   const input = useRef<HTMLInputElement>(null);
+  const list = useRef<HTMLDivElement>(null);
   const submit = useRef<AbortController | null>(null);
   const [query, setQuery] = useState('');
   const [debounced, setDebounced] = useState('');
@@ -85,9 +91,21 @@ export function TokenSearch({
     };
   }, [keyboardShortcut]);
 
+  useEffect(() => {
+    const container = list.current;
+    if (!palette || !expanded || !results?.length || !container) return;
+    const option = document.getElementById(`${id}-${results[Math.min(active, results.length - 1)].id}`);
+    if (!option) return;
+    const item = option.getBoundingClientRect();
+    const bounds = container.getBoundingClientRect();
+    if (item.bottom > bounds.bottom) container.scrollTop += item.bottom - bounds.bottom;
+    else if (item.top < bounds.top) container.scrollTop += item.top - bounds.top;
+  }, [active, expanded, id, palette, results]);
+
   function select(asset: Asset) {
     setOpen(false);
     setQuery('');
+    onSelect?.();
     scrollToWorkspaceStart();
     router.push(workspaceUrl('overview', asset.id), { scroll: false });
   }
@@ -200,7 +218,7 @@ export function TokenSearch({
         </button>
       </div>
       {expanded && (
-        <div className="live-results">
+        <div className="live-results" ref={list}>
           {results?.length ? (
             <ul
               id={`${id}-results`}
@@ -233,6 +251,8 @@ export function TokenSearch({
                 </li>
               ))}
             </ul>
+          ) : palette && !invalidMint && !error && (pending || search.loading || (!results && term.length >= 2)) ? (
+            <WorkbenchSkeleton kind="copy" label="Searching CoinGecko" />
           ) : (
             <p role="status">
               {invalidMint

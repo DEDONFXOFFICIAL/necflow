@@ -92,7 +92,7 @@ export function TokenExplorer() {
         </div>
       </div>
       <div className="discovery-controls">
-        <TokenSearch />
+        <TokenSearch keyboardShortcut={false} />
         <label className="catalog-sort">
           Category{' '}
           <select
@@ -126,7 +126,7 @@ export function TokenExplorer() {
         </label>
       </div>
       {state.loading || state.error ? (
-        <DataStatus {...state} />
+        <DataStatus {...state} skeleton="table" />
       ) : data?.rows.length ? (
         <>
           <table className="catalog-table live-table">
@@ -368,7 +368,7 @@ export function Graveyard() {
         </button>
       </form>
       {state.loading || state.error ? (
-        <DataStatus {...state} />
+        <DataStatus {...state} skeleton="table" />
       ) : data?.rows.length ? (
         <>
           <table className="catalog-table live-table graveyard-table">
@@ -493,7 +493,7 @@ export function MigrationRadar() {
           </label>
         </div>
         {state.loading || state.error ? (
-          <DataStatus {...state} />
+          <DataStatus {...state} skeleton="table" />
         ) : cards.length ? (
           <table className="catalog-table live-table ledger-radar-table">
             <caption className="sr-only">Trending Solana pools from GeckoTerminal</caption>

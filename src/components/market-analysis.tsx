@@ -9,7 +9,7 @@ import {
   Gauge,
   Users,
 } from 'lucide-react';
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import {
   changePercent,
   historyRanges,
@@ -32,6 +32,8 @@ import {
   InsightCard,
 } from './signals';
 import { useMarket } from './use-market';
+import { WorkbenchSkeleton, type SkeletonKind } from './workbench-loading';
+import { WorkbenchNumber } from './workbench-number';
 import { WorkspaceLink } from './workspace-link';
 
 export function DataStatus({
@@ -39,12 +41,15 @@ export function DataStatus({
   error,
   retry,
   empty,
+  skeleton,
 }: {
   loading?: boolean;
   error?: string;
   retry?: () => void;
   empty?: string;
+  skeleton?: SkeletonKind;
 }) {
+  if (loading && skeleton) return <WorkbenchSkeleton kind={skeleton} />;
   return (
     <div className="data-status" role="status">
       <Info size={19} aria-hidden="true" />
@@ -125,35 +130,36 @@ export function SeriesChart({
     return () => window.removeEventListener('resize', resize);
   }, [fitPlot, hasPoints]);
 
-  if (!hasPoints) return <DataStatus empty={empty} />;
   const { width, height } = fitPlot ? plot : defaultPlot;
   const chartRight = width - 18;
   const chartTop = 16;
   const chartBottom = height - 32;
+  const geometry = useMemo(() => {
+    if (!points.length) return null;
+    const high = Math.max(...points.map(([, value]) => value));
+    const low = Math.min(...points.map(([, value]) => value));
+    const padding = (high - low || high * 0.01 || 1) * 0.12;
+    const floor = Math.max(0, low - padding);
+    const ceiling = high + padding;
+    const first = points[0][0];
+    const last = points.at(-1)![0];
+    const x = (time: number) =>
+      first === last
+        ? (chartLeft + chartRight) / 2
+        : chartLeft + ((time - first) / (last - first)) * (chartRight - chartLeft);
+    const y = (value: number) =>
+      chartBottom - ((value - floor) / (ceiling - floor || 1)) * (chartBottom - chartTop);
+    const line = points.map(([time, value], position) =>
+      `${position ? 'L' : 'M'}${x(time).toFixed(2)} ${y(value).toFixed(2)}`,
+    ).join(' ');
+    return { x, y, line, first, last, ticks: [floor, (floor + ceiling) / 2, ceiling] };
+  }, [points, chartRight, chartBottom, chartTop]);
+
+  if (!geometry) return <DataStatus empty={empty} />;
+  const { x, y, line, first, last, ticks } = geometry;
   const hasSeries = points.length > 1;
   const index = Math.min(points.length - 1, active ?? points.length - 1);
-  const high = Math.max(...points.map(([, value]) => value));
-  const low = Math.min(...points.map(([, value]) => value));
-  const padding = (high - low || high * 0.01 || 1) * 0.12;
-  const floor = Math.max(0, low - padding);
-  const ceiling = high + padding;
-  const first = points[0][0];
-  const last = points.at(-1)![0];
-  const x = (time: number) =>
-    first === last
-      ? (chartLeft + chartRight) / 2
-      : chartLeft +
-        ((time - first) / (last - first)) * (chartRight - chartLeft);
-  const y = (value: number) =>
-    chartBottom - ((value - floor) / (ceiling - floor || 1)) * (chartBottom - chartTop);
-  const line = points
-    .map(
-      ([time, value], position) =>
-        `${position ? 'L' : 'M'}${x(time).toFixed(2)} ${y(value).toFixed(2)}`,
-    )
-    .join(' ');
   const [time, value] = points[index];
-  const ticks = [floor, (floor + ceiling) / 2, ceiling];
   const step = intervalMs ?? (hasSeries ? points[1][0] - first : 86_400_000);
   const clock = step < 60_000 ? secondsLabel : clockLabel;
   const intraday = step < 86_400_000;
@@ -194,6 +200,7 @@ export function SeriesChart({
   return (
     <div
       className="market-chart"
+      data-inspecting={active !== null}
       role="group"
       tabIndex={hasSeries ? 0 : undefined}
       aria-label={`${name} on ${readout} UTC: ${format(value)}.${hasSeries ? ' Use arrow keys to inspect historical points.' : ''}`}
@@ -230,7 +237,9 @@ export function SeriesChart({
           }
           inspect(event);
         }}
-        onPointerLeave={() => setActive(null)}
+        onPointerLeave={(event) => {
+          if (!scrubTouch || event.pointerType === 'mouse') setActive(null);
+        }}
       >
         {ticks.map((tick) => (
           <g key={tick}>
@@ -332,7 +341,7 @@ function TradingActivity({ token }: { token: TokenProfile }) {
         </div>
       </div>
       {activity.loading || activity.error ? (
-        <DataStatus {...activity} />
+        <DataStatus {...activity} skeleton="table" />
       ) : pool ? (
         <>
           <h3 className="community-buy-sell-title">Buy vs sell</h3>
@@ -406,6 +415,7 @@ function TradingActivity({ token }: { token: TokenProfile }) {
               (recent.loading || recent.error || !recent.data?.length ? (
                 <DataStatus
                   {...recent}
+                  skeleton="table"
                   empty="GeckoTerminal lists no recent swaps for this token in the selected pool."
                 />
               ) : (
@@ -518,6 +528,7 @@ function MarketRead({
       {change === null ? (
         <DataStatus
           {...history}
+          skeleton="copy"
           empty="A trend needs at least two recorded prices."
         />
       ) : (
@@ -578,6 +589,7 @@ function HealthRead({
     pool: pool.data,
   });
   const { growing, plateau, bleeding } = healthRules.lifecycle;
+  const waiting = history.loading || holders.loading || pool.loading;
 
   return (
     <section
@@ -594,10 +606,12 @@ function HealthRead({
         </div>
         <div className="signal-labels">
           <EvidenceTag status="Inferred" />
-          <ConfidenceLabel level={read.confidence} />
+          {!waiting && <ConfidenceLabel level={read.confidence} />}
         </div>
       </div>
-      {read.score === null ? (
+      {waiting ? (
+        <WorkbenchSkeleton kind="metrics" label="Loading health inputs" />
+      ) : read.score === null ? (
         <DataStatus {...history} empty={read.reason} />
       ) : (
         <>
@@ -606,7 +620,7 @@ function HealthRead({
               className="health-score-value"
               aria-label={`Health score ${read.score} out of 100`}
             >
-              <strong>{read.score}</strong>
+              <strong><WorkbenchNumber value={read.score} /></strong>
               <span> / 100</span>
             </div>
             <div>
@@ -623,11 +637,9 @@ function HealthRead({
           <p className="research-note">
             {read.factors.length} of {Object.keys(healthRules.inputs).length}{' '}
             factors scored.
-            {holders.loading || pool.loading
-              ? ' Checking holder history and pool coverage.'
-              : read.missing.length > 0
-                ? ` Unscored: ${read.missing.join(', ').toLowerCase()}.`
-                : ''}
+            {read.missing.length > 0
+              ? ` Unscored: ${read.missing.join(', ').toLowerCase()}.`
+              : ''}
           </p>
           <details className="analytics-details">
             <summary>How the score works</summary>
@@ -686,6 +698,10 @@ function HealthRead({
   );
 }
 
+const compactMoney = (value: number) => usd(value, true);
+const rankLabel = (value: number) => '#' + number.format(value);
+const shareLabel = (value: number) => value.toFixed(1) + '%';
+
 export function Overview({ token }: { token: TokenProfile }) {
   const [days, setDays] = useState<HistoryRange>(
     token.source === 'GeckoTerminal' ? 1 : 30,
@@ -728,7 +744,7 @@ export function Overview({ token }: { token: TokenProfile }) {
         </div>
         <div className="overview-price-stage">
           {history.loading || history.error ? (
-            <DataStatus {...history} />
+            <DataStatus {...history} skeleton="chart" />
           ) : (
             <SeriesChart
               points={history.data?.points ?? []}
@@ -736,7 +752,9 @@ export function Overview({ token }: { token: TokenProfile }) {
               formatTick={(value) => usd(value, true)}
               name={`${token.symbol} price`}
               intervalMs={history.data?.intervalMs}
-              empty="CoinGecko has no recorded price history in this range."
+              empty="No recorded prices are available in this range."
+              fitPlot
+              scrubTouch
             />
           )}
         </div>
@@ -744,7 +762,7 @@ export function Overview({ token }: { token: TokenProfile }) {
           className="market-metrics overview-chart-metrics"
           aria-label="Latest market statistics"
         >
-          <Metric title="Price">{usd(token.price)}</Metric>
+          <Metric title="Price"><WorkbenchNumber value={token.price} format={usd} /></Metric>
           <Metric title="24h change">
             <span
               className="market-change"
@@ -756,11 +774,11 @@ export function Overview({ token }: { token: TokenProfile }) {
                 ) : (
                   <ArrowUpRight size={17} />
                 ))}
-              {changePercent(token.change)}
+              <WorkbenchNumber value={token.change} format={changePercent} />
             </span>
           </Metric>
-          <Metric title="Market cap">{usd(token.cap, true)}</Metric>
-          <Metric title="24h volume">{usd(token.volume, true)}</Metric>
+          <Metric title="Market cap"><WorkbenchNumber value={token.cap} format={compactMoney} /></Metric>
+          <Metric title="24h volume"><WorkbenchNumber value={token.volume} format={compactMoney} /></Metric>
         </dl>
       </section>
       <MarketRead token={token} history={history} days={days} />
@@ -783,17 +801,13 @@ export function Overview({ token }: { token: TokenProfile }) {
           <div>
             <dt>CoinGecko rank</dt>
             <dd>
-              {token.rank === null
-                ? 'Unavailable'
-                : `#${number.format(token.rank)}`}
+              <WorkbenchNumber value={token.rank} empty="Unavailable" format={rankLabel} />
             </dd>
           </div>
           <div>
             <dt>Circulating supply</dt>
             <dd>
-              {token.supply === null
-                ? 'Unavailable'
-                : number.format(token.supply)}
+              <WorkbenchNumber value={token.supply} empty="Unavailable" />
             </dd>
           </div>
         </dl>
@@ -840,7 +854,7 @@ export function CommunityAnalysis({
           </div>
         </div>
         {state.loading || state.error ? (
-          <DataStatus {...state} />
+          <DataStatus {...state} skeleton="chart" />
         ) : (
           <>
             {points.length > 0 ? (
@@ -848,26 +862,24 @@ export function CommunityAnalysis({
                 points={points}
                 format={(value) => number.format(Math.round(value))}
                 name="Holding addresses"
+                fitPlot
+                scrubTouch
               />
             ) : (
               <DataStatus empty={holding?.detail} />
             )}
             <dl className="market-metrics">
               <Metric title="Latest reported holders">
-                {holding?.count != null
-                  ? number.format(holding.count)
-                  : latest !== undefined
-                    ? number.format(latest)
-                    : 'n/a'}
+                <WorkbenchNumber value={holding?.count ?? latest} />
               </Metric>
               <Metric title="Peak in available history">
-                {peak === null ? 'n/a' : number.format(peak)}
+                <WorkbenchNumber value={peak} />
               </Metric>
               <Metric title="Change over available history">
-                {changePercent(growth)}
+                <WorkbenchNumber value={growth} format={changePercent} />
               </Metric>
               <Metric title="Top 10 supply share">
-                {holding?.top10 == null ? 'n/a' : `${holding.top10.toFixed(1)}%`}
+                <WorkbenchNumber value={holding?.top10} format={shareLabel} />
               </Metric>
             </dl>
             <p className="research-note">
@@ -894,13 +906,13 @@ export function CommunityAnalysis({
             <p>Holder history and cohort coverage</p>
           </div>
         </div>
-        <p>
+        {state.loading || state.error ? <DataStatus {...state} skeleton="copy" /> : <p>
           {growth === null
             ? `Holder data is too sparse to measure change for ${token.symbol}.`
             : `Reported holding addresses changed ${changePercent(growth)} across the available observations.`}{' '}
           Retention requires tracking the same cohort over time. NecFlow has no
           verified cohort-retention dataset for this token.
-        </p>
+        </p>}
       </section>
       <section className="research-panel evidence-summary">
         <div className="research-heading">

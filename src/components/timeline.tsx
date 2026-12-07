@@ -12,6 +12,7 @@ import {
 import { useId, useRef, useState } from 'react';
 import { money, percent, snapshots, type Migration } from './migration-data';
 import { MigrationMap, type FlowFilter } from './migration-map';
+import { WorkbenchNumber } from './workbench-number';
 import { stages } from './migration-projection';
 import type { Token } from './tokens';
 
@@ -225,10 +226,10 @@ export function Timeline({
         <span className="map-example">Simulated data</span>
         <span className="map-help">
           <span className="desktop-map-help">
-            Expand a group or zoom to pan.
+            Drag destinations or use arrow keys. Select a group to expand.
           </span>
           <span className="touch-map-help">
-            Tap a group to expand it or zoom to pan.
+            Drag destinations to move them. Tap a group to expand.
           </span>
         </span>
       </div>
@@ -242,15 +243,15 @@ export function Timeline({
           <dl className="migration-metrics">
             <div>
               <dt>Attributed inflow</dt>
-              <dd>{money.format(data.inflow)}</dd>
+              <dd><WorkbenchNumber value={data.inflow} format={money.format} /></dd>
             </div>
             <div>
               <dt>Community buys</dt>
-              <dd>{money.format(data.communityBuys)}</dd>
+              <dd><WorkbenchNumber value={data.communityBuys} format={money.format} /></dd>
             </div>
             <div>
               <dt>Sale proceeds</dt>
-              <dd>{money.format(data.proceeds)}</dd>
+              <dd><WorkbenchNumber value={data.proceeds} format={money.format} /></dd>
             </div>
           </dl>
         </div>

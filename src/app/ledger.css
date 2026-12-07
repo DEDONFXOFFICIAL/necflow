@@ -347,16 +347,6 @@ html:has(.ledger-landing) {
   border-top: 1px solid var(--border);
 }
 
-.workspace-stage-reveal {
-  position: fixed;
-  z-index: 15;
-  inset: 0;
-  pointer-events: none;
-  background: var(--surface-3);
-}
-
-.workspace-stage-reveal[hidden] { display: none; }
-
 .app :is(.glass-panel, .research-panel, .workspace-sidebar, .workspace-top,
   .token-workspace-header, .ask-necflow-panel, .ask-necflow-dock, .live-results,
   .graveyard-drawer, .map-tooltip, .pathway-drawer, .map-guide, .workspace-mobile,
@@ -461,7 +451,7 @@ html:has(.ledger-landing) {
   background: transparent;
 }
 
-.workspace-app .token-context h1 {
+.workspace-app .token-context-title {
   font: 640 clamp(23px, 3.4vw, 41px)/1.04 var(--display);
   letter-spacing: -.04em;
 }
@@ -624,5 +614,4 @@ html:has(.ledger-landing) {
 @media (prefers-reduced-motion: reduce) {
   html:has(.ledger-landing) { scroll-behavior: auto; }
   .ledger-drawn-line { stroke-dashoffset: 0; }
-  .workspace-stage-reveal { display: none; }
 }
