@@ -52,7 +52,7 @@ async function upstream<T>(path: string): Promise<T> {
   if (wait > 0)
     throw new MarketProblem(
       429,
-      'CoinGecko has reached its request limit. Try again in a moment.',
+      'CoinGecko is rate limiting requests. Try again shortly.',
       wait,
     );
   const cached = inFlight.get(path);
@@ -71,7 +71,7 @@ async function upstream<T>(path: string): Promise<T> {
     } catch {
       throw new MarketProblem(
         502,
-        'NecFlow can’t reach CoinGecko. Try again in a moment.',
+        'CoinGecko could not be reached. Try again shortly.',
       );
     }
     if (result.status === 429) {
@@ -89,7 +89,7 @@ async function upstream<T>(path: string): Promise<T> {
       blockedUntil = Date.now() + retryAfter * 1_000;
       throw new MarketProblem(
         429,
-        'CoinGecko has reached its request limit. Try again in a moment.',
+        'CoinGecko is rate limiting requests. Try again shortly.',
         retryAfter,
       );
     }
@@ -104,7 +104,7 @@ async function upstream<T>(path: string): Promise<T> {
         'This data is unavailable with the configured CoinGecko access.',
       );
     if (!result.ok)
-      throw new MarketProblem(502, 'CoinGecko didn’t return the requested data.');
+      throw new MarketProblem(502, 'CoinGecko could not serve this request.');
     try {
       return (await result.json()) as T;
     } catch {

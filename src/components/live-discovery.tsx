@@ -3,23 +3,66 @@
 import {
   Activity,
   ArrowUpRight,
+  ChevronLeft,
+  ChevronRight,
   Compass,
   Radar,
+  Search,
+  TrendingDown,
+  X,
 } from 'lucide-react';
-import { useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import {
   changePercent,
+  graveyardDrawdown,
   number,
   usd,
   type DirectoryPage,
+  type GraveyardAsset,
+  type GraveyardPage,
   type PoolSignal,
 } from '../lib/market-types';
-import { DiscoveryPager } from './discovery-pager';
 import { DataStatus } from './market-analysis';
+import { buildScenario, getMigration, snapshots } from './migration-data';
+import { DemoBadge } from './signals';
 import { TokenSearch } from './token-search';
-import { TokenIcon } from './tokens';
+import { illustrativeTokens, TokenIcon } from './tokens';
 import { useMarket } from './use-market';
 import { WorkspaceLink } from './workspace-link';
+
+function Pager({
+  page,
+  last,
+  setPage,
+}: {
+  page: number;
+  last: number;
+  setPage: (value: number) => void;
+}) {
+  return (
+    <nav className="pagination" aria-label="Results pagination">
+      <button
+        type="button"
+        aria-label="Previous page"
+        disabled={page <= 1}
+        onClick={() => setPage(page - 1)}
+      >
+        <ChevronLeft size={16} />
+      </button>
+      <span>
+        {page} / {last}
+      </span>
+      <button
+        type="button"
+        aria-label="Next page"
+        disabled={page >= last}
+        onClick={() => setPage(page + 1)}
+      >
+        <ChevronRight size={16} />
+      </button>
+    </nav>
+  );
+}
 
 export function TokenExplorer() {
   const [kind, setKind] = useState('all');
@@ -49,7 +92,7 @@ export function TokenExplorer() {
         </div>
       </div>
       <div className="discovery-controls">
-        <TokenSearch keyboardShortcut={false} />
+        <TokenSearch />
         <label className="catalog-sort">
           Category{' '}
           <select
@@ -83,7 +126,7 @@ export function TokenExplorer() {
         </label>
       </div>
       {state.loading || state.error ? (
-        <DataStatus {...state} skeleton="table" />
+        <DataStatus {...state} />
       ) : data?.rows.length ? (
         <>
           <table className="catalog-table live-table">
@@ -137,7 +180,7 @@ export function TokenExplorer() {
           </table>
           <div className="workbench-footer">
             <span>{number.format(data.total)} matching assets</span>
-            <DiscoveryPager page={data.page} last={data.pages} setPage={setPage} />
+            <Pager page={data.page} last={data.pages} setPage={setPage} />
           </div>
         </>
       ) : (
@@ -153,6 +196,254 @@ const shortDate = new Intl.DateTimeFormat('en-US', {
   year: 'numeric',
   timeZone: 'UTC',
 });
+
+function formatPeakDate(peakDate: string | null) {
+  return peakDate && Number.isFinite(Date.parse(peakDate))
+    ? shortDate.format(new Date(peakDate))
+    : 'Unavailable';
+}
+
+function GraveyardDrawer({
+  token,
+  onClose,
+}: {
+  token: GraveyardAsset;
+  onClose: () => void;
+}) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  const title = useId();
+  const scenario = buildScenario(
+    [token, ...illustrativeTokens.filter(({ id }) => id !== token.id)],
+    snapshots.length - 1,
+  );
+  const destinations = getMigration(token, scenario)
+    .destinations.filter(({ evidence }) => evidence === 'community')
+    .sort((a, b) => b.amount - a.amount)
+    .slice(0, 3);
+
+  useEffect(() => {
+    const drawer = dialog.current;
+    if (drawer && !drawer.open) drawer.showModal();
+  }, []);
+
+  return (
+    <dialog
+      className="graveyard-drawer"
+      ref={dialog}
+      aria-labelledby={title}
+      onClose={onClose}
+    >
+      <header className="graveyard-drawer-heading">
+        <TokenIcon token={token} />
+        <div>
+          <p>{token.symbol} · Graveyard</p>
+          <h2 id={title}>{token.name}</h2>
+        </div>
+        <button
+          className="icon-button"
+          type="button"
+          aria-label="Close Graveyard details"
+          onClick={() => dialog.current?.close()}
+        >
+          <X size={18} aria-hidden="true" />
+        </button>
+      </header>
+      <div className="graveyard-drawer-section">
+        <h3>Recorded peak and decline</h3>
+        <p>CoinGecko USD market data</p>
+        <dl className="graveyard-drawer-metrics">
+          <div>
+            <dt>Peak price</dt>
+            <dd>{usd(token.peak)}</dd>
+          </div>
+          <div>
+            <dt>Peak date</dt>
+            <dd>{formatPeakDate(token.peakDate)}</dd>
+          </div>
+          <div>
+            <dt>From peak</dt>
+            <dd className="graveyard-decline">
+              {changePercent(token.fromPeak)}
+            </dd>
+          </div>
+          <div>
+            <dt>30d change</dt>
+            <dd className="graveyard-decline">
+              {changePercent(token.change30d)}
+            </dd>
+          </div>
+        </dl>
+      </div>
+      <div className="graveyard-drawer-section">
+        <div className="graveyard-drawer-demo-heading">
+          <h3>Likely cause of death</h3>
+          <DemoBadge />
+        </div>
+        <span className="signal-pill">Liquidity dried up</span>
+        <p>
+          Example hypothesis. The price decline alone cannot establish a cause.
+        </p>
+      </div>
+      <div className="graveyard-drawer-section">
+        <div className="graveyard-drawer-demo-heading">
+          <h3>Where the community went</h3>
+          <DemoBadge />
+        </div>
+        <p>Simulated follow-on activity from the Timeline scenario.</p>
+        <ul className="graveyard-drawer-destinations">
+          {destinations.map(({ to }) => (
+            <li key={to.id}>
+              {to.token && <TokenIcon token={to.token} />}
+              <strong>{to.label}</strong>
+              {to.token && <span>{to.token.name}</span>}
+            </li>
+          ))}
+        </ul>
+      </div>
+      <WorkspaceLink
+        prefetch={false}
+        view="overview"
+        token={token.id}
+        className="subtle-button graveyard-open-analysis"
+      >
+        Open analysis <ArrowUpRight size={16} aria-hidden="true" />
+      </WorkspaceLink>
+    </dialog>
+  );
+}
+
+export function Graveyard() {
+  const [draft, setDraft] = useState('');
+  const [query, setQuery] = useState('');
+  const [page, setPage] = useState(1);
+  const [selection, setSelection] = useState<GraveyardAsset | null>(null);
+  const state = useMarket<GraveyardPage>({
+    op: 'graveyard',
+    page: String(page),
+    q: query,
+  });
+  const data = state.data;
+
+  return (
+    <section className="research-panel market-directory graveyard-panel">
+      <div className="research-heading">
+        <span className="panel-icon">
+          <TrendingDown size={19} aria-hidden="true" />
+        </span>
+        <div>
+          <h2>Post-peak watchlist</h2>
+          <p>
+            At least {graveyardDrawdown}% below the recorded all-time high and
+            down over the last 30 days.
+          </p>
+        </div>
+      </div>
+      <form
+        className="discovery-controls graveyard-controls"
+        onSubmit={(event) => {
+          event.preventDefault();
+          setPage(1);
+          setQuery(draft.trim());
+        }}
+      >
+        <label className="catalog-search">
+          <Search size={15} aria-hidden="true" />
+          <input
+            type="search"
+            aria-label="Filter Graveyard tokens"
+            placeholder="Name, symbol or mint address"
+            value={draft}
+            maxLength={100}
+            onChange={(event) => {
+              setDraft(event.target.value);
+              if (!event.target.value) {
+                setPage(1);
+                setQuery('');
+              }
+            }}
+          />
+        </label>
+        <button type="submit" className="subtle-button">
+          Filter
+        </button>
+      </form>
+      {state.loading || state.error ? (
+        <DataStatus {...state} />
+      ) : data?.rows.length ? (
+        <>
+          <table className="catalog-table live-table graveyard-table">
+            <caption className="sr-only">
+              Solana tokens ranked by drawdown from their recorded peak
+            </caption>
+            <thead>
+              <tr>
+                <th scope="col">Token</th>
+                <th scope="col">From peak</th>
+                <th scope="col">30d change</th>
+                <th scope="col" className="catalog-optional">
+                  Peak price
+                </th>
+                <th scope="col" className="catalog-optional">
+                  Peak date
+                </th>
+                <th scope="col" className="catalog-optional">
+                  Current price
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              {data.rows.map((token) => (
+                <tr key={token.id}>
+                  <th scope="row">
+                    <button
+                      type="button"
+                      className="catalog-row-link graveyard-row-trigger"
+                      aria-haspopup="dialog"
+                      onClick={() => setSelection(token)}
+                    >
+                      <TokenIcon token={token} />
+                      <span>
+                        <strong>{token.symbol}</strong>
+                        <small>{token.name}</small>
+                      </span>
+                      <ChevronRight size={14} aria-hidden="true" />
+                    </button>
+                  </th>
+                  <td className="graveyard-decline">
+                    {changePercent(token.fromPeak)}
+                  </td>
+                  <td className="graveyard-decline">
+                    {changePercent(token.change30d)}
+                  </td>
+                  <td className="catalog-optional">{usd(token.peak)}</td>
+                  <td className="catalog-optional">
+                    {formatPeakDate(token.peakDate)}
+                  </td>
+                  <td className="catalog-optional">{usd(token.price)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          <div className="workbench-footer">
+            <span>{number.format(data.total)} matching tokens</span>
+            <Pager page={data.page} last={data.pages} setPage={setPage} />
+          </div>
+        </>
+      ) : (
+        <DataStatus empty="No covered tokens match these criteria." />
+      )}
+      <p className="research-note">
+        CoinGecko USD prices for{' '}
+        {data ? number.format(data.universe) : 'up to 500'} Solana market
+        listings. The screen measures price decline. Activity and migration
+        evidence are available in each token’s workspace.
+      </p>
+      {selection && (
+        <GraveyardDrawer token={selection} onClose={() => setSelection(null)} />
+      )}
+    </section>
+  );
+}
 
 export function MigrationRadar() {
   const [page, setPage] = useState(1);
@@ -173,7 +464,9 @@ export function MigrationRadar() {
         <div>
           <h2>Solana pool activity</h2>
           <p>
-            GeckoTerminal ranks Solana pools. Compare their 24h volume, price change, and current liquidity.
+            Trending pools from GeckoTerminal. Trading and liquidity can surface
+            destinations to investigate. They do not identify migrating capital,
+            whales, or the source of incoming funds.
           </p>
         </div>
         <span className="data-badge">
@@ -186,8 +479,8 @@ export function MigrationRadar() {
             <Activity size={19} />
           </span>
           <div>
-            <h2>Trending pools</h2>
-            <p>GeckoTerminal rankings for the last 24 hours</p>
+            <h2>Trending destinations</h2>
+            <p>Rankings from GeckoTerminal · 24h trading window</p>
           </div>
           <label className="catalog-sort">
             Sort{' '}
@@ -203,61 +496,61 @@ export function MigrationRadar() {
           </label>
         </div>
         {state.loading || state.error ? (
-          <DataStatus {...state} skeleton="table" />
+          <DataStatus {...state} />
         ) : cards.length ? (
-          <table className="catalog-table live-table ledger-radar-table">
-            <caption className="sr-only">Trending Solana pools from GeckoTerminal</caption>
-            <thead>
-              <tr>
-                <th scope="col">Pool</th>
-                <th scope="col">24h volume</th>
-                <th scope="col">24h change</th>
-                <th scope="col" className="catalog-optional">Liquidity</th>
-                <th scope="col" className="catalog-optional">Trades</th>
-                <th scope="col" className="catalog-optional">Pool opened</th>
-              </tr>
-            </thead>
-            <tbody>
-              {cards.map((pool) => (
-                <tr key={pool.id}>
-                  <th scope="row">
-                    <WorkspaceLink
-                      className="catalog-row-link"
-                      prefetch={false}
-                      view="overview"
-                      token={pool.token.id}
+          <div className="pool-grid">
+            {cards.map((pool) => (
+              <WorkspaceLink
+                key={pool.id}
+                className="pool-card"
+                prefetch={false}
+                view="overview"
+                token={pool.token.id}
+              >
+                <div className="pool-title">
+                  <TokenIcon token={pool.token} />
+                  <div>
+                    <strong>{pool.name}</strong>
+                    <small>{pool.dex}</small>
+                  </div>
+                  <ArrowUpRight size={17} />
+                </div>
+                <dl>
+                  <div>
+                    <dt>24h volume</dt>
+                    <dd>{usd(pool.volume, true)}</dd>
+                  </div>
+                  <div>
+                    <dt>Current liquidity</dt>
+                    <dd>{usd(pool.liquidity, true)}</dd>
+                  </div>
+                  <div>
+                    <dt>24h move</dt>
+                    <dd
+                      className="market-change"
+                      data-negative={(pool.change ?? 0) < 0}
                     >
-                      <TokenIcon token={pool.token} />
-                      <span><strong>{pool.name}</strong><small>{pool.dex}</small></span>
-                    </WorkspaceLink>
-                  </th>
-                  <td>{usd(pool.volume, true)}</td>
-                  <td>
-                    <span className="market-change" data-negative={(pool.change ?? 0) < 0}>
                       {changePercent(pool.change)}
-                    </span>
-                  </td>
-                  <td className="catalog-optional">{usd(pool.liquidity, true)}</td>
-                  <td className="catalog-optional">
-                    {pool.buys === null || pool.sells === null
-                      ? 'n/a'
-                      : number.format(pool.buys) + ' buys · ' + number.format(pool.sells) + ' sells'}
-                  </td>
-                  <td className="catalog-optional">
-                    {pool.created && !Number.isNaN(Date.parse(pool.created))
-                      ? shortDate.format(new Date(pool.created))
-                      : 'n/a'}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+                    </dd>
+                  </div>
+                </dl>
+                <small>
+                  {pool.buys === null || pool.sells === null
+                    ? 'Trade counts unavailable'
+                    : `${number.format(pool.buys)} buys · ${number.format(pool.sells)} sells`}{' '}
+                  {pool.created && !Number.isNaN(Date.parse(pool.created))
+                    ? `· Pool since ${shortDate.format(new Date(pool.created))}`
+                    : ''}
+                </small>
+              </WorkspaceLink>
+            ))}
+          </div>
         ) : (
           <DataStatus empty="GeckoTerminal has no trending pools on this page." />
         )}
         <div className="workbench-footer">
           <span>Observed pool activity</span>
-          <DiscoveryPager page={page} last={3} setPage={setPage} />
+          <Pager page={page} last={3} setPage={setPage} />
         </div>
       </section>
     </>

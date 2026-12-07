@@ -12,7 +12,6 @@ import {
   type PoolSignal,
 } from '../lib/market-types';
 import { DataStatus } from './market-analysis';
-import { EvidenceTag } from './signals';
 import { TokenIcon } from './tokens';
 import { useMarket } from './use-market';
 
@@ -25,7 +24,6 @@ function LiveProofGroup({
   error,
   empty,
   rows,
-  source,
 }: {
   title: string;
   description: string;
@@ -33,7 +31,6 @@ function LiveProofGroup({
   error: string;
   empty: string;
   rows?: ReactNode[];
-  source: string;
 }) {
   return (
     <div className="research-panel live-proof-group">
@@ -63,7 +60,7 @@ function LiveProofGroup({
       ) : (
         <DataStatus empty={empty} />
       )}
-      <p className="live-proof-source">{source}</p>
+      <p className="live-proof-source">CoinGecko, GeckoTerminal</p>
     </div>
   );
 }
@@ -80,22 +77,18 @@ export function LandingLiveProof() {
 
   return (
     <section
-      className="live-proof ledger-live-strip"
+      className="live-proof"
       id="live-proof"
       aria-labelledby="live-proof-title"
     >
-      <header className="ledger-live-heading">
-        <h2 id="live-proof-title">Live market activity</h2>
-        <EvidenceTag status="Observed" />
-      </header>
+      <h2 id="live-proof-title">Live proof</h2>
       <div className="live-proof-grid">
         <LiveProofGroup
-          title="Largest drawdowns"
-          source="CoinGecko"
-          description="CoinGecko prices show how far each token fell from its peak."
+          title="Recently fallen"
+          description="Ranked by drawdown from CoinGecko’s recorded highs."
           state={graveyard}
           error="The Graveyard is temporarily unavailable."
-          empty="No tokens meet the Graveyard criteria."
+          empty="No tokens match the Graveyard screen right now."
           rows={graveyard.data?.rows.slice(0, previewLimit).map((token) => (
             <li key={token.id}>
               <Link
@@ -117,12 +110,11 @@ export function LandingLiveProof() {
           ))}
         />
         <LiveProofGroup
-          title="Trending pools"
-          source="GeckoTerminal"
-          description="GeckoTerminal tracks these trending Solana pools."
+          title="Rising pools"
+          description="Trending Solana pools on GeckoTerminal."
           state={radar}
           error="Trending pools are temporarily unavailable."
-          empty="GeckoTerminal lists no trending pools right now."
+          empty="No trending pools are available right now."
           rows={radar.data?.slice(0, previewLimit).map((pool) => (
             <li key={pool.id}>
               <Link
@@ -139,14 +131,13 @@ export function LandingLiveProof() {
           ))}
         />
       </div>
-      <div className="ledger-live-links">
-        <Link className="text-link live-proof-more" href={workspaceUrl('graveyard', defaultToken)} prefetch={false}>
-          Open the Graveyard <ArrowRight size={15} aria-hidden="true" />
-        </Link>
-        <Link className="text-link live-proof-more" href={workspaceUrl('migration-radar', defaultToken)} prefetch={false}>
-          Open Migration Radar <ArrowRight size={15} aria-hidden="true" />
-        </Link>
-      </div>
+      <Link
+        className="text-link live-proof-more"
+        href={workspaceUrl('graveyard', defaultToken)}
+        prefetch={false}
+      >
+        See the full Graveyard <ArrowRight size={15} aria-hidden="true" />
+      </Link>
     </section>
   );
 }

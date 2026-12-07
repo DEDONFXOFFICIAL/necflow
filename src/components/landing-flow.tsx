@@ -1,202 +1,284 @@
-﻿'use client';
+'use client';
 
-import { useEffect, useRef, useState, type ComponentType } from 'react';
-import { getMediaQuery } from '../lib/browser-media';
-import { dampedFollow, easings, reducedMotionQuery } from '../lib/motion';
-import type { LandingParticleFieldProps } from './landing-particle-field';
+import { useRef } from 'react';
+import type { Kind, LandingToken } from '../lib/market-types';
+import { useLandingRiders, type LandingRider } from './use-landing-riders';
 
-const rowCenters = [83, 172, 261];
+const localTokens = {
+  SOL: ['solana', 'sol'],
+  USDC: ['usd-coin', 'stablecoins'],
+  USDG: ['global-dollar', 'stablecoins'],
+  JUP: ['jupiter-exchange-solana', 'tokens'],
+  BONK: ['bonk', 'tokens'],
+  PYTH: ['pyth-network', 'tokens'],
+  JTO: ['jito-governance-token', 'tokens'],
+  RAY: ['raydium', 'tokens'],
+  WIF: ['dogwifcoin', 'tokens'],
+  HNT: ['helium', 'tokens'],
+  ORCA: ['orca', 'tokens'],
+  POPCAT: ['popcat', 'tokens'],
+} satisfies Record<string, [string, Kind]>;
 
-export type LedgerEntry = { symbol: string; amount: string; weight: number };
-type LedgerFlow = { sale: string; destinations: LedgerEntry[] };
+function localToken(symbol: keyof typeof localTokens): LandingToken {
+  const [id, kind] = localTokens[symbol];
+  return {
+    id,
+    symbol,
+    kind,
+    logo: '/tokens/' + symbol.toLowerCase() + '.webp',
+  };
+}
 
-export function LandingFlow({ sale, destinations }: LedgerFlow) {
-  const viewport = useRef<HTMLDivElement>(null);
-  const [onScreen, setOnScreen] = useState(false);
-  const [allowMotion, setAllowMotion] = useState(false);
-  const [tabVisible, setTabVisible] = useState(false);
-  const [ParticleField, setParticleField] = useState<ComponentType<LandingParticleFieldProps>>();
-  const [status, setStatus] = useState<'pending' | 'ready' | 'failed'>('pending');
-  const showParticles = allowMotion && status === 'ready';
+const fallback = (Object.keys(localTokens) as (keyof typeof localTokens)[]).map(
+  localToken,
+);
 
-  useEffect(() => {
-    const preference = getMediaQuery(reducedMotionQuery);
-    function refresh() {
-      setAllowMotion(preference?.matches === false);
-      if (preference?.matches) {
-        setStatus((current) => current === 'ready' ? 'pending' : current);
-      }
-      setTabVisible(!document.hidden);
-    }
-    refresh();
-    preference?.addEventListener?.('change', refresh);
-    document.addEventListener('visibilitychange', refresh);
-    return () => {
-      preference?.removeEventListener?.('change', refresh);
-      document.removeEventListener('visibilitychange', refresh);
-    };
-  }, []);
+// Hub windows cover each path within 75 SVG units of the center, including the token halo.
+const tracks = [
+  {
+    path: 'M42 151 C103 111 149 143 195 206 S282 285 385 306 C465 323 471 187 550 167 S661 132 713 156',
+    duration: 102.1,
+    hubWindow: [42.1, 62],
+    seed: { symbol: 'JUP', entersHubAt: -19.3, rest: [604, 153] },
+  },
+  {
+    path: 'M38 392 C112 439 148 379 194 352 S290 283 385 306 C478 331 487 407 558 421 S662 432 711 374',
+    duration: 108,
+    hubWindow: [43.1, 64.5],
+    seed: { symbol: 'BONK', entersHubAt: 24.5, rest: [125, 401] },
+  },
+  {
+    path: 'M35 264 C101 291 147 309 207 265 S321 244 385 306 C446 365 481 346 539 301 S647 258 716 267',
+    duration: 109.6,
+    hubWindow: [45.4, 67.7],
+    seed: { symbol: 'USDG', entersHubAt: 1.4, rest: [285, 246] },
+  },
+  {
+    path: 'M45 462 C115 483 158 420 194 352 S274 309 385 306 C446 304 487 214 548 227 S641 342 713 314',
+    duration: 133.1,
+    hubWindow: [56.5, 81.9],
+    seed: { symbol: 'POPCAT', entersHubAt: -70.5, rest: [646, 303] },
+  },
+  {
+    path: 'M43 203 C125 225 164 176 231 212 S289 275 385 306 C473 337 502 204 548 167 S641 104 710 118',
+    duration: 112,
+    hubWindow: [42.7, 64.9],
+    seed: { symbol: 'SOL', entersHubAt: 46.7, rest: [148, 205] },
+  },
+  {
+    path: 'M40 321 C131 282 166 350 231 328 S302 282 385 306 C478 333 471 390 536 413 S655 475 710 426',
+    duration: 112,
+    hubWindow: [43.1, 66.3],
+    seed: { symbol: 'JTO', entersHubAt: -44.3, rest: [630, 440] },
+  },
+  {
+    path: 'M41 427 C109 435 147 335 213 346 S298 366 385 306 C470 247 486 292 553 264 S645 199 712 207',
+    duration: 114,
+    hubWindow: [47.7, 71.3],
+    seed: { symbol: 'WIF', entersHubAt: 69.8, rest: [593, 249] },
+  },
+] as const;
 
-  useEffect(() => {
-    const element = viewport.current;
-    if (!element) return;
-    if (typeof IntersectionObserver === 'function') {
-      const observer = new IntersectionObserver(([entry]) => setOnScreen(entry.isIntersecting));
-      observer.observe(element);
-      return () => observer.disconnect();
-    }
-    function measure() {
-      if (!element) return;
-      const { top, bottom } = element.getBoundingClientRect();
-      setOnScreen(bottom > 0 && top < window.innerHeight);
-    }
-    measure();
-    window.addEventListener('scroll', measure, { passive: true });
-    window.addEventListener('resize', measure);
-    return () => {
-      window.removeEventListener('scroll', measure);
-      window.removeEventListener('resize', measure);
-    };
-  }, []);
+const initialRiders: LandingRider[] = tracks.map(
+  ({ duration, hubWindow, seed }, track) => ({
+    token: localToken(seed.symbol),
+    track,
+    duration,
+    hubWindow,
+    startsAt: seed.entersHubAt - hubWindow[0],
+  }),
+);
 
-  useEffect(() => {
-    if (!allowMotion || !onScreen || !tabVisible || status === 'failed' || ParticleField) return;
-    let active = true;
-    import('./landing-particle-field').then(
-      ({ LandingParticleField }) => { if (active) setParticleField(() => LandingParticleField); },
-      () => { if (active) setStatus('failed'); },
-    );
-    return () => { active = false; };
-  }, [allowMotion, onScreen, tabVisible, status, ParticleField]);
+const branches = [
+  'M66 192 C128 180 166 254 207 265',
+  'M195 206 C251 201 238 143 303 126 S428 130 455 119',
+  'M194 352 C257 347 246 417 310 425 S421 393 446 347',
+  'M550 167 C611 158 624 212 687 197',
+  'M548 227 C611 231 620 174 720 190',
+  'M539 301 C604 277 620 360 704 357',
+  'M558 421 C607 433 654 484 716 459',
+];
 
+const junctions = [
+  [195, 206],
+  [207, 265],
+  [194, 352],
+  [550, 167],
+  [548, 227],
+  [539, 301],
+  [558, 421],
+];
+
+function TokenMarker({ token }: { token: LandingToken }) {
+  const { symbol, logo } = token;
   return (
-    <figure className="ledger-figure" data-visualization={showParticles ? 'particles' : 'svg'}>
-      <figcaption className="ledger-figure-head">
-        <img src="/necflow-mark.webp" alt="" width={23} height={23} />
-        <span>Migration ledger</span>
-        <span className="ledger-demo">Demo data</span>
-      </figcaption>
-      <div className="ledger-visual" ref={viewport}>
-        {!showParticles && (
-          <LedgerSvg
-            sale={sale}
-            destinations={destinations}
-            animate={allowMotion && onScreen && tabVisible}
-          />
-        )}
-        {allowMotion && ParticleField && status !== 'failed' && (
-          <ParticleField
-            active={onScreen && tabVisible}
-            visible={showParticles}
-            onStatus={setStatus}
-          />
-        )}
-      </div>
-      <div className="ledger-figure-foot">
-        <span>{showParticles ? 'Source: NecFlow particle model' : 'Source: NecFlow timeline model'}</span>
-        <span>{showParticles ? 'Illustrative paths' : 'USD'}</span>
-      </div>
-    </figure>
+    <>
+      <circle className="landing-token-halo" r="26" />
+      <circle className="landing-token-ring" r="21" />
+      {symbol === 'JTO' && <circle r="15" fill="#dedce6" />}
+      <image
+        href={logo}
+        x="-15"
+        y="-15"
+        width="30"
+        height="30"
+        clipPath="url(#landing-token-crop)"
+      />
+      <text className="landing-token-label" x="0" y="39">
+        {symbol.length > 10 ? symbol.slice(0, 9) + '…' : symbol}
+      </text>
+    </>
   );
 }
 
-function LedgerSvg({ sale, destinations, animate }: LedgerFlow & { animate: boolean }) {
-  const illustration = useRef<SVGSVGElement>(null);
-
-  useEffect(() => {
-    const drawing = illustration.current;
-    if (!drawing || !animate) return;
-    let frame = 0;
-    let last: number | undefined;
-    let current = 0;
-    let top = 0;
-    let revealHeight = 1;
-    let measure = true;
-    let painted = -1;
-
-    const draw = (now: number) => {
-      frame = 0;
-      const scroll = window.scrollY;
-      if (measure) {
-        measure = false;
-        const bounds = drawing.getBoundingClientRect();
-        top = bounds.top + scroll;
-        revealHeight = Math.max(1, Math.min(bounds.height, window.innerHeight));
-      }
-      const target = Math.min(1, Math.max(0, (window.innerHeight + scroll - top) / revealHeight));
-      const dt = last === undefined ? 0 : Math.min(0.05, (now - last) / 1_000);
-      current = dampedFollow(current, target, dt, 12);
-      last = now;
-      const settled = Math.abs(current - target) < 0.003;
-      if (settled) current = target;
-      const offset = Math.round(1000 * (1 - easings.inOutQuart(current)));
-      if (offset !== painted) {
-        drawing.style.setProperty('--route-offset', String(offset / 1000));
-        painted = offset;
-      }
-      if (!settled) frame = requestAnimationFrame(draw);
-    };
-
-    function refresh() {
-      if (!frame) frame = requestAnimationFrame(draw);
-    }
-    function resize() {
-      measure = true;
-      refresh();
-    }
-    refresh();
-    window.addEventListener('scroll', refresh, { passive: true });
-    window.addEventListener('resize', resize);
-    return () => {
-      cancelAnimationFrame(frame);
-      window.removeEventListener('scroll', refresh);
-      window.removeEventListener('resize', resize);
-      drawing.style.removeProperty('--route-offset');
-    };
-  }, [animate]);
+export function LandingFlow() {
+  const artwork = useRef<SVGSVGElement>(null);
+  const { riders, staticArtwork } = useLandingRiders(
+    artwork,
+    initialRiders,
+    fallback,
+  );
 
   return (
-    <>
-      <svg className="ledger-route" viewBox="0 0 540 340" ref={illustration} aria-hidden="true">
+    <div className="landing-art" data-static={staticArtwork || undefined}>
+      <svg
+        ref={artwork}
+        viewBox="0 96 750 415"
+        aria-hidden="true"
+        focusable="false"
+      >
         <defs>
-          <pattern id="ledger-grid" width="22" height="22" patternUnits="userSpaceOnUse">
-            <path d="M 22 0 H 0 V 22" fill="none" className="ledger-gridline" />
-          </pattern>
+          <radialGradient id="landing-glow">
+            <stop stopColor="var(--accent)" stopOpacity=".29" />
+            <stop offset="1" stopColor="var(--accent)" stopOpacity="0" />
+          </radialGradient>
+          <radialGradient id="landing-core">
+            <stop stopColor="var(--landing-core-light)" />
+            <stop offset="1" stopColor="var(--landing-core-surface)" />
+          </radialGradient>
+          <linearGradient id="landing-trail">
+            <stop stopColor="var(--accent)" stopOpacity="0" />
+            <stop offset=".18" stopColor="var(--accent)" stopOpacity=".64" />
+            <stop offset=".52" stopColor="var(--plot-tip)" stopOpacity=".90" />
+            <stop offset=".82" stopColor="var(--accent)" stopOpacity=".64" />
+            <stop offset="1" stopColor="var(--accent)" stopOpacity="0" />
+          </linearGradient>
+          <clipPath id="landing-token-crop">
+            <circle r="15" />
+          </clipPath>
+          {tracks.map(({ path }, index) => (
+            <path
+              key={path}
+              id={'landing-track-' + index}
+              pathLength="1"
+              d={path}
+            />
+          ))}
         </defs>
-        <rect width="540" height="340" fill="url(#ledger-grid)" />
-        <path d="M28 40h10m-5-5v10m469-5h10m-5-5v10M28 302h10m-5-5v10m469-5h10m-5-5v10"
-          className="ledger-grid-cross" />
-        <text x="34" y="65" className="ledger-svg-label">Source</text>
-        <text x="379" y="42" className="ledger-svg-label">Top destinations</text>
-        {destinations.map(({ symbol, weight }, index) => {
-          const y = rowCenters[index];
-          const route = `M162 171 H205 C269 171 252 ${y} 315 ${y} H376`;
-          return (
-            <g key={symbol} data-leading={index === 0}>
-              <path d={route} className="ledger-ghost-line" />
-              <path d={route} pathLength={1} className="ledger-drawn-line" strokeWidth={2 + weight * 4} />
+        <ellipse
+          cx="389"
+          cy="306"
+          rx="346"
+          ry="208"
+          fill="url(#landing-glow)"
+        />
+        <g className="landing-filaments">
+          {tracks.map(({ path }, index) => (
+            <g key={path}>
+              {[-13, -5, 5, 13].map((offset) => (
+                <use
+                  key={offset}
+                  href={'#landing-track-' + index}
+                  transform={'translate(0 ' + offset + ')'}
+                  opacity={0.64 - Math.abs(offset) * 0.019}
+                />
+              ))}
             </g>
-          );
-        })}
-        <rect className="ledger-node ledger-source-node" x="34" y="125" width="128" height="90" rx="4" />
-        <text x="47" y="153" className="ledger-svg-label">Sale proceeds</text>
-        <text x="47" y="181" className="ledger-svg-value">BONK</text>
-        <text x="47" y="201" className="ledger-svg-amount">{sale}</text>
-        {destinations.map(({ symbol, amount }, index) => {
-          const y = rowCenters[index];
-          return (
-            <g key={symbol} data-leading={index === 0}>
-              <rect className="ledger-node" x="376" y={y - 26} width="133" height="53" rx="4" />
-              <text x="388" y={y - 3} className="ledger-svg-value">{symbol}</text>
-              <text x="388" y={y + 16} className="ledger-svg-amount">{amount}</text>
-            </g>
-          );
-        })}
+          ))}
+        </g>
+        <g className="landing-branches">
+          {branches.map((path) => (
+            <path key={path} d={path} />
+          ))}
+        </g>
+        {tracks.map(({ path }, index) => (
+          <g key={path} className="landing-route">
+            <use href={'#landing-track-' + index} />
+            <use
+              className="landing-route-current"
+              href={'#landing-track-' + index}
+            />
+          </g>
+        ))}
+        <g className="landing-junctions">
+          {junctions.map(([x, y]) => (
+            <circle key={x} cx={x} cy={y} r="2.5" />
+          ))}
+        </g>
+        <g className="landing-sparks">
+          {Array.from({ length: 44 }, (_, index) => (
+            <circle
+              key={index}
+              cx={51 + ((index * 139) % 653)}
+              cy={117 + ((index * 103) % 369)}
+              r={index % 7 === 0 ? 1.9 : 0.85}
+              opacity={0.16 + (index % 5) * 0.11}
+            />
+          ))}
+        </g>
+        <g className="landing-token-motion">
+          {riders.map(({ token, track, duration, startsAt }, slot) => {
+            const dur = duration + 's';
+            const begin = startsAt + 's';
+            return (
+              <g
+                key={slot + ':' + startsAt}
+                data-rider={token.symbol}
+                data-token={token.id}
+                opacity="0"
+              >
+                <TokenMarker token={token} />
+                <animateMotion dur={dur} begin={begin}>
+                  <mpath href={'#landing-track-' + track} />
+                </animateMotion>
+                <animate
+                  attributeName="opacity"
+                  values="0;1;1;0"
+                  keyTimes="0;0.055;0.945;1"
+                  dur={dur}
+                  begin={begin}
+                />
+              </g>
+            );
+          })}
+        </g>
+        <g className="landing-token-still">
+          {tracks.map(
+            ({
+              seed: {
+                symbol,
+                rest: [x, y],
+              },
+            }) => (
+              <g key={symbol} transform={'translate(' + x + ' ' + y + ')'}>
+                <TokenMarker token={localToken(symbol)} />
+              </g>
+            ),
+          )}
+        </g>
+        <g className="landing-core" transform="translate(385 306)">
+          <circle className="landing-core-bezel" r="61" />
+          <circle className="landing-core-disc" r="51" />
+          <circle className="landing-core-rim" r="45" />
+          <image
+            href="/necflow-mark.webp"
+            x="-34"
+            y="-20"
+            width="68"
+            height="40"
+          />
+        </g>
       </svg>
-      <p className="sr-only">
-        Demo BONK sale proceeds {sale}. Largest modeled destinations:
-        {' '}{destinations.map(({ symbol, amount }) => `${symbol} ${amount}`).join(', ')}.
-      </p>
-    </>
+    </div>
   );
 }

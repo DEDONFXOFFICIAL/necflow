@@ -1,7 +1,5 @@
 'use client';
 
-import './tokens.css';
-
 import { RecoveryPanel } from './recovery-panel';
 
 export default function GlobalError({ error, retry }: { error: unknown; retry: () => void }) {

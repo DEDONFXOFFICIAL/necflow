@@ -12,22 +12,21 @@ import {
 import { useId, useRef, useState } from 'react';
 import { money, percent, snapshots, type Migration } from './migration-data';
 import { MigrationMap, type FlowFilter } from './migration-map';
-import { WorkbenchNumber } from './workbench-number';
 import { stages } from './migration-projection';
 import type { Token } from './tokens';
 
 const filters = [
-  { id: 'all', label: 'All' },
-  { id: 'capital', label: 'Capital' },
-  { id: 'community', label: 'Community' },
-  { id: 'transfer', label: 'Transfers' },
+  { id: 'all', label: 'All flows', short: 'All' },
+  { id: 'capital', label: 'Capital', short: 'Cap.' },
+  { id: 'community', label: 'Community', short: 'Comm.' },
+  { id: 'transfer', label: 'Transfers', short: 'Xfers' },
 ] as const;
 
 const stageDescriptions = [
-  'These are possible funding sources before buyers acquired the token.',
-  'The selected token sits at the center. Choose another token to see its routes.',
-  'Funds may move to SOL, stablecoins, or trading venues. Some funds stay in place.',
-  'Later buys show what holders might buy next. Tracing sale proceeds requires linked transactions.',
+  'Possible sources of funds before the selected token was bought.',
+  'The asset at the center of the map. Choose another token to refocus.',
+  'Possible destinations such as SOL, stablecoins, venues or retained balances.',
+  'What the community might buy next. A later buy alone cannot trace sale proceeds.',
 ];
 
 export function Timeline({
@@ -135,15 +134,18 @@ export function Timeline({
               aria-label="Filter migration pathways"
               data-component="flow-filters"
             >
-              {filters.map(({ id, label }) => (
+              {filters.map(({ id, label, short }) => (
                 <button
                   type="button"
                   key={id}
-
+                  aria-label={label}
                   aria-pressed={filter === id}
                   onClick={() => setFilter(id)}
                 >
-                  {label}
+                  <span className="flow-filter-label">{label}</span>
+                  <span className="flow-filter-short" aria-hidden="true">
+                    {short}
+                  </span>
                 </button>
               ))}
             </div>
@@ -226,10 +228,10 @@ export function Timeline({
         <span className="map-example">Simulated data</span>
         <span className="map-help">
           <span className="desktop-map-help">
-            Drag destinations or use arrow keys. Select a group to expand.
+            Select a group to expand · Zoom to pan
           </span>
           <span className="touch-map-help">
-            Drag destinations to move them. Tap a group to expand.
+            Tap a group to expand · Zoom to pan
           </span>
         </span>
       </div>
@@ -243,15 +245,15 @@ export function Timeline({
           <dl className="migration-metrics">
             <div>
               <dt>Attributed inflow</dt>
-              <dd><WorkbenchNumber value={data.inflow} format={money.format} /></dd>
+              <dd>{money.format(data.inflow)}</dd>
             </div>
             <div>
               <dt>Community buys</dt>
-              <dd><WorkbenchNumber value={data.communityBuys} format={money.format} /></dd>
+              <dd>{money.format(data.communityBuys)}</dd>
             </div>
             <div>
               <dt>Sale proceeds</dt>
-              <dd><WorkbenchNumber value={data.proceeds} format={money.format} /></dd>
+              <dd>{money.format(data.proceeds)}</dd>
             </div>
           </dl>
         </div>
@@ -274,8 +276,8 @@ export function Timeline({
         </div>
       </div>
       <p className="migration-note">
-        The model supplies these amounts and routes.
-          The source of funds for later purchases and venue transfers remains unverified.
+        Amounts and pathways are simulated. Subsequent purchases and venue
+        transfers have an unverified funding source.
       </p>
       <p className="sr-only" role="status">
         Exploring {token.symbol} on {snapshots[snapshot].label}.{' '}

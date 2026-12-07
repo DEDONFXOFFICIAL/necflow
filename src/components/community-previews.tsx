@@ -162,7 +162,7 @@ export function CommunityPreviews({ tokenId }: { tokenId: string }) {
       >
         <p className="community-demo-stat">{demo.smartMoney.direction}</p>
         <p className="research-note">
-          The example models trades by wallets with past profits.
+          Example activity for a hypothetical historically profitable cohort.
         </p>
         <dl className="community-demo-values">
           <div>

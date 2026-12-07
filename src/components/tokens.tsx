@@ -79,9 +79,20 @@ export function SolanaMark() {
 }
 
 export function TokenIcon({ token }: { token: Token }) {
+  if (!token.logo) {
+    return (
+      <span className="token-icon token-monogram" aria-hidden="true">
+        {token.symbol.slice(0, 2)}
+      </span>
+    );
+  }
   return (
-    <span className="token-icon token-monogram" aria-hidden="true">
-      {token.symbol.slice(0, 2)}
-    </span>
+    <img
+      className="token-icon"
+      src={token.logo}
+      width="27"
+      height="27"
+      alt=""
+    />
   );
 }

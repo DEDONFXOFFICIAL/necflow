@@ -5,8 +5,9 @@
   display: grid;
   place-items: center;
   padding: 24px;
-  color: var(--text);
-  background: var(--ink);
+  color-scheme: dark;
+  color: #f6f4ed;
+  background: #111113;
   font: 16px/1.5 system-ui, sans-serif;
 }
 
@@ -23,7 +24,7 @@
 
 .panel p {
   margin: 12px 0 0;
-  color: var(--muted);
+  color: #c1beb4;
 }
 
 .actions {
@@ -36,15 +37,15 @@
 .actions button {
   min-height: 44px;
   padding: 8px 14px;
-  border: 1px solid var(--accent-ink);
-  border-radius: var(--radius-control);
-  color: var(--accent-ink);
-  background: var(--surface-solid);
+  border: 1px solid #ffe064;
+  border-radius: 8px;
+  color: #ffe064;
+  background: #232329;
   font: inherit;
   cursor: pointer;
 }
 
 .actions button:focus-visible {
-  outline: 2px solid var(--accent-ink);
+  outline: 2px solid #ffe064;
   outline-offset: 3px;
 }

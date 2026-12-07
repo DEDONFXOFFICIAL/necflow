@@ -1,70 +1,81 @@
-﻿import Link from 'next/link';
-import { ArrowDown, ArrowRight } from 'lucide-react';
+import Link from 'next/link';
+import { ArrowRight, ChevronDown } from 'lucide-react';
 import { Attribution, ThemeToggle, Wordmark } from '../components/brand';
 import { LandingFlow } from '../components/landing-flow';
-import { LandingLedgerCards } from '../components/landing-ledger-cards';
-import { LandingLedgerStory } from '../components/landing-ledger-story';
 import { LandingLiveProof } from '../components/landing-live-proof';
 import { LandingSections } from '../components/landing-sections';
-import { buildScenario, getMigration, money, snapshots } from '../components/migration-data';
 import { TokenSearch } from '../components/token-search';
-import { illustrativeTokens } from '../components/tokens';
 import { defaultToken, workspaceUrl } from '../lib/market-types';
-
-const bonk = illustrativeTokens.find(({ id }) => id === defaultToken)!;
-const demo = getMigration(bonk, buildScenario(illustrativeTokens, snapshots.length - 1));
-const destinations = demo.destinations
-  .filter(({ evidence, to }) => evidence === 'capital' && to.token)
-  .sort((a, b) => b.amount - a.amount)
-  .slice(0, 3)
-  .map(({ to, amount }) => ({
-    symbol: to.label,
-    amount: money.format(amount),
-    weight: amount / demo.proceeds,
-  }));
 
 export default function Home() {
   return (
-    <div className="app landing ledger-landing">
-      <header className="ledger-header frame">
+    <div className="app landing">
+      <header className="landing-header frame">
         <Wordmark />
-        <nav aria-label="Main navigation">
-          <Link href={workspaceUrl('graveyard', defaultToken)} data-particle-decay="">
-            Graveyard
-          </Link>
-          <Link href={workspaceUrl('token-explorer', defaultToken)} className="ledger-header-entry">
-            Workspace <ArrowRight size={16} aria-hidden="true" />
+        <div>
+          <Link
+            className="landing-entry"
+            href={workspaceUrl('token-explorer', defaultToken)}
+          >
+            Open workspace <ArrowRight size={16} />
           </Link>
           <ThemeToggle />
-        </nav>
+        </div>
       </header>
       <main className="frame">
-        <section className="ledger-hero" aria-labelledby="landing-title">
-          <div className="ledger-copy">
-            <p className="ledger-kicker"><span aria-hidden="true" /> Solana migration research</p>
-            <h1 id="landing-title">Tokens die.<br />Capital moves.</h1>
-            <p className="ledger-intro">
-              Compare modeled flows after Solana token sales with observed market activity.
+        <section className="landing-hero" aria-labelledby="landing-title">
+          <div className="landing-copy">
+            <p className="landing-kicker">
+              <span>Solana</span> Capital Intelligence
+            </p>
+            <h1 id="landing-title">
+              Tokens die.
+              <br />
+              <em>Capital moves.</em>
+            </h1>
+            <p className="landing-question">
+              When a token dies, where does its community go next?
+            </p>
+            <p className="landing-description">
+              Explore Solana token markets, holder coverage, and on-chain pool
+              activity in NecFlow.
             </p>
             <TokenSearch
               prominent
               mintOnly
               descriptionId="landing-mint-hint"
-              landmarkLabel="Search by mint address"
+              landmarkLabel="Hero token search"
             />
-            <p id="landing-mint-hint" className="ledger-hint">Use a Solana mint address.</p>
-            <a href="#ledger-story" className="ledger-scroll-link">
-              <ArrowDown size={15} aria-hidden="true" /> Follow the flow
-            </a>
+            <p className="landing-mint-hint" id="landing-mint-hint">
+              Paste a Solana contract or mint address to open the workspace.
+            </p>
+            <div className="landing-discovery">
+              <p>Browse tokens and explore their flows.</p>
+              <Link
+                className="landing-graveyard"
+                href={workspaceUrl('graveyard', defaultToken)}
+              >
+                Graveyard
+              </Link>
+            </div>
           </div>
-          <LandingFlow sale={money.format(demo.proceeds)} destinations={destinations} />
+          <LandingFlow />
         </section>
-        <LandingLedgerStory />
-        <LandingLedgerCards destinations={destinations} />
+        <div className="landing-scroll-strip">
+          <a
+            className="landing-scroll-cue"
+            href="#live-proof"
+            aria-label="Scroll to Live proof"
+          >
+            <ChevronDown size={18} aria-hidden="true" />
+          </a>
+        </div>
         <LandingLiveProof />
         <LandingSections />
       </main>
-      <div className="frame"><Attribution /></div>
+      <div className="frame">
+        <Attribution showSource={false} />
+      </div>
     </div>
   );
 }

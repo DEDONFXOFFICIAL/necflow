@@ -27,7 +27,8 @@ export function RecoveryPanel({ error, retry }: {
       <section className={styles.panel}>
         <h1 id="recovery-title">NecFlow couldn’t load this page</h1>
         <p>
-          Try loading the page again. Reset clears this browser’s saved theme, sidebar preference, watchlist, and price rule.
+          Try loading it again. Resetting local data clears the theme, sidebar
+          preference, and watchlist saved in this browser.
         </p>
         <div className={styles.actions}>
           <button type="button" onClick={retry}>Try again</button>
@@ -35,7 +36,8 @@ export function RecoveryPanel({ error, retry }: {
         </div>
         {resetFailed && (
           <p role="status">
-            This browser blocked access to local data. Try loading the page again.
+            This browser blocked access to local data. You can still try loading
+            the page again.
           </p>
         )}
         {reference && <p>Reference {reference}</p>}

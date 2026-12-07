@@ -3,7 +3,6 @@
 import { Coins, LocateFixed, Minus, Plus } from 'lucide-react';
 import {
   useEffect,
-  useId,
   useLayoutEffect,
   useMemo,
   useRef,
@@ -12,7 +11,7 @@ import {
   type PointerEvent,
   type ReactNode,
 } from 'react';
-import type { Point } from '../lib/motion';
+import { getMediaQuery } from '../lib/browser-media';
 import {
   evidenceName,
   flowTime,
@@ -31,31 +30,12 @@ import {
   sceneHeight,
   sceneWidth,
   stages,
-  type Link,
   type Node,
 } from './migration-projection';
 import { GroupGlyph, PathwayDetails } from './pathway-details';
 import { TokenIcon, type Token } from './tokens';
 
 export type FlowFilter = 'all' | Evidence;
-const nodeSteps: Record<string, Point> = {
-  ArrowLeft: { x: -14, y: 0 },
-  ArrowRight: { x: 14, y: 0 },
-  ArrowUp: { x: 0, y: -12 },
-  ArrowDown: { x: 0, y: 12 },
-};
-
-type NodeGesture = {
-  pointer: number;
-  node: Node;
-  element: HTMLButtonElement;
-  client: Point;
-  origin: Point;
-  units: Point;
-  moved: boolean;
-  pending?: Point;
-};
-
 type Tip = {
   lines: Flow[];
   title: string;
@@ -71,11 +51,14 @@ function MapGlyph({ node }: { node: Node }) {
   const members = node.members.flatMap(({ asset }) =>
     asset.token ? [asset.token] : [],
   );
-  const marks = members.slice(0, 3);
-  if (!marks.length) return <GroupGlyph group={node.group} />;
+  const logos = [
+    ...members.filter((token) => token.logo),
+    ...members.filter((token) => !token.logo),
+  ].slice(0, 3);
+  if (!logos.length) return <GroupGlyph group={node.group} />;
   return (
-    <span className="map-logo-stack" data-size={marks.length}>
-      {marks.map((token) => (
+    <span className="map-logo-stack" data-size={logos.length}>
+      {logos.map((token) => (
         <TokenIcon key={token.id} token={token} />
       ))}
     </span>
@@ -104,13 +87,6 @@ export function MigrationMap({
   const { nodes, links } = useMemo(() => projectMigration(data), [data]);
   const scroller = useRef<HTMLDivElement>(null);
   const wrapper = useRef<HTMLDivElement>(null);
-  const instructions = useId();
-  const positions = useMemo(() => new Map<string, Point>(), [token.id, snapshot]);
-  const nodeElements = useRef(new Map<string, HTMLButtonElement>());
-  const linkElements = useRef(new Map<string, SVGGElement>());
-  const nodeGesture = useRef<NodeGesture | null>(null);
-  const nodeFrame = useRef(0);
-  const ignoreClick = useRef<string | null>(null);
   const categoryTrigger = useRef<HTMLButtonElement>(null);
   const gesture = useRef<{
     id: number;
@@ -235,13 +211,16 @@ export function MigrationMap({
     return () => element.removeEventListener('wheel', wheel);
   }, []);
 
-  function goToStage(stage: number) {
+  function goToStage(stage: number, smooth = true) {
     const element = scroller.current!;
     setTip(null);
     if (current.current.zoom === 1)
       element
         .querySelector<HTMLButtonElement>(`.map-node[data-stage="${stage}"]`)
         ?.focus({ preventScroll: true });
+    const animate =
+      smooth &&
+      getMediaQuery('(prefers-reduced-motion: reduce)')?.matches === false;
     element.scrollTo({
       left:
         (current.current.worldWidth * columns[stage]) / sceneWidth -
@@ -251,122 +230,15 @@ export function MigrationMap({
         (220 / sceneHeight) * current.current.worldHeight -
           element.clientHeight / 2,
       ),
-      behavior: 'instant',
+      behavior: animate ? 'smooth' : 'instant',
     });
   }
 
   function reset() {
-    for (const node of nodes) {
-      const element = nodeElements.current.get(node.id);
-      if (positions.has(node.id) && element) drawNode(node, node, element);
-    }
-    positions.clear();
     zoomAnchor.current = null;
     setZoom(1);
     const element = scroller.current!;
     element.scrollTo({ left: 0, top: 0 });
-    setTip(null);
-  }
-
-  function positioned(link: Link) {
-    return {
-      ...link,
-      start: { ...link.start, ...positions.get(link.start.id) },
-      end: { ...link.end, ...positions.get(link.end.id) },
-    };
-  }
-
-  function incident(nodeId: string) {
-    return links.filter(({ start, end }) => start.id === nodeId || end.id === nodeId);
-  }
-
-  function drawNode(node: Node, point: Point, element: HTMLButtonElement) {
-    const center = columns[node.stage];
-    const x = Math.min(sceneWidth - 62, center + 76, Math.max(center - 76, point.x));
-    const y = Math.min(sceneHeight - 45, Math.max(51, point.y));
-    positions.set(node.id, { x, y });
-    element.style.left = (x / sceneWidth) * 100 + '%';
-    element.style.top = (y / sceneHeight) * 100 + '%';
-    for (const link of incident(node.id)) {
-      const adjusted = positioned(link);
-      const path = curve(adjusted);
-      const group = linkElements.current.get(link.id);
-      group?.querySelectorAll('path').forEach((element) => {
-        const braid = Number(element.dataset.braid);
-        element.setAttribute('d', braid ? curve(adjusted, braid) : path);
-      });
-    }
-  }
-
-  function beginNode(event: PointerEvent<HTMLButtonElement>, node: Node) {
-    if (event.button !== 0 || !event.isPrimary || nodeGesture.current) return;
-    const element = event.currentTarget;
-    const plane = element.parentElement?.getBoundingClientRect();
-    if (!plane?.width || !plane.height) return;
-    ignoreClick.current = null;
-    nodeGesture.current = {
-      node, element, pointer: event.pointerId,
-      origin: positions.get(node.id) ?? node,
-      client: { x: event.clientX, y: event.clientY },
-      units: { x: sceneWidth / plane.width, y: sceneHeight / plane.height },
-      moved: false,
-    };
-    element.setPointerCapture(event.pointerId);
-  }
-
-  function moveNode(event: PointerEvent<HTMLButtonElement>) {
-    const drag = nodeGesture.current;
-    if (!drag || drag.pointer !== event.pointerId) return;
-    const dx = event.clientX - drag.client.x;
-    const dy = event.clientY - drag.client.y;
-    if (!drag.moved) {
-      if (Math.hypot(dx, dy) < 5) return;
-      drag.moved = true;
-      ignoreClick.current = drag.node.id;
-      drag.element.dataset.moving = 'true';
-      for (const link of incident(drag.node.id)) {
-        linkElements.current.get(link.id)?.setAttribute('data-moving', 'true');
-      }
-      setTip(null);
-    }
-    drag.pending = {
-      x: drag.origin.x + dx * drag.units.x,
-      y: drag.origin.y + dy * drag.units.y,
-    };
-    if (!nodeFrame.current) nodeFrame.current = requestAnimationFrame(() => {
-      nodeFrame.current = 0;
-      if (drag.pending) drawNode(drag.node, drag.pending, drag.element);
-    });
-  }
-
-  function endNode(event: PointerEvent<HTMLButtonElement>) {
-    const drag = nodeGesture.current;
-    if (!drag || drag.pointer !== event.pointerId) return;
-    nodeGesture.current = null;
-    cancelAnimationFrame(nodeFrame.current);
-    nodeFrame.current = 0;
-    if (drag.pending) drawNode(drag.node, drag.pending, drag.element);
-    delete drag.element.dataset.moving;
-    for (const link of incident(drag.node.id)) {
-      linkElements.current.get(link.id)?.removeAttribute('data-moving');
-    }
-    if (drag.element.hasPointerCapture(event.pointerId))
-      drag.element.releasePointerCapture(event.pointerId);
-  }
-
-  useEffect(() => () => {
-    cancelAnimationFrame(nodeFrame.current);
-    nodeFrame.current = 0;
-    nodeGesture.current = null;
-    ignoreClick.current = null;
-  }, [positions]);
-
-  function moveNodeByKey(event: KeyboardEvent<HTMLButtonElement>, node: Node) {
-    const delta = nodeSteps[event.key];
-    if (!delta) return;
-    event.preventDefault();
-    const point = positions.get(node.id) ?? node;
-    drawNode(node, { x: point.x + delta.x, y: point.y + delta.y }, event.currentTarget);
     setTip(null);
   }
 
@@ -533,7 +405,7 @@ export function MigrationMap({
             <button
               type="button"
               aria-label="Fit full timeline"
-              title="Fit full timeline and reset node positions"
+              title="Fit full timeline"
               onClick={reset}
             >
               <LocateFixed size={16} />
@@ -545,7 +417,6 @@ export function MigrationMap({
       {usesResizeFallback && (
         <p className="research-note">The map resizes with the browser window.</p>
       )}
-      <p id={instructions} className="sr-only">Use arrow keys to move this node. Fit the full timeline to reset positions.</p>
       <div className="map-wrap" ref={wrapper}>
         <div
           ref={scroller}
@@ -603,15 +474,10 @@ export function MigrationMap({
                     expanded === start ||
                     expanded === end;
                   const title = `${start.label} → ${end.label}`;
-                  const adjusted = positioned(link);
-                  const svgPath = curve(adjusted);
+                  const svgPath = curve(link);
                   return (
                     <g
                       key={link.id}
-                      ref={(element) => {
-                        if (element) linkElements.current.set(link.id, element);
-                        else linkElements.current.delete(link.id);
-                      }}
                       className="map-link"
                       data-evidence={evidence}
                       data-outcome={
@@ -620,8 +486,8 @@ export function MigrationMap({
                       data-muted={!visible}
                       data-active={active}
                     >
-                      <path className="map-path-braid" data-braid="24" d={curve(adjusted, 24)} />
-                      <path className="map-path-braid" data-braid="-24" d={curve(adjusted, -24)} />
+                      <path className="map-path-braid" d={curve(link, 24)} />
+                      <path className="map-path-braid" d={curve(link, -24)} />
                       <path
                         className="map-path-glow"
                         d={svgPath}
@@ -641,10 +507,9 @@ export function MigrationMap({
                           aria-hidden="true"
                         />
                       )}
-                      {visible && (
+                      {active && visible && (
                         <path
                           className="map-path-signal"
-                          aria-hidden="true"
                           pathLength={100}
                           d={svgPath}
                         />
@@ -708,8 +573,6 @@ export function MigrationMap({
               </svg>
               {nodes.map((node) => {
                 const isFocal = node.stage === 1;
-                const movable = node.stage >= 2;
-                const point = positions.get(node.id) ?? node;
                 const stage = stages[node.stage];
                 const singleToken =
                   !isFocal && node.members.length === 1
@@ -721,33 +584,28 @@ export function MigrationMap({
                   <button
                     className="map-node"
                     data-stage={node.stage}
-                    data-movable={movable}
                     data-group={node.group}
-                    ref={(element) => {
-                      if (element) nodeElements.current.set(node.id, element);
-                      else nodeElements.current.delete(node.id);
-                    }}
                     key={node.id}
                     type="button"
                     style={{
-                      left: `${(point.x / sceneWidth) * 100}%`,
-                      top: `${(point.y / sceneHeight) * 100}%`,
+                      left: `${(node.x / sceneWidth) * 100}%`,
+                      top: `${(node.y / sceneHeight) * 100}%`,
                     }}
+                    aria-label={
+                      isFocal
+                        ? `Selected token ${token.symbol}, inspect flows`
+                        : opensWorkspace
+                          ? `Open ${singleToken.symbol} token workspace`
+                          : `Expand ${node.label} in ${stage.toLowerCase()}`
+                    }
                     aria-expanded={
                       isFocal || opensWorkspace ? undefined : expanded === node
                     }
                     aria-controls={
                       expanded === node ? 'pathway-details' : undefined
                     }
-                    aria-describedby={movable ? instructions : undefined}
-                    onPointerDown={movable ? (event) => beginNode(event, node) : undefined}
-                    onPointerMove={movable ? moveNode : undefined}
-                    onPointerUp={movable ? endNode : undefined}
-                    onPointerCancel={movable ? endNode : undefined}
-                    onLostPointerCapture={movable ? endNode : undefined}
-                    onKeyDown={movable ? (event) => moveNodeByKey(event, node) : undefined}
                     onPointerEnter={(event) => {
-                      if (event.pointerType === 'mouse' && !nodeGesture.current?.moved)
+                      if (event.pointerType === 'mouse')
                         inspectNode(node, 'hover', event.currentTarget);
                     }}
                     onPointerLeave={hideTransient}
@@ -757,10 +615,6 @@ export function MigrationMap({
                     }}
                     onBlur={hideTransient}
                     onClick={(event) => {
-                      if (event.detail > 0 && ignoreClick.current === node.id) {
-                        ignoreClick.current = null;
-                        return;
-                      }
                       if (isFocal) {
                         inspectNode(node, 'pinned', event.currentTarget);
                         return;
@@ -792,13 +646,6 @@ export function MigrationMap({
                           {node.members.length}
                         </small>
                       )}
-                    </span>
-                    <span className="sr-only">
-                      {isFocal
-                        ? ', inspect flows'
-                        : opensWorkspace
-                          ? ', open token workspace'
-                          : ', expand in ' + stage.toLowerCase()}
                     </span>
                   </button>
                 );

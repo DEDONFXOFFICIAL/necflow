@@ -67,35 +67,6 @@ export const watchlistData = versioned(
   JSON.stringify,
 );
 
-export type PriceWatchRule = {
-  token: string;
-  symbol: string;
-  direction: 'below' | 'above';
-  price: number;
-};
-
-export const priceWatchData = versioned(
-  'necflow-price-rule',
-  (raw): PriceWatchRule | null | undefined => {
-    try {
-      const value: unknown = JSON.parse(raw);
-      if (value === null) return null;
-      if (!value || typeof value !== 'object') return undefined;
-      const { token, symbol, direction, price } = value as Partial<PriceWatchRule>;
-      if (
-        typeof token === 'string' && isTokenRef(token) &&
-        typeof symbol === 'string' && symbol.trim() && symbol.length <= 40 &&
-        (direction === 'below' || direction === 'above') &&
-        typeof price === 'number' && Number.isFinite(price) && price > 0
-      ) return { token, symbol, direction, price };
-      return undefined;
-    } catch {
-      return undefined;
-    }
-  },
-  JSON.stringify,
-);
-
 // Keep this reader self-contained so the layout can also use it before first paint.
 function readVersionedValue<T>(
   key: string,
@@ -155,7 +126,7 @@ export function writeLocalData<T>(data: LocalData<T>, value: T) {
 }
 
 export function resetLocalData() {
-  const keys = [themeData, sidebarData, watchlistData, priceWatchData].flatMap(
+  const keys = [themeData, sidebarData, watchlistData].flatMap(
     ({ key, legacyKey }) => [key, legacyKey],
   );
   return keys.map(removeLocalKey).every(Boolean);

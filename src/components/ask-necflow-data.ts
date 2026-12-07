@@ -35,10 +35,10 @@ export const askSuggestions: Record<Section, readonly Suggestion[]> = {
       actions: ['overview', 'community-intelligence'],
     },
     {
-      prompt: 'How does NecFlow score token health?',
+      prompt: 'What goes into the Health read?',
       match: /\b(health|score|lifecycle)\b/i,
       answer: [
-        'The score uses price, volume, holder counts, and pool trades.',
+        'It combines market and activity signals.',
         'Data gaps lower confidence in the score.',
       ],
       sources: ['Health read rules', 'CoinGecko market data'],
@@ -116,7 +116,7 @@ export const askSuggestions: Record<Section, readonly Suggestion[]> = {
       prompt: 'Which market metrics can I compare?',
       match: /\b(compare|metrics?|market|volume)\b/i,
       answer: [
-        'Compare market cap, 24h volume, and price change.',
+        'Compare cap, 24h volume and price change.',
         'Open a token to see its price history.',
       ],
       sources: ['CoinGecko USD markets'],
@@ -127,11 +127,11 @@ export const askSuggestions: Record<Section, readonly Suggestion[]> = {
   ],
   'migration-radar': [
     {
-      prompt: 'Which pool figures should I compare?',
+      prompt: 'What makes a pool worth a look?',
       match: /\b(pool|pools|trending|liquidity|volume)\b/i,
       answer: [
-        'Compare 24h trading volume with current liquidity.',
-        'Check how much liquidity supports that volume.',
+        'Compare 24h volume with the pool reserve.',
+        'High volume can warrant a closer look.',
       ],
       sources: ['GeckoTerminal trending pools', 'Current pool reserve'],
       confidence: 'medium',
@@ -159,7 +159,7 @@ export const askSuggestions: Record<Section, readonly Suggestion[]> = {
       prompt: 'Why is a token in the Graveyard?',
       match: /\b(graveyard|decline|peak|why)\b/i,
       answer: [
-        'CoinGecko shows the token fell from its recorded peak and declined over 30 days.',
+        'It is far off its peak and down over 30d.',
         'Select its row for the peak price and date.',
       ],
       sources: ['CoinGecko recorded peaks', 'CoinGecko 30-day change'],
@@ -171,10 +171,10 @@ export const askSuggestions: Record<Section, readonly Suggestion[]> = {
       prompt: 'Where did the community go?',
       match: /\b(community|destination|destinations|went|where)\b/i,
       answer: [
-        'The ledger shows example destinations.',
-        'Verified routes require links between sales and later trades.',
+        'The drawer shows simulated destinations.',
+        'Real routes need evidence of later activity.',
       ],
-      sources: ['Graveyard destination examples'],
+      sources: ['Simulated Graveyard destinations'],
       confidence: 'low',
       evidence: 'Inferred',
       actions: ['graveyard', 'migration-timeline'],
@@ -188,7 +188,7 @@ export function getAskReply(section: Section, question: string): AskReply {
     suggestions.find(({ prompt }) => prompt === question) ??
     suggestions.find(({ match }) => match.test(question)) ?? {
       answer: [
-        'NecFlow has no saved reply for this question.',
+        'This question has no local reply yet.',
         'Try a suggested prompt for this section.',
       ],
       sources: ['Local reply catalog'],

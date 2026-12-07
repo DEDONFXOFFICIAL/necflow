@@ -8,6 +8,7 @@ import {
   Compass,
   Copy,
   LayoutGrid,
+  MessageCircle,
   PanelLeftClose,
   PanelLeftOpen,
   Radar,
@@ -23,24 +24,18 @@ import {
   isMint,
   isTokenRef,
   sections,
-  usd,
   workspaceUrl,
   type Section,
   type TokenProfile,
 } from '../lib/market-types';
 import { AskNecFlow } from './ask-necflow';
 import { Attribution, ThemeToggle, Wordmark } from './brand';
-import { Graveyard } from './graveyard-ledger';
-import { MigrationRadar, TokenExplorer } from './live-discovery';
+import { Graveyard, MigrationRadar, TokenExplorer } from './live-discovery';
 import { CommunityAnalysis, DataStatus, Overview } from './market-analysis';
 import { buildScenario, getMigration, snapshots } from './migration-data';
 import { MigrationEvidence } from './migration-evidence';
 import { Timeline } from './timeline';
-import { NecOrb, useQuietBreath, type NecOrbMode } from './nec-orb';
-import { usePriceWatch } from './nec-price-watch';
-import { TokenPalette } from './token-palette';
-import { WorkbenchSkeleton, WorkspaceDataSkeleton } from './workbench-loading';
-import { WorkbenchNumber } from './workbench-number';
+import { TokenSearch } from './token-search';
 import {
   illustrativeTokens,
   SolanaMark,
@@ -76,20 +71,20 @@ const discovery = [
     id: 'token-explorer',
     label: 'Token Explorer',
     icon: Compass,
-    detail: 'Compare Solana tokens by price, market cap, and trading volume.',
+    detail: 'Search, rank and compare genuine Solana token markets.',
   },
   {
     id: 'migration-radar',
     label: 'Migration Radar',
     icon: Radar,
-    detail: 'Track volume, price changes, and liquidity in trending Solana pools.',
+    detail: 'Watch active pools and emerging on-chain trading venues.',
   },
   {
     id: 'graveyard',
     label: 'Graveyard',
     icon: TrendingDown,
     detail:
-      'Find Solana tokens below their recorded highs and down over 30 days.',
+      'Explore Solana tokens in sustained decline after their recorded price peaks.',
   },
 ] as const;
 
@@ -222,7 +217,6 @@ function TokenContext({
   section,
   previous,
   next,
-  primary,
 }: {
   token?: TokenProfile;
   tokenRef: string;
@@ -230,13 +224,11 @@ function TokenContext({
   section: Section;
   previous?: string;
   next?: string;
-  primary: boolean;
 }) {
   const [copiedAddress, setCopiedAddress] = useState<string | null>(null);
   const address = token ? token.address : isMint(tokenRef) ? tokenRef : null;
   const copied = address !== null && copiedAddress === address;
-  const title = token?.name ?? (loading ? 'Loading token' : 'Token analysis');
-  const Heading = primary ? 'h1' : 'p';
+  const title = token?.name ?? (loading ? 'Loading token…' : 'Token analysis');
   return (
     <div className="token-context" aria-busy={loading && !token}>
       {token ? (
@@ -244,13 +236,12 @@ function TokenContext({
       ) : (
         <span
           className="token-icon token-context-placeholder"
-          data-loading={loading}
           aria-hidden="true"
         />
       )}
       <div>
-        <Heading className="token-context-title">
-          <span className="token-context-name" data-loading={loading && !token} title={title}>
+        <h1>
+          <span className="token-context-name" title={title}>
             {title}
           </span>
           {token && (
@@ -258,7 +249,7 @@ function TokenContext({
               {token.symbol}
             </span>
           )}
-        </Heading>
+        </h1>
         {address && <code title={address}>{address}</code>}
       </div>
       {address && (
@@ -391,10 +382,6 @@ function Workspace({
   const router = useRouter();
   const [collapsed, setCollapsed] = useState(false);
   const [askOpen, setAskOpen] = useState(false);
-  const [thinking, setThinking] = useState(false);
-  const watch = usePriceWatch();
-  const orbMode: NecOrbMode = watch.alert?.highlight ? 'alert' : thinking ? 'thinking' : 'idle';
-  const quiet = useQuietBreath(orbMode === 'idle');
   const [trail, setTrail] = useState([tokenRef]);
   const [knownProfiles, setKnownProfiles] = useState(
     () => new Map<string, TokenProfile>(),
@@ -406,7 +393,11 @@ function Workspace({
   const tokenIndex = trail.indexOf(tokenRef);
   const currentDiscovery = discovery.find(({ id }) => id === section);
   const knownToken = knownProfiles.get(tokenRef);
-  const profile = useMarket<TokenProfile>({ op: 'token', token: tokenRef });
+  const profile = useMarket<TokenProfile>(
+    currentDiscovery && (!askOpen || knownToken)
+      ? null
+      : { op: 'token', token: tokenRef },
+  );
   const token = profile.data ?? (profile.loading ? knownToken : undefined);
 
   useEffect(() => {
@@ -465,6 +456,19 @@ function Workspace({
           <span className="network-pill">
             <SolanaMark /> Solana
           </span>
+          {section !== 'token-explorer' && <TokenSearch />}
+          <button
+            type="button"
+            className="subtle-button ask-necflow-trigger"
+            ref={askTrigger}
+            aria-label="Ask NecFlow"
+            aria-expanded={askOpen}
+            aria-controls={askOpen ? 'ask-necflow-panel' : undefined}
+            onClick={() => setAskOpen((previous) => !previous)}
+          >
+            <MessageCircle size={17} aria-hidden="true" />
+            <span>Ask NecFlow</span>
+          </button>
           <ThemeToggle />
         </header>
         <main
@@ -475,47 +479,7 @@ function Workspace({
           data-workspace={currentDiscovery ? 'discovery' : 'token'}
           tabIndex={-1}
         >
-          <header className="token-workspace-header">
-            <div className="workbench-header-identity">
-              <TokenContext
-                token={token}
-                tokenRef={tokenRef}
-                loading={profile.loading}
-                section={section}
-                previous={trail[tokenIndex - 1]}
-                next={tokenIndex >= 0 ? trail[tokenIndex + 1] : undefined}
-                primary={!currentDiscovery}
-              />
-              <button
-                type="button"
-                className="subtle-button ask-necflow-trigger"
-                data-nec-orb-region
-                ref={askTrigger}
-                aria-label="Ask NecFlow"
-                aria-expanded={askOpen}
-                aria-controls={askOpen ? 'ask-necflow-panel' : undefined}
-                onClick={() => setAskOpen((previous) => !previous)}
-              >
-                <NecOrb mode={askOpen ? 'idle' : orbMode} quiet={quiet && !askOpen} enabled={!askOpen} />
-                <span>Ask NecFlow</span>
-              </button>
-              <TokenPalette />
-            </div>
-            <div className="workbench-header-research">
-              <TokenNavigation section={section} token={tokenRef} />
-              <div className="workbench-token-price" role="group" aria-label="Latest token price">
-                {profile.loading && !token ? (
-                  <WorkbenchSkeleton kind="metrics" label="Loading token price" />
-                ) : (
-                  <>
-                    <strong><WorkbenchNumber key={tokenRef} value={token?.price} format={usd} empty="Unavailable" /></strong>
-                    <span>{token ? 'USD · ' + token.source : 'USD price'}</span>
-                  </>
-                )}
-              </div>
-            </div>
-          </header>
-          {currentDiscovery && section !== 'graveyard' && (
+          {currentDiscovery ? (
             <header className="workspace-page-heading">
               <p className="technical-label">Discovery</p>
               <h1>{currentDiscovery.label}</h1>
@@ -528,11 +492,21 @@ function Workspace({
                 <LayoutGrid size={15} aria-hidden="true" /> Token analysis
               </WorkspaceLink>
             </header>
+          ) : (
+            <header className="token-workspace-header">
+              <TokenContext
+                token={token}
+                tokenRef={tokenRef}
+                loading={profile.loading}
+                section={section}
+                previous={trail[tokenIndex - 1]}
+                next={tokenIndex >= 0 ? trail[tokenIndex + 1] : undefined}
+              />
+              <TokenNavigation section={section} token={tokenRef} />
+            </header>
           )}
           <div className="research-content" key={section}>
-            {!currentDiscovery && !token && (
-              profile.loading ? <WorkspaceDataSkeleton section={section} /> : <DataStatus {...profile} />
-            )}
+            {!currentDiscovery && !token && <DataStatus {...profile} />}
             {section === 'overview' && token && (
               <Overview key={token.id} token={token} />
             )}
@@ -566,20 +540,12 @@ function Workspace({
         section={section}
         token={token ?? knownToken}
         tokenRef={tokenRef}
-        mode={orbMode}
-        quiet={quiet}
-        thinking={thinking}
-        watch={watch}
-        onThinkingChange={setThinking}
         onOpen={() => setAskOpen(true)}
         onClose={(restoreDesktopFocus) => {
           setAskOpen(false);
           if (restoreDesktopFocus) askTrigger.current?.focus();
         }}
       />
-      <p className="sr-only" role="status">
-        {watch.alert ? watch.alert.rule.symbol + ' price rule met at ' + usd(watch.alert.quote.price) + ' USD.' : ''}
-      </p>
       <MobileNavigation section={section} token={tokenRef} />
     </div>
   );

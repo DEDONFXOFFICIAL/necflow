@@ -80,7 +80,7 @@ function FollowFlows({
       ? [...current, route]
       : current.filter((item) => !matches(item));
     if (!writeLocalData(watchlistData, next)) {
-      setMessage('The watchlist update failed. Try again.');
+      setMessage('This browser could not save the watchlist.');
       return false;
     }
     setRoutes(next);
@@ -158,7 +158,7 @@ function FollowFlows({
                   <button
                     className="subtle-button"
                     type="button"
-                    aria-label={(saved ? 'Watching ' : 'Watch destination ') + destination.symbol}
+                    aria-label={`Watch ${destination.symbol} destination`}
                     aria-pressed={saved}
                     onClick={() => updateWatchlist(route)}
                   >
@@ -175,7 +175,8 @@ function FollowFlows({
         </p>
       )}
       <p className="research-note">
-        Your browser stores these routes. Open a destination to see its live market data.
+        Saved routes are stored on this browser. Open a destination to review
+        its live market data.
       </p>
       <p className="sr-only" role="status">
         {message}
@@ -233,7 +234,7 @@ const views = [
   {
     label: 'Later buys',
     scope:
-      'The example shows where sellers traded next. Shares refer to later purchases',
+      'Where sellers traded next in the example. Share of later purchase activity',
   },
 ] as const;
 
@@ -255,7 +256,7 @@ function MigrationReadBlock({
     <div className="migration-read-block">
       <div className="migration-read-block-heading">
         <h3 id={id}>{title}</h3>
-        <strong>{block.total > 0 ? money.format(block.total) : 'n/a'}</strong>
+        <strong>{block.total > 0 ? money.format(block.total) : '—'}</strong>
       </div>
       <p className="research-note">{description}</p>
       {block.routes.length ? (
@@ -287,10 +288,10 @@ function MigrationReadBlock({
                         block.shareStatus === 'complete' ? id : undefined
                       }
                     >
-                      {share === null ? 'n/a' : percent.format(share)}
+                      {share === null ? '—' : percent.format(share)}
                     </td>
                     <td>
-                      {firstHour === null ? 'n/a' : formatHour(firstHour)}
+                      {firstHour === null ? '—' : formatHour(firstHour)}
                       {firstHour !== null &&
                       lastHour !== null &&
                       firstHour !== lastHour
@@ -359,8 +360,8 @@ export function MigrationEvidence({
           </div>
         </div>
         <p className="research-note">
-          NecFlow has no transaction-linked routes for {token.symbol}.
-          The example ledger shows how those routes appear.
+          Transaction-linked routes are unavailable for {token.symbol}. Use the
+          example ledger to explore how NecFlow would present them.
         </p>
         <WorkspaceLink
           view="community-intelligence"
