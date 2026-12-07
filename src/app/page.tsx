@@ -1,7 +1,8 @@
 import Link from 'next/link';
-import { ArrowRight } from 'lucide-react';
+import { ArrowRight, ChevronDown } from 'lucide-react';
 import { Attribution, ThemeToggle, Wordmark } from '../components/brand';
 import { LandingFlow } from '../components/landing-flow';
+import { LandingLiveProof } from '../components/landing-live-proof';
 import { TokenSearch } from '../components/token-search';
 import { defaultToken, workspaceUrl } from '../lib/market-types';
 
@@ -54,6 +55,16 @@ export default function Home() {
           </div>
           <LandingFlow />
         </section>
+        <div className="landing-scroll-strip">
+          <a
+            className="landing-scroll-cue"
+            href="#live-proof"
+            aria-label="Scroll to Live proof"
+          >
+            <ChevronDown size={18} aria-hidden="true" />
+          </a>
+        </div>
+        <LandingLiveProof />
       </main>
       <div className="frame">
         <Attribution showSource={false} />

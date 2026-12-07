@@ -1,20 +1,19 @@
 .landing {
-  display: grid;
-  grid-template-rows: auto minmax(0, 1fr) auto;
-  height: 100dvh;
-  min-height: 0;
+  --landing-header-height: clamp(48px, 9dvh, 80px);
+  --landing-footer-font: 11px;
+  --landing-footer-padding: clamp(6px, 1.6dvh, 15px);
+  /* Keep the space previously occupied by the footer in the first viewport. */
+  --landing-scroll-height: calc(
+    2 * var(--landing-footer-padding) + max(13px, 1.55 * var(--landing-footer-font))
+  );
   overflow: clip;
   padding-block: env(safe-area-inset-top) env(safe-area-inset-bottom);
-}
-.landing > main {
-  display: grid;
-  min-height: 0;
 }
 .landing-header {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  min-height: clamp(48px, 9dvh, 80px);
+  min-height: var(--landing-header-height);
 }
 .landing-header > div {
   display: flex;
@@ -44,6 +43,10 @@
   grid-template-rows: minmax(0, 1fr);
   align-items: center;
   min-height: 0;
+  height: calc(
+    100dvh - var(--landing-header-height) - var(--landing-scroll-height) -
+    env(safe-area-inset-top) - env(safe-area-inset-bottom)
+  );
   padding-block: clamp(7px, 2.5dvh, 25px);
 }
 .landing-copy {
@@ -253,10 +256,130 @@
   }
 }
 .landing .product-footer {
-  padding: clamp(6px, 1.6dvh, 15px) 0;
+  padding: var(--landing-footer-padding) 0;
+  font-size: var(--landing-footer-font);
 }
 .landing-entry:hover {
   border-color: var(--positive-border);
+}
+
+.landing-scroll-strip {
+  display: grid;
+  place-items: center;
+  height: var(--landing-scroll-height);
+}
+.landing-scroll-cue {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 28px;
+  border-radius: 8px;
+  color: var(--muted);
+}
+.landing-scroll-cue:hover,
+.landing-scroll-cue:focus-visible {
+  color: var(--accent-ink);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .landing-scroll-cue svg {
+    animation: landing-scroll-nudge 1.8s var(--ease) 2;
+  }
+}
+@keyframes landing-scroll-nudge {
+  50% {
+    transform: translateY(3px);
+  }
+}
+.live-proof {
+  padding-block: clamp(24px, 4vw, 56px) clamp(20px, 4vw, 48px);
+  border-top: 1px solid var(--line-strong);
+  border-bottom: 1px solid var(--line);
+}
+.live-proof h2 {
+  margin-bottom: clamp(16px, 2vw, 24px);
+  font: 660 clamp(28px, 3.6vw, 44px)/1.05 var(--display);
+  letter-spacing: -0.05em;
+}
+.live-proof-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: clamp(12px, 2vw, 24px);
+}
+.live-proof-group {
+  display: flex;
+  flex-direction: column;
+  padding: clamp(12px, 2vw, 24px);
+}
+.live-proof-group h3 {
+  font: 650 19px/1.2 var(--display);
+  letter-spacing: -0.025em;
+}
+.live-proof-description {
+  margin: 5px 0 14px;
+  color: var(--secondary);
+  font-size: 12px;
+}
+.live-proof-list {
+  border-top: 1px solid var(--line);
+}
+.live-proof-list > li {
+  border-bottom: 1px solid var(--line);
+}
+.live-proof-row {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) minmax(0, auto) auto;
+  align-items: center;
+  gap: clamp(6px, 1.25vw, 12px);
+  min-height: 46px;
+  padding: 6px 4px;
+  border-radius: 6px;
+  overflow-wrap: anywhere;
+}
+.live-proof-row:hover {
+  background: var(--hover);
+}
+.live-proof-row:focus-visible {
+  outline-offset: -2px;
+}
+.live-proof-row > svg,
+.live-proof-metric {
+  color: var(--secondary);
+}
+.live-proof-metric {
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+.live-proof-skeleton span {
+  width: min(60%, 84px);
+  height: 10px;
+  border-radius: 5px;
+  background: var(--line);
+}
+.live-proof-skeleton span:first-child {
+  width: 27px;
+  height: 27px;
+  border-radius: 50%;
+}
+.live-proof-skeleton span:last-child {
+  grid-column: 3 / -1;
+  width: 80px;
+}
+.live-proof-source {
+  margin-top: auto;
+  padding-top: 11px;
+  color: var(--muted);
+  font-size: 11px;
+}
+.live-proof-more {
+  min-height: 36px;
+  margin-top: 12px;
+  font-size: 13px;
+}
+@media (max-width: 680px) {
+  .live-proof-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 
 .live-search {
@@ -1474,8 +1597,8 @@
     flex-basis: clamp(32px, 5.2dvh, 42px);
     height: clamp(32px, 5.2dvh, 42px);
   }
-  .landing .product-footer {
-    font-size: clamp(9.5px, 2.7vw, 11px);
+  .landing {
+    --landing-footer-font: clamp(9.5px, 2.7vw, 11px);
   }
 }
 @media (max-width: 360px) and (max-height: 640px) {
@@ -1496,8 +1619,8 @@
   }
 }
 @media (min-width: 561px) and (max-height: 520px) {
-  .landing-header {
-    min-height: 43px;
+  .landing {
+    --landing-header-height: 46.6px;
   }
   .landing-hero {
     padding-block: 2px;
