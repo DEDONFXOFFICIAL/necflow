@@ -1,22 +1,111 @@
 ﻿'use client';
 
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState, type ComponentType } from 'react';
 import { getMediaQuery } from '../lib/browser-media';
 import { dampedFollow, easings, reducedMotionQuery } from '../lib/motion';
+import type { LandingParticleFieldProps } from './landing-particle-field';
 
 const rowCenters = [83, 172, 261];
 
 export type LedgerEntry = { symbol: string; amount: string; weight: number };
+type LedgerFlow = { sale: string; destinations: LedgerEntry[] };
 
-export function LandingFlow({ sale, destinations }: { sale: string; destinations: LedgerEntry[] }) {
-  const figure = useRef<HTMLElement>(null);
+export function LandingFlow({ sale, destinations }: LedgerFlow) {
+  const viewport = useRef<HTMLDivElement>(null);
+  const [onScreen, setOnScreen] = useState(false);
+  const [allowMotion, setAllowMotion] = useState(false);
+  const [tabVisible, setTabVisible] = useState(false);
+  const [ParticleField, setParticleField] = useState<ComponentType<LandingParticleFieldProps>>();
+  const [status, setStatus] = useState<'pending' | 'ready' | 'failed'>('pending');
+  const showParticles = allowMotion && status === 'ready';
+
+  useEffect(() => {
+    const preference = getMediaQuery(reducedMotionQuery);
+    function refresh() {
+      setAllowMotion(preference?.matches === false);
+      if (preference?.matches) {
+        setStatus((current) => current === 'ready' ? 'pending' : current);
+      }
+      setTabVisible(!document.hidden);
+    }
+    refresh();
+    preference?.addEventListener?.('change', refresh);
+    document.addEventListener('visibilitychange', refresh);
+    return () => {
+      preference?.removeEventListener?.('change', refresh);
+      document.removeEventListener('visibilitychange', refresh);
+    };
+  }, []);
+
+  useEffect(() => {
+    const element = viewport.current;
+    if (!element) return;
+    if (typeof IntersectionObserver === 'function') {
+      const observer = new IntersectionObserver(([entry]) => setOnScreen(entry.isIntersecting));
+      observer.observe(element);
+      return () => observer.disconnect();
+    }
+    function measure() {
+      if (!element) return;
+      const { top, bottom } = element.getBoundingClientRect();
+      setOnScreen(bottom > 0 && top < window.innerHeight);
+    }
+    measure();
+    window.addEventListener('scroll', measure, { passive: true });
+    window.addEventListener('resize', measure);
+    return () => {
+      window.removeEventListener('scroll', measure);
+      window.removeEventListener('resize', measure);
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!allowMotion || !onScreen || !tabVisible || status === 'failed' || ParticleField) return;
+    let active = true;
+    import('./landing-particle-field').then(
+      ({ LandingParticleField }) => { if (active) setParticleField(() => LandingParticleField); },
+      () => { if (active) setStatus('failed'); },
+    );
+    return () => { active = false; };
+  }, [allowMotion, onScreen, tabVisible, status, ParticleField]);
+
+  return (
+    <figure className="ledger-figure" data-visualization={showParticles ? 'particles' : 'svg'}>
+      <figcaption className="ledger-figure-head">
+        <img src="/necflow-mark.webp" alt="" width={23} height={23} />
+        <span>Migration ledger</span>
+        <span className="ledger-demo">Demo data</span>
+      </figcaption>
+      <div className="ledger-visual" ref={viewport}>
+        {!showParticles && (
+          <LedgerSvg
+            sale={sale}
+            destinations={destinations}
+            animate={allowMotion && onScreen && tabVisible}
+          />
+        )}
+        {allowMotion && ParticleField && status !== 'failed' && (
+          <ParticleField
+            active={onScreen && tabVisible}
+            visible={showParticles}
+            onStatus={setStatus}
+          />
+        )}
+      </div>
+      <div className="ledger-figure-foot">
+        <span>{showParticles ? 'Source: NecFlow particle model' : 'Source: NecFlow timeline model'}</span>
+        <span>{showParticles ? 'Illustrative paths' : 'USD'}</span>
+      </div>
+    </figure>
+  );
+}
+
+function LedgerSvg({ sale, destinations, animate }: LedgerFlow & { animate: boolean }) {
   const illustration = useRef<SVGSVGElement>(null);
 
   useEffect(() => {
-    const panel = figure.current;
     const drawing = illustration.current;
-    const preference = getMediaQuery(reducedMotionQuery);
-    if (!panel || !drawing || !preference) return;
+    if (!drawing || !animate) return;
     let frame = 0;
     let last: number | undefined;
     let current = 0;
@@ -30,16 +119,16 @@ export function LandingFlow({ sale, destinations }: { sale: string; destinations
       const scroll = window.scrollY;
       if (measure) {
         measure = false;
-        const bounds = panel.getBoundingClientRect();
+        const bounds = drawing.getBoundingClientRect();
         top = bounds.top + scroll;
         revealHeight = Math.max(1, Math.min(bounds.height, window.innerHeight));
       }
       const target = Math.min(1, Math.max(0, (window.innerHeight + scroll - top) / revealHeight));
       const dt = last === undefined ? 0 : Math.min(0.05, (now - last) / 1_000);
-      current = preference.matches ? 1 : dampedFollow(current, target, dt, 12);
+      current = dampedFollow(current, target, dt, 12);
       last = now;
-      const settled = preference.matches || Math.abs(current - target) < 0.003;
-      if (settled && !preference.matches) current = target;
+      const settled = Math.abs(current - target) < 0.003;
+      if (settled) current = target;
       const offset = Math.round(1000 * (1 - easings.inOutQuart(current)));
       if (offset !== painted) {
         drawing.style.setProperty('--route-offset', String(offset / 1000));
@@ -58,23 +147,16 @@ export function LandingFlow({ sale, destinations }: { sale: string; destinations
     refresh();
     window.addEventListener('scroll', refresh, { passive: true });
     window.addEventListener('resize', resize);
-    preference.addEventListener?.('change', refresh);
     return () => {
       cancelAnimationFrame(frame);
       window.removeEventListener('scroll', refresh);
       window.removeEventListener('resize', resize);
-      preference.removeEventListener?.('change', refresh);
       drawing.style.removeProperty('--route-offset');
     };
-  }, []);
+  }, [animate]);
 
   return (
-    <figure className="ledger-figure" ref={figure}>
-      <figcaption className="ledger-figure-head">
-        <img src="/necflow-mark.webp" alt="" width={23} height={23} />
-        <span>Migration ledger</span>
-        <span className="ledger-demo">Demo data</span>
-      </figcaption>
+    <>
       <svg className="ledger-route" viewBox="0 0 540 340" ref={illustration} aria-hidden="true">
         <defs>
           <pattern id="ledger-grid" width="22" height="22" patternUnits="userSpaceOnUse">
@@ -115,10 +197,6 @@ export function LandingFlow({ sale, destinations }: { sale: string; destinations
         Demo BONK sale proceeds {sale}. Largest modeled destinations:
         {' '}{destinations.map(({ symbol, amount }) => `${symbol} ${amount}`).join(', ')}.
       </p>
-      <div className="ledger-figure-foot">
-        <span>Source: NecFlow timeline model</span>
-        <span>USD</span>
-      </div>
-    </figure>
+    </>
   );
 }

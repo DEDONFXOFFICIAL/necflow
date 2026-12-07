@@ -58,6 +58,8 @@ html:has(.ledger-landing) {
 }
 
 .ledger-copy {
+  position: relative;
+  z-index: 1;
   min-width: 0;
 }
 
@@ -159,6 +161,62 @@ html:has(.ledger-landing) {
   display: block;
   width: 100%;
   height: auto;
+}
+
+.ledger-visual {
+  position: relative;
+  aspect-ratio: 540 / 340;
+}
+
+.ledger-particles,
+.ledger-particles-labels {
+  position: absolute;
+  inset: 0;
+}
+
+.ledger-particles {
+  visibility: hidden;
+}
+
+.ledger-particles[data-ready='true'] {
+  visibility: visible;
+}
+
+.ledger-particles canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.ledger-particles-labels {
+  pointer-events: none;
+  color: var(--text);
+  font: 400 clamp(9px, 1.25vw, 12px)/1 var(--mono);
+}
+
+.ledger-particles-source,
+.ledger-particles-target,
+.ledger-particles-target > span {
+  position: absolute;
+  white-space: nowrap;
+}
+
+.ledger-particles-source {
+  transform: translateX(-50%);
+  color: var(--muted);
+}
+
+.ledger-particles-target {
+  aspect-ratio: 1;
+  transform: translate(-50%, -50%);
+  border: 1px dashed var(--border);
+  border-radius: 50%;
+}
+
+.ledger-particles-target > span {
+  left: calc(100% + 8px);
+  top: 50%;
+  transform: translateY(-50%);
 }
 
 .ledger-gridline,

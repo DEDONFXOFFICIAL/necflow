@@ -27,7 +27,9 @@ export default function Home() {
       <header className="ledger-header frame">
         <Wordmark />
         <nav aria-label="Main navigation">
-          <Link href={workspaceUrl('graveyard', defaultToken)}>Graveyard</Link>
+          <Link href={workspaceUrl('graveyard', defaultToken)} data-particle-decay="">
+            Graveyard
+          </Link>
           <Link href={workspaceUrl('token-explorer', defaultToken)} className="ledger-header-entry">
             Workspace <ArrowRight size={16} aria-hidden="true" />
           </Link>
