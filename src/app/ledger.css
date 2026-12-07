@@ -349,17 +349,17 @@ html:has(.ledger-landing) {
 
 .app :is(.glass-panel, .research-panel, .workspace-sidebar, .workspace-top,
   .token-workspace-header, .ask-necflow-panel, .ask-necflow-dock, .live-results,
-  .graveyard-drawer, .map-tooltip, .pathway-drawer, .map-guide, .workspace-mobile,
+  .map-tooltip, .pathway-drawer, .map-guide, .workspace-mobile,
   .live-search-prominent .live-search-field) {
   background: var(--surface-1);
 }
 
-.app :is(.graveyard-drawer, .ask-necflow-sheet, .follow-sheet, .map-guide)::backdrop {
+.app :is(.ask-necflow-sheet, .follow-sheet, .map-guide)::backdrop {
   background: var(--scrim);
 }
 
 .app :is(.glass-panel, .research-panel, .signal-insight, .token-workspace-header,
-  .live-results, .map-tooltip, .graveyard-drawer, .ask-necflow-panel, .pathway-card,
+  .live-results, .map-tooltip, .ask-necflow-panel, .pathway-card,
   .workspace-mobile) {
   border-radius: var(--radius-panel);
 }
@@ -382,7 +382,7 @@ html:has(.ledger-landing) {
   color: var(--muted);
 }
 
-.app :is(.status-dot, .map-node, .map-tooltip, .token-icon, .graveyard-drawer, .map-node-glyph),
+.app :is(.status-dot, .map-node, .map-tooltip, .token-icon, .map-node-glyph),
 .app .map-node::before,
 .app .map-node::after {
 }
@@ -489,7 +489,7 @@ html:has(.ledger-landing) {
 .workspace-app .ledger-radar-table td { overflow-wrap: anywhere; }
 
 .app :is(.catalog-table, .analytics-table, .live-table) td,
-.app :is(time, code, .market-metric dd, .market-metric small, .graveyard-drawer-metrics dd,
+.app :is(time, code, .market-metric dd, .market-metric small,
   .map-tooltip-values, .community-mix-labels, .community-demo-values dd, .community-demo-stat,
   .analytics-stats dd, .flow-destinations meter, .network-pill, .risk-score-value,
   .workbench-footer, .series-annotation, .chart-tick, .metric-value, .market-change,
@@ -541,12 +541,6 @@ html:has(.ledger-landing) {
   align-items: center;
   gap: 7px;
   font-weight: 600;
-}
-
-.graveyard-drawer-section:has(.graveyard-drawer-demo-heading) > p {
-  font: 350 19px/1.4 var(--autopsy-serif);
-  color: var(--text);
-  max-width: 35ch;
 }
 
 .app .live-search-prominent button[type='submit'],

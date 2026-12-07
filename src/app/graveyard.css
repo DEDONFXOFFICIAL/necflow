@@ -1,0 +1,493 @@
+.graveyard-ledger {
+  --obituary-inset: 116px;
+  --graveyard-reveal: 100%;
+}
+
+.graveyard-intro {
+  display: grid;
+  gap: clamp(16px, 3vw, 35px);
+  align-items: end;
+  padding-block: clamp(19px, 4vw, 51px) clamp(22px, 3.6vw, 42px);
+}
+
+.graveyard-intro h1 {
+  margin: 7px 0 13px;
+  font: 650 clamp(54px, 8.3vw, 115px)/.93 var(--display);
+  letter-spacing: -.076em;
+}
+
+.graveyard-intro-text {
+  display: grid;
+  width: fit-content;
+  max-width: 44ch;
+  color: var(--muted);
+  font: 450 clamp(14px, 1.65vw, 20px)/1.45 var(--display);
+}
+
+.graveyard-intro-text span {
+  grid-area: 1 / 1;
+}
+
+.graveyard-intro-text [aria-hidden='true'] {
+  display: none;
+}
+
+.graveyard-ledger[data-motion='true'] .graveyard-intro-text [aria-hidden='true'] {
+  display: block;
+  color: var(--text);
+  clip-path: inset(0 calc(100% - var(--graveyard-reveal)) 0 0);
+  pointer-events: none;
+}
+
+.graveyard-criteria {
+  display: grid;
+  gap: 6px;
+  padding-block: 12px 0;
+  border-top: 1px solid var(--border);
+  color: var(--text);
+  font-size: clamp(14px, 1.35vw, 19px);
+}
+
+.graveyard-criteria .technical-label {
+  margin-bottom: 3px;
+}
+
+.graveyard-criteria strong {
+  color: var(--text);
+  font: 450 1em var(--mono);
+}
+
+.graveyard-criteria p:nth-child(2) strong {
+  color: var(--yellow-text);
+}
+
+.fallen-strip {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: clamp(8px, 1.8vw, 22px);
+  align-items: center;
+  min-height: 63px;
+  padding-inline: clamp(10px, 2vw, 22px);
+  border-block: 1px solid var(--border);
+  background: var(--surface-1);
+}
+
+.fallen-strip-title {
+  line-height: 1.2;
+}
+
+.fallen-strip-title h2 {
+  font: 620 13px/1.2 var(--display);
+  white-space: nowrap;
+}
+
+.fallen-strip-title span {
+  color: var(--muted);
+  font: 400 10px/1.2 var(--mono);
+}
+
+.fallen-viewport {
+  min-width: 0;
+  overflow: hidden;
+}
+
+.fallen-track {
+  display: flex;
+}
+
+.fallen-run {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 clamp(13px, 2.4vw, 30px);
+}
+
+.fallen-run[aria-hidden='true'] {
+  display: none;
+}
+
+.fallen-run li {
+  display: flex;
+  align-items: baseline;
+  gap: 7px;
+  padding-block: 6px;
+  white-space: nowrap;
+  font: 400 12px/1.2 var(--mono);
+}
+
+.fallen-run strong {
+  color: var(--text);
+  font-weight: 400;
+}
+
+.fallen-run li > span {
+  color: var(--signal-out);
+}
+
+.fallen-empty {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.fallen-strip .fallen-pause {
+  display: none;
+}
+
+.fallen-strip:has([data-marquee='true']) .fallen-pause {
+  display: grid;
+}
+
+.fallen-viewport[data-marquee='true'] .fallen-track {
+  width: max-content;
+  animation: fallen-tickers var(--fallen-duration, 40s) linear infinite;
+}
+
+.fallen-viewport[data-marquee='true'] .fallen-run {
+  display: flex;
+  flex: none;
+  flex-wrap: nowrap;
+  justify-content: space-around;
+  min-width: var(--fallen-run-width);
+  box-sizing: border-box;
+  padding-inline-end: clamp(13px, 2.4vw, 30px);
+}
+
+.fallen-viewport:is([data-paused='true'], [data-visible='false']) .fallen-track {
+  animation-play-state: paused;
+}
+
+@media (hover: hover) {
+  .fallen-viewport:hover .fallen-track {
+    animation-play-state: paused;
+  }
+}
+
+@keyframes fallen-tickers {
+  to { transform: translateX(-50%); }
+}
+
+.obituary-index {
+  --obituary-columns: minmax(0, 1fr) minmax(68px, 15%) minmax(78px, 16%) 18px;
+  --obituary-gap: clamp(8px, 1.8vw, 24px);
+  --obituary-padding: clamp(11px, 2vw, 23px);
+  padding-top: clamp(23px, 4vw, 48px);
+}
+
+.obituary-index-header {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 20px;
+  justify-content: space-between;
+  align-items: end;
+  margin-bottom: 16px;
+}
+
+.obituary-index-header h2 {
+  font: 640 clamp(24px, 3vw, 37px)/1.08 var(--display);
+  letter-spacing: -.042em;
+}
+
+.obituary-index-header p {
+  margin-top: 3px;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.obituary-index .discovery-controls {
+  display: flex;
+  flex: 0 1 365px;
+  flex-wrap: nowrap;
+  gap: 8px;
+  margin: 0;
+}
+
+.obituary-index .catalog-search,
+.obituary-index .discovery-controls button {
+  min-height: 44px;
+}
+
+.obituary-columns,
+.obituary-row {
+  display: grid;
+  grid-template-columns: var(--obituary-columns);
+  align-items: center;
+  gap: var(--obituary-gap);
+  padding-inline: var(--obituary-padding);
+}
+
+.obituary-columns {
+  margin-bottom: 5px;
+  color: var(--muted);
+  font: 400 clamp(10px, 1.2vw, 12px)/1.3 var(--mono);
+}
+
+.obituary-columns span:nth-child(2),
+.obituary-columns span:nth-child(3),
+.obituary-row-value {
+  text-align: right;
+}
+
+.obituary-entries {
+  display: grid;
+  gap: 7px;
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+
+.obituary-entry {
+  position: relative;
+  isolation: isolate;
+  min-width: 0;
+  scroll-margin-top: calc(var(--obituary-inset) + 22px);
+}
+
+.obituary-entry[data-stack='true'] {
+  position: sticky;
+  top: calc(var(--obituary-inset) + var(--obituary-depth, 0px));
+}
+
+.obituary-entry:has(:focus-visible) {
+  z-index: 2;
+}
+
+.obituary-card {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-panel);
+  background: var(--surface-1);
+  transform: scale(var(--obituary-scale, 1));
+  transform-origin: top center;
+}
+
+.obituary-entry[data-open='true'] .obituary-card {
+  background: var(--surface-2);
+}
+
+.obituary-row {
+  width: 100%;
+  min-height: 62px;
+  border: 0;
+  border-radius: var(--radius-panel);
+  padding-block: 7px;
+  background: transparent;
+  text-align: left;
+}
+
+.obituary-row:hover {
+  background: var(--surface-3);
+}
+
+.obituary-row:focus-visible {
+  outline-offset: -3px;
+}
+
+.obituary-identity {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-width: 0;
+}
+
+.obituary-identity .token-icon {
+  width: 33px;
+  height: 33px;
+  flex-shrink: 0;
+}
+
+.obituary-identity > span {
+  display: grid;
+  min-width: 0;
+}
+
+.obituary-identity strong,
+.obituary-identity small {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.obituary-identity strong {
+  font: 400 clamp(13px, 1.6vw, 16px)/1.25 var(--mono);
+}
+
+.obituary-identity small {
+  color: var(--muted);
+  font-size: 11px;
+}
+
+.obituary-row-value {
+  font: 400 clamp(12px, 1.6vw, 17px)/1.2 var(--mono);
+  white-space: nowrap;
+}
+
+.obituary-chevron {
+  color: var(--muted);
+}
+
+.obituary-row[aria-expanded='true'] .obituary-chevron {
+  transform: rotate(180deg);
+  color: var(--text);
+}
+
+.obituary-detail {
+  padding: 0 var(--obituary-padding) 8px;
+  scroll-margin-top: calc(var(--obituary-inset) + 22px);
+}
+
+.obituary-record-heading {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 14px;
+  border-top: 1px solid var(--border);
+  padding-block: 11px 7px;
+}
+
+.obituary-record-heading h3,
+.obituary-body h3 {
+  font: 610 15px/1.2 var(--display);
+}
+
+.obituary-record-heading .signal-chips {
+  margin: 0;
+}
+
+.obituary-metrics {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px 13px;
+  margin: 0;
+  padding: 10px 0 15px;
+}
+
+.obituary-metrics dt {
+  color: var(--muted);
+  font-size: 11px;
+}
+
+.obituary-metrics dd {
+  margin: 4px 0 0;
+  overflow-wrap: anywhere;
+  font: 400 clamp(13px, 1.8vw, 24px)/1.2 var(--mono);
+}
+
+.obituary-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1.12fr) minmax(0, 1fr);
+  gap: clamp(15px, 3vw, 31px);
+  padding-block: 14px 13px;
+  border-block: 1px solid var(--border);
+}
+
+.obituary-body header {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 7px 10px;
+  margin-bottom: 7px;
+}
+
+.obituary-autopsy p {
+  max-width: 40ch;
+  color: var(--text);
+  font: 350 clamp(19px, 2.5vw, 29px)/1.19 var(--autopsy-serif);
+}
+
+.obituary-destinations p {
+  max-width: 44ch;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.obituary-destinations ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin-top: 9px;
+}
+
+.obituary-destinations li {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 6px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+  color: var(--text);
+  font: 400 11px/1.2 var(--mono);
+}
+
+.obituary-destinations li .token-icon {
+  width: 19px;
+  height: 19px;
+}
+
+.obituary-links {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: 15px;
+  padding-top: 3px;
+}
+
+.obituary-links a {
+  min-height: 40px;
+  width: fit-content;
+  text-underline-offset: 3px;
+}
+
+.obituary-footer {
+  gap: 8px 16px;
+  flex-wrap: wrap;
+  padding-block: 12px 6px;
+}
+
+@media (min-width: 690px) {
+  .graveyard-intro {
+    grid-template-columns: minmax(0, 1.28fr) minmax(0, .72fr);
+  }
+}
+
+@media (max-width: 620px) {
+  .fallen-strip {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 0 8px;
+    padding-block: 4px 2px;
+  }
+
+  .fallen-strip-title {
+    grid-column: 1 / -1;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 3px 10px;
+    padding-block: 3px;
+  }
+
+  .fallen-strip .fallen-pause { min-height: 40px; }
+
+  .obituary-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .obituary-body { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+  .obituary-index { padding-top: 20px; }
+  .obituary-index .discovery-controls { flex: 1 1 100%; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .obituary-entry[data-stack='true'] { position: relative; top: auto; }
+  .obituary-card { transform: none; }
+  .graveyard-ledger .graveyard-intro-text [aria-hidden='true'] { display: none; }
+  .fallen-strip:has([data-marquee='true']) .fallen-pause { display: none; }
+
+  .fallen-viewport[data-marquee='true'] .fallen-track {
+    width: auto;
+    animation: none;
+  }
+
+  .fallen-viewport[data-marquee='true'] .fallen-run {
+    flex: 1 1 100%;
+    min-width: 0;
+    flex-wrap: wrap;
+    justify-content: flex-start;
+    padding: 0;
+  }
+
+  .fallen-viewport[data-marquee='true'] .fallen-run[aria-hidden='true'] { display: none; }
+}

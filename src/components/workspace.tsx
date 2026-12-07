@@ -31,7 +31,8 @@ import {
 } from '../lib/market-types';
 import { AskNecFlow } from './ask-necflow';
 import { Attribution, ThemeToggle, Wordmark } from './brand';
-import { Graveyard, MigrationRadar, TokenExplorer } from './live-discovery';
+import { Graveyard } from './graveyard-ledger';
+import { MigrationRadar, TokenExplorer } from './live-discovery';
 import { CommunityAnalysis, DataStatus, Overview } from './market-analysis';
 import { buildScenario, getMigration, snapshots } from './migration-data';
 import { MigrationEvidence } from './migration-evidence';
@@ -508,7 +509,7 @@ function Workspace({
               </div>
             </div>
           </header>
-          {currentDiscovery && (
+          {currentDiscovery && section !== 'graveyard' && (
             <header className="workspace-page-heading">
               <p className="technical-label">Discovery</p>
               <h1>{currentDiscovery.label}</h1>
