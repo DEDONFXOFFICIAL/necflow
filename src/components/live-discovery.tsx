@@ -276,12 +276,12 @@ function GraveyardDrawer({
       </div>
       <div className="graveyard-drawer-section">
         <div className="graveyard-drawer-demo-heading">
-          <h3>Likely cause of death</h3>
+          <h3>Autopsy hypothesis</h3>
           <DemoBadge />
         </div>
         <span className="signal-pill">Liquidity dried up</span>
         <p>
-          Example hypothesis. The price decline alone cannot establish a cause.
+          This scenario assumes liquidity fell. Price data alone cannot show why.
         </p>
       </div>
       <div className="graveyard-drawer-section">
@@ -464,9 +464,7 @@ export function MigrationRadar() {
         <div>
           <h2>Solana pool activity</h2>
           <p>
-            Trending pools from GeckoTerminal. Trading and liquidity can surface
-            destinations to investigate. They do not identify migrating capital,
-            whales, or the source of incoming funds.
+            GeckoTerminal ranks Solana pools. These figures describe pool activity and liquidity.
           </p>
         </div>
         <span className="data-badge">
@@ -480,7 +478,7 @@ export function MigrationRadar() {
           </span>
           <div>
             <h2>Trending destinations</h2>
-            <p>Rankings from GeckoTerminal · 24h trading window</p>
+            <p>GeckoTerminal rankings for the last 24 hours</p>
           </div>
           <label className="catalog-sort">
             Sort{' '}
@@ -498,53 +496,53 @@ export function MigrationRadar() {
         {state.loading || state.error ? (
           <DataStatus {...state} />
         ) : cards.length ? (
-          <div className="pool-grid">
-            {cards.map((pool) => (
-              <WorkspaceLink
-                key={pool.id}
-                className="pool-card"
-                prefetch={false}
-                view="overview"
-                token={pool.token.id}
-              >
-                <div className="pool-title">
-                  <TokenIcon token={pool.token} />
-                  <div>
-                    <strong>{pool.name}</strong>
-                    <small>{pool.dex}</small>
-                  </div>
-                  <ArrowUpRight size={17} />
-                </div>
-                <dl>
-                  <div>
-                    <dt>24h volume</dt>
-                    <dd>{usd(pool.volume, true)}</dd>
-                  </div>
-                  <div>
-                    <dt>Current liquidity</dt>
-                    <dd>{usd(pool.liquidity, true)}</dd>
-                  </div>
-                  <div>
-                    <dt>24h move</dt>
-                    <dd
-                      className="market-change"
-                      data-negative={(pool.change ?? 0) < 0}
+          <table className="catalog-table live-table ledger-radar-table">
+            <caption className="sr-only">Trending Solana pools from GeckoTerminal</caption>
+            <thead>
+              <tr>
+                <th scope="col">Pool</th>
+                <th scope="col">24h volume</th>
+                <th scope="col">24h change</th>
+                <th scope="col" className="catalog-optional">Liquidity</th>
+                <th scope="col" className="catalog-optional">Trades</th>
+                <th scope="col" className="catalog-optional">Pool opened</th>
+              </tr>
+            </thead>
+            <tbody>
+              {cards.map((pool) => (
+                <tr key={pool.id}>
+                  <th scope="row">
+                    <WorkspaceLink
+                      className="catalog-row-link"
+                      prefetch={false}
+                      view="overview"
+                      token={pool.token.id}
                     >
+                      <TokenIcon token={pool.token} />
+                      <span><strong>{pool.name}</strong><small>{pool.dex}</small></span>
+                    </WorkspaceLink>
+                  </th>
+                  <td>{usd(pool.volume, true)}</td>
+                  <td>
+                    <span className="market-change" data-negative={(pool.change ?? 0) < 0}>
                       {changePercent(pool.change)}
-                    </dd>
-                  </div>
-                </dl>
-                <small>
-                  {pool.buys === null || pool.sells === null
-                    ? 'Trade counts unavailable'
-                    : `${number.format(pool.buys)} buys · ${number.format(pool.sells)} sells`}{' '}
-                  {pool.created && !Number.isNaN(Date.parse(pool.created))
-                    ? `· Pool since ${shortDate.format(new Date(pool.created))}`
-                    : ''}
-                </small>
-              </WorkspaceLink>
-            ))}
-          </div>
+                    </span>
+                  </td>
+                  <td className="catalog-optional">{usd(pool.liquidity, true)}</td>
+                  <td className="catalog-optional">
+                    {pool.buys === null || pool.sells === null
+                      ? 'n/a'
+                      : number.format(pool.buys) + ' buys · ' + number.format(pool.sells) + ' sells'}
+                  </td>
+                  <td className="catalog-optional">
+                    {pool.created && !Number.isNaN(Date.parse(pool.created))
+                      ? shortDate.format(new Date(pool.created))
+                      : 'n/a'}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
         ) : (
           <DataStatus empty="GeckoTerminal has no trending pools on this page." />
         )}

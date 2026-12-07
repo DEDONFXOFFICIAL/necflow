@@ -152,7 +152,7 @@ const signed = new Intl.NumberFormat('en-US', {
 });
 
 export function usd(value: number | null, compact = false) {
-  if (value === null) return '—';
+  if (value === null) return 'n/a';
   if (value !== 0 && Math.abs(value) < 1e-8)
     return (value < 0 ? '-$' : '$') + Math.abs(value).toExponential(3);
   if (compact && Math.abs(value) >= 1_000) return compactUsd.format(value);
@@ -162,4 +162,4 @@ export function usd(value: number | null, compact = false) {
 }
 
 export const changePercent = (value: number | null) =>
-  value === null ? '—' : signed.format(value / 100);
+  value === null ? 'n/a' : signed.format(value / 100);

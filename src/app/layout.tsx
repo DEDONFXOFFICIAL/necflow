@@ -1,12 +1,16 @@
 import type { Metadata } from 'next';
-import type { ReactNode } from 'react';
+import { Suspense, type ReactNode } from 'react';
+import { WorkspaceStage } from '../components/workspace-stage';
 import { getThemeRestoreScript } from '../lib/local-data';
 import '@fontsource-variable/inter';
 import '@fontsource-variable/space-grotesk';
+import '@fontsource/dm-mono/latin-400.css';
+import '@fontsource-variable/newsreader';
 import './globals.css';
 import './migration.css';
 import './intelligence.css';
 import './platform.css';
+import './ledger.css';
 
 export const metadata: Metadata = {
   title: 'NecFlow · Capital Migration Intelligence',
@@ -23,7 +27,10 @@ export default function RootLayout({ children }: { children: ReactNode }) {
       <head>
         <script dangerouslySetInnerHTML={{ __html: restoreTheme }} />
       </head>
-      <body>{children}</body>
+      <body>
+        <Suspense><WorkspaceStage /></Suspense>
+        {children}
+      </body>
     </html>
   );
 }

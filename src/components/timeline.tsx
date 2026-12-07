@@ -16,10 +16,10 @@ import { stages } from './migration-projection';
 import type { Token } from './tokens';
 
 const filters = [
-  { id: 'all', label: 'All flows', short: 'All' },
-  { id: 'capital', label: 'Capital', short: 'Cap.' },
-  { id: 'community', label: 'Community', short: 'Comm.' },
-  { id: 'transfer', label: 'Transfers', short: 'Xfers' },
+  { id: 'all', label: 'All' },
+  { id: 'capital', label: 'Capital' },
+  { id: 'community', label: 'Community' },
+  { id: 'transfer', label: 'Transfers' },
 ] as const;
 
 const stageDescriptions = [
@@ -134,18 +134,15 @@ export function Timeline({
               aria-label="Filter migration pathways"
               data-component="flow-filters"
             >
-              {filters.map(({ id, label, short }) => (
+              {filters.map(({ id, label }) => (
                 <button
                   type="button"
                   key={id}
-                  aria-label={label}
+
                   aria-pressed={filter === id}
                   onClick={() => setFilter(id)}
                 >
-                  <span className="flow-filter-label">{label}</span>
-                  <span className="flow-filter-short" aria-hidden="true">
-                    {short}
-                  </span>
+                  {label}
                 </button>
               ))}
             </div>

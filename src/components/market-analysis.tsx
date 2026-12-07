@@ -9,7 +9,7 @@ import {
   Gauge,
   Users,
 } from 'lucide-react';
-import { useId, useState, type ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import {
   changePercent,
   historyRanges,
@@ -99,7 +99,6 @@ export function SeriesChart({
   empty?: string;
 }) {
   const [active, setActive] = useState<number | null>(null);
-  const gradient = useId().replace(/[^\w-]/g, '');
   if (!points.length) return <DataStatus empty={empty} />;
   const hasSeries = points.length > 1;
   const index = Math.min(points.length - 1, active ?? points.length - 1);
@@ -195,12 +194,6 @@ export function SeriesChart({
         onPointerDown={inspect}
         onPointerLeave={() => setActive(null)}
       >
-        <defs>
-          <linearGradient id={gradient} x2="0" y2="1">
-            <stop stopColor="currentColor" stopOpacity=".30" />
-            <stop offset="1" stopColor="currentColor" stopOpacity="0" />
-          </linearGradient>
-        </defs>
         {ticks.map((tick) => (
           <g key={tick}>
             <line
@@ -215,15 +208,7 @@ export function SeriesChart({
             </text>
           </g>
         ))}
-        {hasSeries && (
-          <>
-            <path
-              d={`${line} L${chartRight} 170 H${chartLeft}Z`}
-              fill={`url(#${gradient})`}
-            />
-            <path d={line} className="holder-line" />
-          </>
-        )}
+        {hasSeries && <path d={line} className="holder-line" />}
         <line
           className="holder-guide"
           x1={x(time)}
@@ -286,7 +271,7 @@ function TradingActivity({ token }: { token: TokenProfile }) {
       : null,
   );
   const amount = (value: number | null) =>
-    value == null ? '—' : number.format(value);
+    value == null ? 'n/a' : number.format(value);
   const buys = pool?.buys24h;
   const sells = pool?.sells24h;
   const split =
@@ -699,7 +684,7 @@ export function Overview({ token }: { token: TokenProfile }) {
                 aria-pressed={range === days}
                 onClick={() => setDays(range)}
               >
-                {range === 1 ? '24H' : range + 'D'}
+                {range === 1 ? '24h' : range + 'd'}
               </button>
             ))}
           </div>
@@ -836,16 +821,16 @@ export function CommunityAnalysis({
                   ? number.format(holding.count)
                   : latest !== undefined
                     ? number.format(latest)
-                    : '—'}
+                    : 'n/a'}
               </Metric>
               <Metric title="Peak in available history">
-                {peak === null ? '—' : number.format(peak)}
+                {peak === null ? 'n/a' : number.format(peak)}
               </Metric>
               <Metric title="Change over available history">
                 {changePercent(growth)}
               </Metric>
               <Metric title="Top 10 supply share">
-                {holding?.top10 == null ? '—' : `${holding.top10.toFixed(1)}%`}
+                {holding?.top10 == null ? 'n/a' : `${holding.top10.toFixed(1)}%`}
               </Metric>
             </dl>
             <p className="research-note">

@@ -81,10 +81,10 @@ export function LandingLiveProof() {
       id="live-proof"
       aria-labelledby="live-proof-title"
     >
-      <h2 id="live-proof-title">Live proof</h2>
+      <h2 id="live-proof-title">Market activity</h2>
       <div className="live-proof-grid">
         <LiveProofGroup
-          title="Recently fallen"
+          title="Largest drawdowns"
           description="Ranked by drawdown from CoinGecko’s recorded highs."
           state={graveyard}
           error="The Graveyard is temporarily unavailable."
@@ -110,7 +110,7 @@ export function LandingLiveProof() {
           ))}
         />
         <LiveProofGroup
-          title="Rising pools"
+          title="Trending pools"
           description="Trending Solana pools on GeckoTerminal."
           state={radar}
           error="Trending pools are temporarily unavailable."
@@ -136,7 +136,7 @@ export function LandingLiveProof() {
         href={workspaceUrl('graveyard', defaultToken)}
         prefetch={false}
       >
-        See the full Graveyard <ArrowRight size={15} aria-hidden="true" />
+        Open the Graveyard <ArrowRight size={15} aria-hidden="true" />
       </Link>
     </section>
   );

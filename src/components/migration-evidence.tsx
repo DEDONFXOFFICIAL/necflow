@@ -158,7 +158,7 @@ function FollowFlows({
                   <button
                     className="subtle-button"
                     type="button"
-                    aria-label={`Watch ${destination.symbol} destination`}
+                    aria-label={(saved ? 'Watching ' : 'Watch destination ') + destination.symbol}
                     aria-pressed={saved}
                     onClick={() => updateWatchlist(route)}
                   >
@@ -256,7 +256,7 @@ function MigrationReadBlock({
     <div className="migration-read-block">
       <div className="migration-read-block-heading">
         <h3 id={id}>{title}</h3>
-        <strong>{block.total > 0 ? money.format(block.total) : '—'}</strong>
+        <strong>{block.total > 0 ? money.format(block.total) : 'n/a'}</strong>
       </div>
       <p className="research-note">{description}</p>
       {block.routes.length ? (
@@ -288,10 +288,10 @@ function MigrationReadBlock({
                         block.shareStatus === 'complete' ? id : undefined
                       }
                     >
-                      {share === null ? '—' : percent.format(share)}
+                      {share === null ? 'n/a' : percent.format(share)}
                     </td>
                     <td>
-                      {firstHour === null ? '—' : formatHour(firstHour)}
+                      {firstHour === null ? 'n/a' : formatHour(firstHour)}
                       {firstHour !== null &&
                       lastHour !== null &&
                       firstHour !== lastHour

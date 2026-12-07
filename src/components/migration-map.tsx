@@ -11,7 +11,6 @@ import {
   type PointerEvent,
   type ReactNode,
 } from 'react';
-import { getMediaQuery } from '../lib/browser-media';
 import {
   evidenceName,
   flowTime,
@@ -51,14 +50,11 @@ function MapGlyph({ node }: { node: Node }) {
   const members = node.members.flatMap(({ asset }) =>
     asset.token ? [asset.token] : [],
   );
-  const logos = [
-    ...members.filter((token) => token.logo),
-    ...members.filter((token) => !token.logo),
-  ].slice(0, 3);
-  if (!logos.length) return <GroupGlyph group={node.group} />;
+  const marks = members.slice(0, 3);
+  if (!marks.length) return <GroupGlyph group={node.group} />;
   return (
-    <span className="map-logo-stack" data-size={logos.length}>
-      {logos.map((token) => (
+    <span className="map-logo-stack" data-size={marks.length}>
+      {marks.map((token) => (
         <TokenIcon key={token.id} token={token} />
       ))}
     </span>
@@ -211,16 +207,13 @@ export function MigrationMap({
     return () => element.removeEventListener('wheel', wheel);
   }, []);
 
-  function goToStage(stage: number, smooth = true) {
+  function goToStage(stage: number) {
     const element = scroller.current!;
     setTip(null);
     if (current.current.zoom === 1)
       element
         .querySelector<HTMLButtonElement>(`.map-node[data-stage="${stage}"]`)
         ?.focus({ preventScroll: true });
-    const animate =
-      smooth &&
-      getMediaQuery('(prefers-reduced-motion: reduce)')?.matches === false;
     element.scrollTo({
       left:
         (current.current.worldWidth * columns[stage]) / sceneWidth -
@@ -230,7 +223,7 @@ export function MigrationMap({
         (220 / sceneHeight) * current.current.worldHeight -
           element.clientHeight / 2,
       ),
-      behavior: animate ? 'smooth' : 'instant',
+      behavior: 'instant',
     });
   }
 
@@ -591,13 +584,6 @@ export function MigrationMap({
                       left: `${(node.x / sceneWidth) * 100}%`,
                       top: `${(node.y / sceneHeight) * 100}%`,
                     }}
-                    aria-label={
-                      isFocal
-                        ? `Selected token ${token.symbol}, inspect flows`
-                        : opensWorkspace
-                          ? `Open ${singleToken.symbol} token workspace`
-                          : `Expand ${node.label} in ${stage.toLowerCase()}`
-                    }
                     aria-expanded={
                       isFocal || opensWorkspace ? undefined : expanded === node
                     }
@@ -646,6 +632,13 @@ export function MigrationMap({
                           {node.members.length}
                         </small>
                       )}
+                    </span>
+                    <span className="sr-only">
+                      {isFocal
+                        ? ', inspect flows'
+                        : opensWorkspace
+                          ? ', open token workspace'
+                          : ', expand in ' + stage.toLowerCase()}
                     </span>
                   </button>
                 );
