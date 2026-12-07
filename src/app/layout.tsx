@@ -11,6 +11,7 @@ import './migration.css';
 import './intelligence.css';
 import './platform.css';
 import './ledger.css';
+import './ledger-story.css';
 
 const dmMono = localFont({
   src: '../../node_modules/@fontsource/dm-mono/files/dm-mono-latin-400-normal.woff2',

@@ -9,7 +9,7 @@ import {
   Gauge,
   Users,
 } from 'lucide-react';
-import { useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import {
   changePercent,
   historyRanges,
@@ -81,7 +81,7 @@ const secondsLabel = new Intl.DateTimeFormat('en-US', {
   timeZone: 'UTC',
 });
 const chartLeft = 98;
-const chartRight = 600;
+const defaultPlot = { width: 618, height: 202 };
 
 export function SeriesChart({
   points,
@@ -90,6 +90,8 @@ export function SeriesChart({
   name,
   intervalMs,
   empty,
+  fitPlot = false,
+  scrubTouch = false,
 }: {
   points: [number, number][];
   format: (value: number) => string;
@@ -97,9 +99,37 @@ export function SeriesChart({
   name: string;
   intervalMs?: number;
   empty?: string;
+  fitPlot?: boolean;
+  scrubTouch?: boolean;
 }) {
   const [active, setActive] = useState<number | null>(null);
-  if (!points.length) return <DataStatus empty={empty} />;
+  const [plot, setPlot] = useState(defaultPlot);
+  const svg = useRef<SVGSVGElement>(null);
+  const hasPoints = points.length > 0;
+
+  useEffect(() => {
+    const element = svg.current;
+    if (!fitPlot || !hasPoints || !element) return;
+    const resize = () => {
+      const { clientWidth: width, clientHeight: height } = element;
+      if (width <= chartLeft + 36 || height <= 64) return;
+      setPlot((old) => old.width === width && old.height === height ? old : { width, height });
+    };
+    resize();
+    if (typeof ResizeObserver === 'function') {
+      const observer = new ResizeObserver(resize);
+      observer.observe(element);
+      return () => observer.disconnect();
+    }
+    window.addEventListener('resize', resize);
+    return () => window.removeEventListener('resize', resize);
+  }, [fitPlot, hasPoints]);
+
+  if (!hasPoints) return <DataStatus empty={empty} />;
+  const { width, height } = fitPlot ? plot : defaultPlot;
+  const chartRight = width - 18;
+  const chartTop = 16;
+  const chartBottom = height - 32;
   const hasSeries = points.length > 1;
   const index = Math.min(points.length - 1, active ?? points.length - 1);
   const high = Math.max(...points.map(([, value]) => value));
@@ -115,7 +145,7 @@ export function SeriesChart({
       : chartLeft +
         ((time - first) / (last - first)) * (chartRight - chartLeft);
   const y = (value: number) =>
-    170 - ((value - floor) / (ceiling - floor || 1)) * 154;
+    chartBottom - ((value - floor) / (ceiling - floor || 1)) * (chartBottom - chartTop);
   const line = points
     .map(
       ([time, value], position) =>
@@ -140,7 +170,7 @@ export function SeriesChart({
       1,
       Math.max(
         0,
-        (((event.clientX - rect.left) / rect.width) * 618 - chartLeft) /
+        (((event.clientX - rect.left) / rect.width) * width - chartLeft) /
           (chartRight - chartLeft),
       ),
     );
@@ -185,13 +215,21 @@ export function SeriesChart({
         <strong>{format(value)}</strong>
       </div>
       <svg
-        viewBox="0 0 618 202"
+        ref={svg}
+        viewBox={`0 0 ${width} ${height}`}
         preserveAspectRatio="none"
         aria-hidden="true"
         onPointerMove={(event) => {
-          if (event.pointerType === 'mouse') inspect(event);
+          if (event.pointerType === 'mouse' || (
+            scrubTouch && event.currentTarget.hasPointerCapture(event.pointerId)
+          )) inspect(event);
         }}
-        onPointerDown={inspect}
+        onPointerDown={(event) => {
+          if (scrubTouch && event.pointerType !== 'mouse') {
+            event.currentTarget.setPointerCapture(event.pointerId);
+          }
+          inspect(event);
+        }}
         onPointerLeave={() => setActive(null)}
       >
         {ticks.map((tick) => (
@@ -213,21 +251,21 @@ export function SeriesChart({
           className="holder-guide"
           x1={x(time)}
           x2={x(time)}
-          y1="16"
-          y2="170"
+          y1={chartTop}
+          y2={chartBottom}
         />
         <circle className="holder-dot" cx={x(time)} cy={y(value)} r="4" />
         {hasSeries ? (
           <>
-            <text x={chartLeft} y="193">
+            <text x={chartLeft} y={height - 9}>
               {axisDate(first)}
             </text>
-            <text x={chartRight} y="193" textAnchor="end">
+            <text x={chartRight} y={height - 9} textAnchor="end">
               {axisDate(last)}
             </text>
           </>
         ) : (
-          <text x={x(time)} y="193" textAnchor="middle">
+          <text x={x(time)} y={height - 9} textAnchor="middle">
             {axisDate(time)}
           </text>
         )}

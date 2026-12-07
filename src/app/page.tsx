@@ -2,6 +2,8 @@
 import { ArrowDown, ArrowRight } from 'lucide-react';
 import { Attribution, ThemeToggle, Wordmark } from '../components/brand';
 import { LandingFlow } from '../components/landing-flow';
+import { LandingLedgerCards } from '../components/landing-ledger-cards';
+import { LandingLedgerStory } from '../components/landing-ledger-story';
 import { LandingLiveProof } from '../components/landing-live-proof';
 import { LandingSections } from '../components/landing-sections';
 import { buildScenario, getMigration, money, snapshots } from '../components/migration-data';
@@ -51,12 +53,14 @@ export default function Home() {
               landmarkLabel="Search by mint address"
             />
             <p id="landing-mint-hint" className="ledger-hint">Use a Solana mint address.</p>
-            <a href="#live-proof" className="ledger-scroll-link">
-              <ArrowDown size={15} aria-hidden="true" /> See market activity
+            <a href="#ledger-story" className="ledger-scroll-link">
+              <ArrowDown size={15} aria-hidden="true" /> Follow the flow
             </a>
           </div>
           <LandingFlow sale={money.format(demo.proceeds)} destinations={destinations} />
         </section>
+        <LandingLedgerStory />
+        <LandingLedgerCards destinations={destinations} />
         <LandingLiveProof />
         <LandingSections />
       </main>

@@ -12,6 +12,7 @@ import {
   type PoolSignal,
 } from '../lib/market-types';
 import { DataStatus } from './market-analysis';
+import { EvidenceTag } from './signals';
 import { TokenIcon } from './tokens';
 import { useMarket } from './use-market';
 
@@ -24,6 +25,7 @@ function LiveProofGroup({
   error,
   empty,
   rows,
+  source,
 }: {
   title: string;
   description: string;
@@ -31,6 +33,7 @@ function LiveProofGroup({
   error: string;
   empty: string;
   rows?: ReactNode[];
+  source: string;
 }) {
   return (
     <div className="research-panel live-proof-group">
@@ -60,7 +63,7 @@ function LiveProofGroup({
       ) : (
         <DataStatus empty={empty} />
       )}
-      <p className="live-proof-source">CoinGecko, GeckoTerminal</p>
+      <p className="live-proof-source">{source}</p>
     </div>
   );
 }
@@ -77,14 +80,18 @@ export function LandingLiveProof() {
 
   return (
     <section
-      className="live-proof"
+      className="live-proof ledger-live-strip"
       id="live-proof"
       aria-labelledby="live-proof-title"
     >
-      <h2 id="live-proof-title">Market activity</h2>
+      <header className="ledger-live-heading">
+        <h2 id="live-proof-title">Live market activity</h2>
+        <EvidenceTag status="Observed" />
+      </header>
       <div className="live-proof-grid">
         <LiveProofGroup
           title="Largest drawdowns"
+          source="CoinGecko"
           description="CoinGecko prices show how far each token fell from its peak."
           state={graveyard}
           error="The Graveyard is temporarily unavailable."
@@ -111,6 +118,7 @@ export function LandingLiveProof() {
         />
         <LiveProofGroup
           title="Trending pools"
+          source="GeckoTerminal"
           description="GeckoTerminal tracks these trending Solana pools."
           state={radar}
           error="Trending pools are temporarily unavailable."
@@ -131,13 +139,14 @@ export function LandingLiveProof() {
           ))}
         />
       </div>
-      <Link
-        className="text-link live-proof-more"
-        href={workspaceUrl('graveyard', defaultToken)}
-        prefetch={false}
-      >
-        Open the Graveyard <ArrowRight size={15} aria-hidden="true" />
-      </Link>
+      <div className="ledger-live-links">
+        <Link className="text-link live-proof-more" href={workspaceUrl('graveyard', defaultToken)} prefetch={false}>
+          Open the Graveyard <ArrowRight size={15} aria-hidden="true" />
+        </Link>
+        <Link className="text-link live-proof-more" href={workspaceUrl('migration-radar', defaultToken)} prefetch={false}>
+          Open Migration Radar <ArrowRight size={15} aria-hidden="true" />
+        </Link>
+      </div>
     </section>
   );
 }
