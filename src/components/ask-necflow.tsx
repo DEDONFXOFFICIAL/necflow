@@ -9,6 +9,7 @@ import {
   useSyncExternalStore,
   type FormEvent,
 } from 'react';
+import { getMediaQuery } from '../lib/browser-media';
 import { workspaceUrl, type Section } from '../lib/market-types';
 import {
   askSectionLabels,
@@ -23,17 +24,22 @@ import {
 import { TokenIcon, type Token } from './tokens';
 import { scrollToWorkspaceStart } from './workspace-link';
 
-const mobileQuery = '(max-width: 850px)';
+const mobileWidth = 850;
+const mobileQuery = `(max-width: ${mobileWidth}px)`;
 const noQuestions: string[] = [];
 
 function subscribeMobile(update: () => void) {
-  const query = window.matchMedia(mobileQuery);
-  query.addEventListener('change', update);
-  return () => query.removeEventListener('change', update);
+  const query = getMediaQuery(mobileQuery);
+  if (query?.addEventListener) {
+    query.addEventListener('change', update);
+    return () => query.removeEventListener('change', update);
+  }
+  window.addEventListener('resize', update);
+  return () => window.removeEventListener('resize', update);
 }
 
 function isMobile() {
-  return window.matchMedia(mobileQuery).matches;
+  return getMediaQuery(mobileQuery)?.matches ?? window.innerWidth <= mobileWidth;
 }
 
 function AskConversation({

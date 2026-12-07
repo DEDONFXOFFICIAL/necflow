@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState, type RefObject } from 'react';
+import { getMediaQuery } from '../lib/browser-media';
 import type { LandingToken } from '../lib/market-types';
 import { useMarket } from './use-market';
 
@@ -76,20 +77,20 @@ export function useLandingRiders(
   useEffect(() => {
     const svg = artwork.current;
     if (!svg) return;
+    const reduced = getMediaQuery('(prefers-reduced-motion: reduce)');
     if (
       typeof svg.getCurrentTime !== 'function' ||
       typeof SVGAnimateMotionElement !== 'function' ||
-      typeof window.matchMedia !== 'function'
+      !reduced
     ) {
       setStaticArtwork(true);
       return;
     }
-    const reduced = window.matchMedia('(prefers-reduced-motion: reduce)');
     let timer: number | undefined;
 
-    function advance() {
+    const advance = () => {
       window.clearTimeout(timer);
-      if (!svg || document.hidden || reduced.matches) return;
+      if (document.hidden || reduced.matches) return;
 
       let now: number;
       try {
@@ -126,7 +127,7 @@ export function useLandingRiders(
         advance,
         Math.max(250, (due - now) * 1_000 + 30),
       );
-    }
+    };
 
     advance();
     document.addEventListener('visibilitychange', advance);

@@ -11,6 +11,7 @@ import {
   type PointerEvent,
   type ReactNode,
 } from 'react';
+import { getMediaQuery } from '../lib/browser-media';
 import {
   evidenceName,
   flowTime,
@@ -218,7 +219,8 @@ export function MigrationMap({
         .querySelector<HTMLButtonElement>(`.map-node[data-stage="${stage}"]`)
         ?.focus({ preventScroll: true });
     const animate =
-      smooth && !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      smooth &&
+      getMediaQuery('(prefers-reduced-motion: reduce)')?.matches === false;
     element.scrollTo({
       left:
         (current.current.worldWidth * columns[stage]) / sceneWidth -

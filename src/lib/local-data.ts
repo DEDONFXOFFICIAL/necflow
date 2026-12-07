@@ -57,7 +57,9 @@ export const watchlistData = versioned(
   (raw): WatchRoute[] | undefined => {
     try {
       const value: unknown = JSON.parse(raw);
-      return Array.isArray(value) ? value.filter(isWatchRoute) : undefined;
+      if (!Array.isArray(value)) return undefined;
+      const routes = value.filter(isWatchRoute);
+      return value.length === 0 || routes.length > 0 ? routes : undefined;
     } catch {
       return undefined;
     }
@@ -113,7 +115,9 @@ function removeLocalKey(key: string) {
 
 export function writeLocalData<T>(data: LocalData<T>, value: T) {
   try {
-    window.localStorage.setItem(data.key, data.encode(value));
+    const validated = data.decode(data.encode(value));
+    if (validated === undefined) return false;
+    window.localStorage.setItem(data.key, data.encode(validated));
   } catch {
     return false;
   }
