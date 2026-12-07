@@ -17,7 +17,6 @@ import {
 } from './ask-necflow-data';
 import {
   ConfidenceLabel,
-  DemoBadge,
   EvidenceChips,
   EvidenceTag,
 } from './signals';
@@ -102,7 +101,7 @@ function AskConversation({
                 </p>
                 <EvidenceChips sources={reply.sources} />
                 <div className="signal-labels">
-                  <DemoBadge />
+                  <span className="signal-pill">Preset reply</span>
                   <ConfidenceLabel level={reply.confidence} />
                   <EvidenceTag status={reply.evidence} />
                 </div>

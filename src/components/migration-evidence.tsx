@@ -123,7 +123,7 @@ function FollowFlows({
         </span>
         <div>
           <h2>Follow the flow</h2>
-          <p>Demo data · share of simulated sale proceeds</p>
+          <p>Share of simulated sale proceeds</p>
         </div>
       </div>
       {destinations.length ? (
@@ -218,7 +218,7 @@ function FollowFlows({
                   {route.fromSymbol} <ArrowRight size={13} aria-hidden="true" />{' '}
                   {route.toSymbol}
                 </WorkspaceLink>
-                <span>Demo data · {route.exampleDate}</span>
+                <span>Simulated route · {route.exampleDate}</span>
                 <button
                   type="button"
                   className="subtle-button"
@@ -418,7 +418,7 @@ export function MigrationEvidence({
           {rows.length ? (
             <table className="analytics-table">
               <caption className="sr-only">
-                Demo data for {views[view].label.toLowerCase()}
+                Simulated data for {views[view].label.toLowerCase()}
               </caption>
               <thead>
                 <tr>

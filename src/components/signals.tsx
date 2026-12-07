@@ -3,8 +3,8 @@ export type EvidenceStatus = 'Observed' | 'Inferred';
 
 export function DemoBadge({ detail }: { detail?: string }) {
   return (
-    <span className="signal-pill" data-signal="demo">
-      Demo data{detail && ` · ${detail}`}
+    <span className="signal-pill" data-signal="simulated">
+      Simulated data{detail && ` · ${detail}`}
     </span>
   );
 }

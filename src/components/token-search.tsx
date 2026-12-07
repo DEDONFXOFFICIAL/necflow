@@ -12,10 +12,14 @@ export function TokenSearch({
   prominent = false,
   mintOnly = false,
   descriptionId,
+  landmarkLabel,
+  keyboardShortcut = true,
 }: {
   prominent?: boolean;
   mintOnly?: boolean;
   descriptionId?: string;
+  landmarkLabel?: string;
+  keyboardShortcut?: boolean;
 }) {
   const router = useRouter();
   const id = useId();
@@ -74,12 +78,12 @@ export function TokenSearch({
         input.current?.focus();
       }
     }
-    window.addEventListener('keydown', shortcut);
+    if (keyboardShortcut) window.addEventListener('keydown', shortcut);
     return () => {
       window.removeEventListener('keydown', shortcut);
       submit.current?.abort();
     };
-  }, []);
+  }, [keyboardShortcut]);
 
   function select(asset: Asset) {
     setOpen(false);
@@ -134,6 +138,7 @@ export function TokenSearch({
     <form
       className={`live-search${prominent ? ' live-search-prominent' : ''}`}
       role="search"
+      aria-label={landmarkLabel}
       onSubmit={searchNow}
       onBlur={(event) => {
         if (!event.currentTarget.contains(event.relatedTarget)) setOpen(false);

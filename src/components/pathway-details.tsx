@@ -135,7 +135,7 @@ export function PathwayDetails({
           <GroupGlyph group={node.group} />
         </span>
         <div>
-          <p className="technical-label">Demo data · {stages[node.stage]}</p>
+          <p className="technical-label">Simulated data · {stages[node.stage]}</p>
           <h3 id="pathway-title">{node.label}</h3>
         </div>
         <button

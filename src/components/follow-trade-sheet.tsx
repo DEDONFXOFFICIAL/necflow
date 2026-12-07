@@ -201,7 +201,7 @@ export function FollowTradeSheet({
       ) : (
         <dl className="follow-sheet-estimates">
           <div>
-            <dt>Demo follow amount</dt>
+            <dt>Simulated follow amount</dt>
             <dd>
               {effectiveAmount === null
                 ? '—'

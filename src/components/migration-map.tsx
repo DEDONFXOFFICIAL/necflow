@@ -447,7 +447,7 @@ export function MigrationMap({
                 className="map-art"
                 viewBox={`0 0 ${sceneWidth} ${sceneHeight}`}
                 preserveAspectRatio="none"
-                aria-label="Demo data for migration connections"
+                aria-label="Simulated migration connections"
               >
                 {links.map((link) => {
                   const { evidence, flows, amount, share, start, end } = link;
@@ -504,7 +504,7 @@ export function MigrationMap({
                           d={svgPath}
                           role="button"
                           tabIndex={0}
-                          aria-label={`${title}, ${evidenceName[evidence]}, demo data: ${money.format(amount)}, ${percent.format(share)}`}
+                          aria-label={`${title}, ${evidenceName[evidence]}, simulated data: ${money.format(amount)}, ${percent.format(share)}`}
                           onPointerEnter={(event) => {
                             if (event.pointerType === 'mouse')
                               show(
@@ -654,7 +654,7 @@ export function MigrationMap({
             style={{ left: tip.x, top: tip.y }}
           >
             <p className="technical-label">
-              <Coins size={12} aria-hidden="true" /> Demo data
+              <Coins size={12} aria-hidden="true" /> Simulated data
             </p>
             <strong>{tip.title}</strong>
             <div className="map-tooltip-values">

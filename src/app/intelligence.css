@@ -33,7 +33,7 @@ html[data-theme='light'] .app {
   line-height: 1.25;
   overflow-wrap: anywhere;
 }
-.signal-pill:is([data-signal='demo'], [data-signal='medium']) {
+.signal-pill:is([data-signal='simulated'], [data-signal='medium']) {
   border-color: var(--positive-border);
   background: var(--positive-bg);
   color: var(--accent-ink);
@@ -418,7 +418,7 @@ html[data-theme='light'] .app {
   .follow-sheet-heading > div {
     display: contents;
   }
-  .follow-sheet-heading [data-signal='demo'] {
+  .follow-sheet-heading [data-signal='simulated'] {
     justify-self: start;
   }
   .follow-sheet-heading .icon-button {

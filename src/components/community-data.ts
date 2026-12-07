@@ -54,7 +54,7 @@ export function generateCommunityDemo(tokenId: string): CommunityDemo {
   );
   const destinations = ['SOL', 'USDC', 'USDG', 'Unresolved'] as const;
   const exits = Array.from({ length: 3 }, (_, index) => ({
-    wallet: `Demo wallet ${index + 1}`,
+    wallet: `Simulated wallet ${index + 1}`,
     proceedsUsd: between(2_300, 48_900),
     destination: destinations[between(0, destinations.length - 1)],
   })).sort((left, right) => right.proceedsUsd - left.proceedsUsd);

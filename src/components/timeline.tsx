@@ -95,7 +95,7 @@ export function Timeline({
             <div
               className="history-controls snapshot-controls"
               role="group"
-              aria-label="Demo data snapshots"
+              aria-label="Simulation snapshots"
             >
               <button
                 type="button"
@@ -192,7 +192,7 @@ export function Timeline({
                 Select a token to open its workspace. Groups expand to show
                 their tokens.
               </p>
-              <p>Demo data shows simulated pathways and amounts.</p>
+              <p>The pathways and amounts in this timeline are simulated.</p>
             </div>
             <button
               ref={fullscreenButton}
@@ -225,7 +225,7 @@ export function Timeline({
         <span>
           <i /> Venue transfers
         </span>
-        <span className="map-example">Demo data</span>
+        <span className="map-example">Simulated data</span>
         <span className="map-help">
           <span className="desktop-map-help">
             Select a group to expand · Zoom to pan
@@ -238,10 +238,10 @@ export function Timeline({
 
       <div
         className="migration-summary"
-        aria-label={`Demo data for ${token.symbol}`}
+        aria-label={`Simulated migration for ${token.symbol}`}
       >
         <div className="migration-figures">
-          <p className="map-example">Demo data</p>
+          <p className="map-example">Simulated data</p>
           <dl className="migration-metrics">
             <div>
               <dt>Attributed inflow</dt>
@@ -258,7 +258,7 @@ export function Timeline({
           </dl>
         </div>
         <div className="migration-allocation">
-          <p>Demo proceeds allocation</p>
+          <p>Simulated proceeds allocation</p>
           <div className="allocation-bar" aria-hidden="true">
             {portions.map(({ label, amount }) => (
               <i key={label} style={{ flexGrow: amount }} />

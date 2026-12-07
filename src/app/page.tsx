@@ -3,6 +3,7 @@ import { ArrowRight, ChevronDown } from 'lucide-react';
 import { Attribution, ThemeToggle, Wordmark } from '../components/brand';
 import { LandingFlow } from '../components/landing-flow';
 import { LandingLiveProof } from '../components/landing-live-proof';
+import { LandingSections } from '../components/landing-sections';
 import { TokenSearch } from '../components/token-search';
 import { defaultToken, workspaceUrl } from '../lib/market-types';
 
@@ -39,7 +40,12 @@ export default function Home() {
               Explore Solana token markets, holder coverage, and on-chain pool
               activity in NecFlow.
             </p>
-            <TokenSearch prominent mintOnly descriptionId="landing-mint-hint" />
+            <TokenSearch
+              prominent
+              mintOnly
+              descriptionId="landing-mint-hint"
+              landmarkLabel="Hero token search"
+            />
             <p className="landing-mint-hint" id="landing-mint-hint">
               Paste a Solana contract or mint address to open the workspace.
             </p>
@@ -65,6 +71,7 @@ export default function Home() {
           </a>
         </div>
         <LandingLiveProof />
+        <LandingSections />
       </main>
       <div className="frame">
         <Attribution showSource={false} />
