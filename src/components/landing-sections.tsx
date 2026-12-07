@@ -81,7 +81,10 @@ export function LandingSections() {
                 <span>$4.8K later buys</span>
               </li>
             </ol>
-            <div><DemoBadge /></div>
+            <div className="landing-preview-note">
+              <DemoBadge />
+              <p>Later buys show follow-on activity.</p>
+            </div>
           </Link>
 
           <Link
