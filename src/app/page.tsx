@@ -40,7 +40,7 @@ export default function Home() {
             <p className="ledger-kicker"><span aria-hidden="true" /> Solana migration research</p>
             <h1 id="landing-title">Tokens die.<br />Capital moves.</h1>
             <p className="ledger-intro">
-              Study what happens after Solana holders sell. Compare modeled flows with observed market activity.
+              Compare modeled flows after Solana token sales with observed market activity.
             </p>
             <TokenSearch
               prominent

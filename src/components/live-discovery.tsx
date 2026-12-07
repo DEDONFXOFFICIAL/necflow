@@ -289,7 +289,7 @@ function GraveyardDrawer({
           <h3>Where the community went</h3>
           <DemoBadge />
         </div>
-        <p>Simulated follow-on activity from the Timeline scenario.</p>
+        <p>The timeline model shows these example destinations.</p>
         <ul className="graveyard-drawer-destinations">
           {destinations.map(({ to }) => (
             <li key={to.id}>
@@ -331,10 +331,10 @@ export function Graveyard() {
           <TrendingDown size={19} aria-hidden="true" />
         </span>
         <div>
-          <h2>Post-peak watchlist</h2>
+          <h2>Tokens below their peak</h2>
           <p>
-            At least {graveyardDrawdown}% below the recorded all-time high and
-            down over the last 30 days.
+            These tokens fell at least {graveyardDrawdown}% from their recorded peak
+            and declined over the last 30 days.
           </p>
         </div>
       </div>
@@ -433,10 +433,9 @@ export function Graveyard() {
         <DataStatus empty="No covered tokens match these criteria." />
       )}
       <p className="research-note">
-        CoinGecko USD prices for{' '}
-        {data ? number.format(data.universe) : 'up to 500'} Solana market
-        listings. The screen measures price decline. Activity and migration
-        evidence are available in each token’s workspace.
+        CoinGecko provides USD prices for{' '}
+        {data ? number.format(data.universe) : 'up to 500'} Solana listings.
+        Open a token to see its trading activity and migration evidence.
       </p>
       {selection && (
         <GraveyardDrawer token={selection} onClose={() => setSelection(null)} />
@@ -464,7 +463,7 @@ export function MigrationRadar() {
         <div>
           <h2>Solana pool activity</h2>
           <p>
-            GeckoTerminal ranks Solana pools. These figures describe pool activity and liquidity.
+            GeckoTerminal ranks Solana pools. Compare their 24h volume, price change, and current liquidity.
           </p>
         </div>
         <span className="data-badge">
@@ -477,7 +476,7 @@ export function MigrationRadar() {
             <Activity size={19} />
           </span>
           <div>
-            <h2>Trending destinations</h2>
+            <h2>Trending pools</h2>
             <p>GeckoTerminal rankings for the last 24 hours</p>
           </div>
           <label className="catalog-sort">

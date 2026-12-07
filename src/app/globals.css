@@ -7,7 +7,7 @@ body {
   min-height: 100%;
 }
 body {
-  background: #11110f;
+  background: var(--ink);
 }
 button,
 input {
@@ -38,99 +38,14 @@ svg {
 }
 
 .app {
-  --page: #111113;
-  --page-glow: #282319;
-  --text: #f6f4ed;
-  --secondary: #c1beb4;
-  --muted: #a5a196;
-  --accent: #ffdb46;
-  --accent-ink: #ffe064;
-  --line: #ffffff19;
-  --line-strong: #ffffff2b;
-  --surface: #1c1c21bb;
-  --surface-solid: #232329;
-  --raised: #ffffff0b;
-  --hover: #ffffff10;
-  --positive-bg: #ffda3914;
-  --positive-border: #ffda3936;
-  --plot-bg: #121215;
-  --plot-dots: #c9c5b720;
-  --plot-ruler: #ded6ab21;
-  --plot-gold: #f7cb47;
-  --plot-tip: #ffe898;
-  --plot-community: #b4bce1;
-  --plot-hub: #ffd75225;
-  --shadow: 0 20px 60px #0004, inset 0 1px #ffffff0b;
-  --small-shadow: 0 6px 22px #0004, inset 0 1px #ffffff12;
-  --display: 'Space Grotesk Variable', 'Inter Variable', system-ui, sans-serif;
-  --mono: 'SFMono-Regular', Consolas, 'Liberation Mono', monospace;
-  --ease: cubic-bezier(0.22, 1, 0.36, 1);
-  --spring: linear(
-    0,
-    0.085,
-    0.268,
-    0.477,
-    0.659,
-    0.794,
-    0.892,
-    0.956,
-    0.993,
-    1.012,
-    1.018,
-    1.017,
-    1.013,
-    1.008,
-    1.004,
-    1
-  );
   min-height: 100svh;
   display: flex;
   flex-direction: column;
   color: var(--text);
-  color-scheme: dark;
-  background:
-    radial-gradient(
-      ellipse 48rem 27rem at 54% -9rem,
-      var(--page-glow),
-      transparent 90%
-    ),
-    var(--page);
-  font:
-    14px/1.55 'Inter Variable',
-    system-ui,
-    sans-serif;
+  background: var(--ink);
+  font: 14px/1.55 var(--body-font);
+  font-variant-numeric: tabular-nums;
   -webkit-font-smoothing: antialiased;
-}
-
-html[data-theme='light'] body {
-  background: #fff;
-}
-html[data-theme='light'] .app {
-  --page: #fff;
-  --page-glow: #f4f3e9;
-  --text: #201f21;
-  --secondary: #45454d;
-  --muted: #5a5b65;
-  --accent: #d6a30b;
-  --accent-ink: #715704;
-  --line: #2224371c;
-  --line-strong: #22243738;
-  --surface: #ffffffba;
-  --surface-solid: #fff;
-  --raised: #42466309;
-  --hover: #42466312;
-  --positive-bg: #ffdb4840;
-  --positive-border: #a57b1445;
-  --plot-bg: #f9faff;
-  --plot-dots: #585d7929;
-  --plot-ruler: #4c53672a;
-  --plot-gold: #a27712;
-  --plot-tip: #715007;
-  --plot-community: #575e83;
-  --plot-hub: #ffdf6763;
-  --shadow: 0 20px 55px #262e5413, inset 0 1px #fffc;
-  --small-shadow: 0 6px 22px #262e5416, inset 0 1px #fffc;
-  color-scheme: light;
 }
 
 .app :focus-visible {
@@ -160,7 +75,7 @@ html[data-theme='light'] .app {
   left: 8px;
   z-index: 5;
   padding: 12px;
-  border-radius: 8px;
+  border-radius: var(--radius-control);
   background: var(--surface-solid);
   transform: translateY(-200%);
 }
@@ -171,7 +86,6 @@ html[data-theme='light'] .app {
   color: var(--muted);
   font: 600 11px/1.4 var(--mono);
   letter-spacing: 0.115em;
-  text-transform: uppercase;
 }
 @keyframes arrive {
   from {
@@ -188,7 +102,7 @@ html[data-theme='light'] .app {
   justify-self: start;
   display: flex;
   align-items: center;
-  border-radius: 12px;
+  border-radius: var(--radius-control);
   padding: 8px 0;
 }
 .wordmark img {
@@ -212,7 +126,7 @@ html[data-theme='light'] .wordmark img.wordmark-light {
   min-height: 40px;
   padding-inline: 13px;
   border: 1px solid var(--line);
-  border-radius: 100px;
+  border-radius: var(--radius-control);
   background: var(--raised);
   color: var(--secondary);
   font-size: 12px;
@@ -255,11 +169,9 @@ html[data-theme='light'] .theme-toggle .to-dark {
 .glass-panel {
   overflow: hidden;
   border: 1px solid var(--line-strong);
-  border-radius: 24px;
+  border-radius: var(--radius-panel);
   background:
-    linear-gradient(155deg, var(--raised), transparent 52%), var(--surface);
-  backdrop-filter: blur(22px);
-  box-shadow: var(--shadow);
+    var(--surface);
 }
 .panel-icon {
   display: grid;
@@ -268,7 +180,7 @@ html[data-theme='light'] .theme-toggle .to-dark {
   width: 42px;
   height: 42px;
   border: 1px solid var(--positive-border);
-  border-radius: 11px;
+  border-radius: var(--radius-control);
   color: var(--accent-ink);
   background: var(--positive-bg);
 }
@@ -277,14 +189,14 @@ html[data-theme='light'] .theme-toggle .to-dark {
   gap: 3px;
   padding: 3px;
   border: 1px solid var(--line);
-  border-radius: 9px;
+  border-radius: var(--radius-control);
   background: var(--raised);
 }
 .flow-filters button {
   min-height: 35px;
   padding: 0 12px;
   border: 1px solid transparent;
-  border-radius: 6px;
+  border-radius: var(--radius-control);
   background: transparent;
   color: var(--secondary);
   font-size: 12px;
@@ -322,7 +234,6 @@ html[data-theme='light'] .theme-toggle .to-dark {
   height: 6px;
   border-radius: 50%;
   background: var(--accent);
-  box-shadow: 0 0 11px var(--positive-border);
 }
 
 @media (max-width: 1050px) {
@@ -343,7 +254,7 @@ html[data-theme='light'] .theme-toggle .to-dark {
     width: 111px;
   }
   .glass-panel {
-    border-radius: 17px;
+    border-radius: var(--radius-panel);
   }
   .panel-icon {
     width: 37px;

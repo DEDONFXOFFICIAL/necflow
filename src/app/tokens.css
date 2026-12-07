@@ -1,0 +1,66 @@
+:root {
+  --ink: #10110f;
+  --surface-1: #151613;
+  --surface-2: #1b1d18;
+  --surface-3: #242620;
+  --border: #373a31;
+  --ink-text: #f2f1e9;
+  --ink-muted: #adb0a2;
+  --yellow: #ffdb46;
+  --yellow-text: var(--yellow);
+  --on-yellow: #211b06;
+  --signal-in: #94c7a4;
+  --signal-out: #f0a596;
+  --scrim: rgb(0 0 0 / 60%);
+  --radius-control: 5px;
+  --radius-panel: 10px;
+  --body-font: var(--font-dm-mono-digits, 'Inter Variable'), 'Inter Variable', system-ui, sans-serif;
+  --display: var(--font-dm-mono-digits, 'Space Grotesk Variable'), 'Space Grotesk Variable', 'Inter Variable', system-ui, sans-serif;
+  --mono: var(--font-dm-mono, 'SFMono-Regular'), Consolas, monospace;
+  --autopsy-serif: var(--font-dm-mono-digits, Georgia), var(--font-newsreader, Georgia), serif;
+  --glide: cubic-bezier(.25, .75, .2, 1);
+  --spring: linear(0, .085, .268, .477, .659, .794, .892, .956, .993, 1.012, 1.018, 1.017, 1.013, 1.008, 1.004, 1);
+
+  /* Semantic aliases used by the existing workbench components. */
+  --page: var(--ink);
+  --text: var(--ink-text);
+  --secondary: var(--ink-muted);
+  --muted: var(--ink-muted);
+  --accent: var(--yellow);
+  --accent-ink: var(--yellow-text);
+  --line: var(--border);
+  --line-strong: var(--border);
+  --surface: var(--surface-1);
+  --surface-solid: var(--surface-2);
+  --raised: var(--surface-2);
+  --hover: var(--surface-3);
+  --positive-bg: var(--surface-3);
+  --positive-border: var(--border);
+  --plot-bg: var(--surface-1);
+  --plot-dots: var(--border);
+  --plot-ruler: var(--border);
+  --plot-gold: var(--yellow-text);
+  --plot-tip: var(--yellow-text);
+  --plot-community: var(--ink-muted);
+  --plot-transfer: var(--signal-in);
+  --down: var(--signal-out);
+  --ease: var(--glide);
+
+  background: var(--ink);
+  color-scheme: dark;
+}
+
+:root[data-theme='light'] {
+  --ink: #f5f3eb;
+  --surface-1: #eeece3;
+  --surface-2: #e8e6dc;
+  --surface-3: #dfded3;
+  --border: #b8b8ac;
+  --ink-text: #21231c;
+  --ink-muted: #54594b;
+  --yellow-text: #6a5100;
+  --signal-in: #256647;
+  --signal-out: #8c342a;
+
+  color-scheme: light;
+}

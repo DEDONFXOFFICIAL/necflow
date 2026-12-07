@@ -80,7 +80,7 @@ function FollowFlows({
       ? [...current, route]
       : current.filter((item) => !matches(item));
     if (!writeLocalData(watchlistData, next)) {
-      setMessage('This browser could not save the watchlist.');
+      setMessage('The watchlist update failed. Try again.');
       return false;
     }
     setRoutes(next);
@@ -175,8 +175,7 @@ function FollowFlows({
         </p>
       )}
       <p className="research-note">
-        Saved routes are stored on this browser. Open a destination to review
-        its live market data.
+        Your browser stores these routes. Open a destination to see its live market data.
       </p>
       <p className="sr-only" role="status">
         {message}
@@ -234,7 +233,7 @@ const views = [
   {
     label: 'Later buys',
     scope:
-      'Where sellers traded next in the example. Share of later purchase activity',
+      'The example shows where sellers traded next. Shares refer to later purchases',
   },
 ] as const;
 
@@ -360,8 +359,8 @@ export function MigrationEvidence({
           </div>
         </div>
         <p className="research-note">
-          Transaction-linked routes are unavailable for {token.symbol}. Use the
-          example ledger to explore how NecFlow would present them.
+          NecFlow has no transaction-linked routes for {token.symbol}.
+          The example ledger shows how those routes appear.
         </p>
         <WorkspaceLink
           view="community-intelligence"

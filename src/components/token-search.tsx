@@ -127,7 +127,7 @@ export function TokenSearch({
           error:
             error instanceof Error
               ? error.message
-              : 'Search could not be completed.',
+              : 'Search failed. Try again.',
         });
     } finally {
       if (!control.signal.aborted) setPending(false);

@@ -37,7 +37,7 @@ export type FollowTradeSheetProps = {
 const choices = [
   { id: 'full', label: 'Follow 100%' },
   { id: 'partial', label: 'Partial' },
-  { id: 'watch', label: 'Just watch' },
+  { id: 'watch', label: 'Watch destination' },
 ] as const;
 
 const amountFormat = new Intl.NumberFormat('en-US', {
@@ -169,7 +169,7 @@ export function FollowTradeSheet({
                     setWatchStatus(
                       onWatch()
                         ? 'Destination saved to this browser’s watchlist.'
-                        : 'This browser could not save the destination.',
+                        : 'Saving the destination failed.',
                     );
                   }
                 }}
@@ -204,7 +204,7 @@ export function FollowTradeSheet({
             <dt>Simulated follow amount</dt>
             <dd>
               {effectiveAmount === null
-                ? '—'
+                ? 'n/a'
                 : `${amountFormat.format(effectiveAmount)} ${source.symbol}`}
             </dd>
           </div>
@@ -219,11 +219,9 @@ export function FollowTradeSheet({
         </dl>
       )}
       <p className="follow-sheet-risk">
-        <strong>Timing risk</strong> In this example,{' '}
-        {percent.format(modeledRoute.proceedsShare)} of sale proceeds had
-        already moved to {destination.symbol} by {modeledRoute.hoursAfterSale}h
-        after the sale. The price and available liquidity could differ for a
-        later entry.
+        <strong>Timing risk</strong> The model sends {percent.format(modeledRoute.proceedsShare)} of the proceeds to{' '}
+        {destination.symbol} within {modeledRoute.hoursAfterSale}h of the sale.
+        Price and liquidity may change before a later trade.
       </p>
       <button
         type="button"

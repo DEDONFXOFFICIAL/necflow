@@ -1,74 +1,3 @@
-﻿:root {
-  --ink: #10110f;
-  --surface-1: #151613;
-  --surface-2: #1b1d18;
-  --surface-3: #242620;
-  --border: #373a31;
-  --ink-text: #f2f1e9;
-  --ink-muted: #adb0a2;
-  --yellow: #ffdb46;
-  --yellow-text: #ffdb46;
-  --signal-in: #94c7a4;
-  --signal-out: #f0a596;
-  --radius-control: 5px;
-  --radius-panel: 10px;
-  --ledger-mono: 'DM Mono', 'SFMono-Regular', Consolas, monospace;
-  --ledger-serif: 'Newsreader Variable', Georgia, serif;
-  --glide: cubic-bezier(.25,.75,.2,1);
-  background: var(--ink);
-}
-
-:root[data-theme='light'] {
-  --ink: #f5f3eb;
-  --surface-1: #eeece3;
-  --surface-2: #e8e6dc;
-  --surface-3: #dfded3;
-  --border: #b8b8ac;
-  --ink-text: #21231c;
-  --ink-muted: #54594b;
-  --yellow-text: #6a5100;
-  --signal-in: #256647;
-  --signal-out: #8c342a;
-}
-
-html body,
-html[data-theme='light'] body {
-  background: var(--ink);
-}
-
-.app,
-html[data-theme='light'] .app {
-  --page: var(--ink);
-  --text: var(--ink-text);
-  --secondary: var(--ink-muted);
-  --muted: var(--ink-muted);
-  --accent: var(--yellow);
-  --accent-ink: var(--yellow-text);
-  --line: var(--border);
-  --line-strong: var(--border);
-  --surface: var(--surface-1);
-  --surface-solid: var(--surface-2);
-  --raised: var(--surface-2);
-  --hover: var(--surface-3);
-  --positive-bg: var(--surface-3);
-  --positive-border: var(--border);
-  --plot-bg: var(--surface-1);
-  --plot-dots: var(--border);
-  --plot-ruler: var(--border);
-  --plot-gold: var(--yellow-text);
-  --plot-tip: var(--yellow-text);
-  --plot-community: var(--ink-muted);
-  --plot-hub: transparent;
-  --plot-transfer: var(--signal-in);
-  --down: var(--signal-out);
-  --shadow: none;
-  --small-shadow: none;
-  --mono: var(--ledger-mono);
-  --ease: var(--glide);
-  background: var(--ink);
-  font-variant-numeric: tabular-nums;
-}
-
 .app :focus-visible {
   outline: 2px solid var(--yellow-text);
   outline-offset: 2px;
@@ -375,13 +304,10 @@ html:has(.ledger-landing) {
   .graveyard-drawer, .map-tooltip, .pathway-drawer, .map-guide, .workspace-mobile,
   .live-search-prominent .live-search-field) {
   background: var(--surface-1);
-  box-shadow: none;
-  backdrop-filter: none;
 }
 
 .app :is(.graveyard-drawer, .ask-necflow-sheet, .follow-sheet, .map-guide)::backdrop {
-  background: rgb(0 0 0 / 60%);
-  backdrop-filter: none;
+  background: var(--scrim);
 }
 
 .app :is(.glass-panel, .research-panel, .signal-insight, .token-workspace-header,
@@ -411,7 +337,6 @@ html:has(.ledger-landing) {
 .app :is(.status-dot, .map-node, .map-tooltip, .token-icon, .graveyard-drawer, .map-node-glyph),
 .app .map-node::before,
 .app .map-node::after {
-  box-shadow: none;
 }
 
 .app .map-hub-light { display: none; }
@@ -522,7 +447,10 @@ html:has(.ledger-landing) {
   .workbench-footer, .series-annotation, .chart-tick, .metric-value, .market-change,
   .brief-facts dd, .health-score-value, .health-factors dd, .timeline-stats dd,
   .map-stat-value, .analysis-read dd, .map-node-label, .catalog-row-link strong,
-  .live-search input[placeholder*='mint']) {
+  .live-search input[placeholder*='mint'], .migration-metrics dd, .migration-allocation li strong,
+  .migration-read-block-heading strong, .health-score-value strong, .pathway-values,
+  .catalog-row-link code, .follow-sheet-estimates dd, .follow-quote-values dd,
+  .history-controls select, .map-zoom output) {
   font-family: var(--mono);
   font-variant-numeric: tabular-nums;
 }
@@ -568,7 +496,7 @@ html:has(.ledger-landing) {
 }
 
 .graveyard-drawer-section:has(.graveyard-drawer-demo-heading) > p {
-  font: 350 19px/1.4 var(--ledger-serif);
+  font: 350 19px/1.4 var(--autopsy-serif);
   color: var(--text);
   max-width: 35ch;
 }
@@ -576,7 +504,7 @@ html:has(.ledger-landing) {
 .app .live-search-prominent button[type='submit'],
 .app .live-search-prominent button[type='submit']:hover {
   background: var(--yellow);
-  color: #211b06;
+  color: var(--on-yellow);
   border-color: var(--yellow);
 }
 

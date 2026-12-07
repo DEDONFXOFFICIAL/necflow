@@ -50,7 +50,7 @@ export function DataStatus({
       <Info size={19} aria-hidden="true" />
       <p>
         {loading
-          ? 'Loading CoinGecko data…'
+          ? 'Loading market data…'
           : (error ?? empty ?? 'No data is available for this selection.')}
       </p>
       {error && retry && (
@@ -368,13 +368,12 @@ function TradingActivity({ token }: { token: TokenProfile }) {
               (recent.loading || recent.error || !recent.data?.length ? (
                 <DataStatus
                   {...recent}
-                  empty="No recent swaps were returned for this token in the selected pool."
+                  empty="GeckoTerminal lists no recent swaps for this token in the selected pool."
                 />
               ) : (
                 <>
                   <p className="research-note">
-                    Latest reported swaps involving {token.symbol} in this pool.
-                    Times are UTC.
+                    GeckoTerminal reports these swaps for {token.symbol} in UTC.
                   </p>
                   <table className="analytics-table">
                     <caption className="sr-only">
@@ -415,7 +414,7 @@ function TradingActivity({ token }: { token: TokenProfile }) {
           </details>
         </>
       ) : (
-        <DataStatus empty="Pool activity coverage is unavailable for this asset." />
+        <DataStatus empty="GeckoTerminal has no pool data for this token." />
       )}
     </section>
   );
@@ -481,7 +480,7 @@ function MarketRead({
       {change === null ? (
         <DataStatus
           {...history}
-          empty="Two recorded prices are needed to interpret this range."
+          empty="A trend needs at least two recorded prices."
         />
       ) : (
         <dl className="analysis-read">
@@ -498,18 +497,18 @@ function MarketRead({
             <dd>
               {diverges
                 ? daily > 0
-                  ? 'The reported 24h gain comes within a weaker chart window.'
-                  : 'The reported 24h decline comes within a stronger chart window.'
+                  ? 'The price rose over 24h and fell across the full chart period.'
+                  : 'The price fell over 24h and rose across the full chart period.'
                 : zone
                   ? `The latest close sits in the ${zone} of the observed range.`
-                  : 'The recorded prices establish a flat range for this window.'}
+                  : 'The recorded prices stayed flat over this period.'}
             </dd>
           </div>
           <div>
             <dt>What to watch</dt>
             <dd>
               {high > low
-                ? `Watch whether later closes move above ${usd(high)} or below ${usd(low)}, the observed range boundaries.`
+                ? `Watch for a close above ${usd(high)} or below ${usd(low)}.`
                 : 'Watch for additional closes to establish a price range.'}{' '}
               Volume history is unavailable in this chart.
             </dd>
@@ -630,7 +629,7 @@ function HealthRead({
           <div className="health-outlook">
             <h3>Conditional outlook</h3>
             <p className="research-note">
-              Confidence reflects the available inputs for this read.
+              More complete price, holder, and pool data can raise confidence.
             </p>
             <div className="health-scenarios">
               {read.outlook.map((caseRead) => (
@@ -740,7 +739,7 @@ export function Overview({ token }: { token: TokenProfile }) {
         </div>
         <p>
           {token.description ||
-            `${token.name} is a Solana asset covered by ${token.source}. An issuer description is unavailable for this listing.`}
+            `${token.source} lists ${token.name} on Solana. The listing has no issuer description.`}
         </p>
         <dl className="brief-facts">
           <div>
@@ -840,9 +839,8 @@ export function CommunityAnalysis({
                   {dateLabel.format(points.at(-1)![0])} UTC.{' '}
                 </>
               )}
-              A holder is an address with a balance. Custodians and pools can
-              represent many people, and one person can control several
-              addresses.
+              CoinGecko counts addresses with a token balance.
+              One person can control several addresses, and a pool or custodian can hold tokens for many people.
             </p>
           </>
         )}
@@ -860,7 +858,7 @@ export function CommunityAnalysis({
         </div>
         <p>
           {growth === null
-            ? `Growth or contraction cannot be calculated from the available holder coverage for ${token.symbol}.`
+            ? `Holder data is too sparse to measure change for ${token.symbol}.`
             : `Reported holding addresses changed ${changePercent(growth)} across the available observations.`}{' '}
           Retention requires tracking the same cohort over time. NecFlow has no
           verified cohort-retention dataset for this token.
@@ -877,9 +875,8 @@ export function CommunityAnalysis({
           </div>
         </div>
         <p>
-          Destination activity requires matching selling addresses to later
-          swaps across pools. Address-linked destinations for {token.symbol} are
-          currently unavailable.
+          To trace destinations, match sellers to their later swaps across pools.
+          NecFlow has no address-linked destinations for {token.symbol}.
         </p>
         <WorkspaceLink
           view="migration-timeline"

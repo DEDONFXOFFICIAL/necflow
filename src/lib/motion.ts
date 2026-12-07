@@ -40,42 +40,65 @@ export function tween({
 }) {
   const started = performance.now();
   let frame = 0;
+  let cancelled = false;
   const preference = getMediaQuery(reducedMotionQuery);
   function tick(now: number) {
+    if (cancelled) return;
     const progress = !preference || preference.matches || duration <= 0
       ? 1
       : clamp((now - started) / duration);
     update(ease(progress));
+    if (cancelled) return;
     if (progress === 1) finish();
     else frame = requestAnimationFrame(tick);
   }
   frame = requestAnimationFrame(tick);
-  return () => cancelAnimationFrame(frame);
+  return () => {
+    cancelled = true;
+    cancelAnimationFrame(frame);
+  };
 }
 
 export function createMotionQueue<T>(start: (value: T, done: () => void) => () => void) {
-  let cancel: (() => void) | undefined;
+  type Motion = { cancel?: () => void; cancelled?: boolean };
+  let active: Motion | undefined;
   let next: { value: T } | undefined;
 
   function enqueue(value: T) {
-    if (cancel) {
+    if (active) {
       next = { value };
       return;
     }
-    cancel = start(value, () => {
-      cancel = undefined;
-      const pending = next;
-      next = undefined;
-      if (pending) enqueue(pending.value);
-    });
+    const motion: Motion = {};
+    active = motion;
+    try {
+      motion.cancel = start(value, () => {
+        if (active !== motion) return;
+        active = undefined;
+        const pending = next;
+        next = undefined;
+        if (pending) enqueue(pending.value);
+      });
+      if (motion.cancelled) motion.cancel();
+    } catch (error) {
+      if (active === motion) {
+        active = undefined;
+        next = undefined;
+      }
+      throw error;
+    }
   }
 
   return {
     enqueue,
     clear() {
+      const motion = active;
+      active = undefined;
       next = undefined;
-      cancel?.();
-      cancel = undefined;
+      if (motion) {
+        motion.cancelled = true;
+        motion.cancel?.();
+      }
     },
   };
 }
@@ -111,7 +134,6 @@ export function revealCircle(element: HTMLElement, origin: Point, done: () => vo
     });
     return () => { stop(); reset(); };
   }
-  // Complete on a frame so reduced motion still follows the same queue contract.
-  const frame = requestAnimationFrame(done);
-  return () => cancelAnimationFrame(frame);
+  done();
+  return () => {};
 }

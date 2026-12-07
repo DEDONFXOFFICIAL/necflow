@@ -1,12 +1,3 @@
-.app {
-  --plot-transfer: #83cbbb;
-  --down: #e7a3af;
-}
-html[data-theme='light'] .app {
-  --plot-transfer: #28786f;
-  --down: #a03a53;
-}
-
 .signal-labels,
 .signal-chips {
   display: flex;
@@ -25,7 +16,7 @@ html[data-theme='light'] .app {
   max-width: 100%;
   padding: 4px 7px;
   border: 1px solid var(--line-strong);
-  border-radius: 7px;
+  border-radius: var(--radius-control);
   background: var(--raised);
   color: var(--secondary);
   font-size: 11px;
@@ -59,7 +50,7 @@ html[data-theme='light'] .app {
   min-width: 0;
   padding: 11px;
   border: 1px solid var(--line);
-  border-radius: 10px;
+  border-radius: var(--radius-panel);
   background: var(--raised);
 }
 .signal-insight h3,
@@ -106,7 +97,7 @@ html[data-theme='light'] .app {
   height: 6px;
   margin-top: 8px;
   overflow: hidden;
-  border-radius: 99px;
+  border-radius: var(--radius-control);
   background: var(--raised);
 }
 .community-split > :first-child {
@@ -201,9 +192,9 @@ html[data-theme='light'] .app {
   min-height: 32px;
   padding: 5px 9px;
   border: 1px solid var(--accent);
-  border-radius: 7px;
+  border-radius: var(--radius-control);
   background: var(--accent);
-  color: #211900;
+  color: var(--on-yellow);
   font-size: 12px;
   font-weight: 670;
   overflow-wrap: anywhere;
@@ -228,13 +219,12 @@ html[data-theme='light'] .app {
   padding: 16px;
   overflow: auto;
   overscroll-behavior: contain;
-  border-radius: 17px;
+  border-radius: var(--radius-panel);
   background: var(--surface-solid);
   color: var(--text);
 }
 .follow-sheet::backdrop {
-  background: rgb(5 8 12 / 58%);
-  backdrop-filter: blur(4px);
+  background: var(--scrim);
 }
 .follow-sheet-heading {
   display: grid;
@@ -268,7 +258,7 @@ html[data-theme='light'] .app {
   gap: 9px;
   padding: 9px;
   border: 1px solid var(--line);
-  border-radius: 9px;
+  border-radius: var(--radius-control);
   background: var(--raised);
 }
 .follow-sheet-pair {
@@ -311,7 +301,7 @@ html[data-theme='light'] .app {
   gap: 7px;
   padding: 2px 8px 2px 2px;
   border: 1px solid var(--line-strong);
-  border-radius: 8px;
+  border-radius: var(--radius-control);
   background: var(--raised);
 }
 .follow-sheet-input input {
@@ -320,7 +310,7 @@ html[data-theme='light'] .app {
   flex: 1;
   padding: 4px 6px;
   border: 0;
-  border-radius: 5px;
+  border-radius: var(--radius-control);
   background: transparent;
   color: var(--text);
   font: 650 15px var(--display);
@@ -346,7 +336,7 @@ html[data-theme='light'] .app {
   min-height: 35px;
   padding: 4px;
   border: 1px solid var(--line-strong);
-  border-radius: 7px;
+  border-radius: var(--radius-control);
   background: var(--raised);
   color: var(--secondary);
   text-align: center;
@@ -404,7 +394,7 @@ html[data-theme='light'] .app {
     width: 100%;
     max-height: calc(100dvh - 10px);
     padding: 14px 14px max(14px, env(safe-area-inset-bottom));
-    border-radius: 17px 17px 0 0;
+    border-radius: var(--radius-panel) var(--radius-panel) 0 0;
   }
   .follow-sheet-heading h2 {
     grid-column: 1 / -1;
@@ -497,7 +487,7 @@ html[data-theme='light'] .app {
   min-width: 0;
   padding: 10px;
   border: 1px solid var(--line);
-  border-radius: 10px;
+  border-radius: var(--radius-control);
   background: var(--raised);
 }
 .migration-read-block-heading {
@@ -689,7 +679,7 @@ html[data-theme='light'] .app {
   flex-shrink: 0;
   padding: 0;
   border: 1px solid var(--line-strong);
-  border-radius: 9px;
+  border-radius: var(--radius-control);
   background: var(--raised);
   color: var(--secondary);
   font-size: 12px;
@@ -707,14 +697,12 @@ html[data-theme='light'] .app {
   max-height: calc(100dvh - 32px);
   padding: 16px;
   border: 1px solid var(--line-strong);
-  border-radius: 17px;
+  border-radius: var(--radius-panel);
   background: var(--surface-solid);
   color: var(--text);
-  box-shadow: var(--shadow);
 }
 .map-guide::backdrop {
-  background: rgb(5 8 12 / 42%);
-  backdrop-filter: blur(4px);
+  background: var(--scrim);
 }
 .map-guide-heading {
   display: flex;
@@ -765,11 +753,10 @@ html[data-theme='light'] .app {
   min-width: 31px;
   height: 31px;
   padding: 0 3px;
-  border-radius: 999px;
+  border-radius: var(--radius-control);
 }
 .map-node[aria-expanded='true'] .map-node-glyph {
   border-color: var(--accent-ink);
-  box-shadow: 0 0 18px var(--plot-hub);
 }
 .map-logo-stack {
   display: inline-flex;
@@ -785,7 +772,6 @@ html[data-theme='light'] .app {
   margin-left: -7px;
 }
 .map-logo-stack img {
-  box-shadow: 0 0 0 1px var(--surface-solid);
 }
 .map-node-label {
   display: inline-flex;
@@ -794,14 +780,14 @@ html[data-theme='light'] .app {
 }
 .map-member-count {
   padding: 0 4px;
-  border-radius: 10px;
+  border-radius: var(--radius-control);
   background: var(--raised);
   font: 600 9px/1.5 var(--mono);
 }
 .token-monogram {
   display: inline-grid;
   place-items: center;
-  background: linear-gradient(155deg, var(--positive-bg), var(--surface-solid));
+  background: var(--surface-solid);
   color: var(--accent-ink);
   font: 680 9px/1 var(--mono);
 }
@@ -814,10 +800,8 @@ html[data-theme='light'] .app {
   overflow: auto;
   padding: 13px;
   border: 1px solid var(--line-strong);
-  border-radius: 16px;
+  border-radius: var(--radius-panel);
   background: color-mix(in srgb, var(--surface-solid) 95%, transparent);
-  backdrop-filter: blur(20px);
-  box-shadow: var(--shadow);
   animation: pathway-arrive 0.35s var(--ease) both;
 }
 @keyframes pathway-arrive {
@@ -879,7 +863,7 @@ html[data-theme='light'] .app {
   min-height: 46px;
   padding: 4px 2px;
   border: 0;
-  border-radius: 6px;
+  border-radius: var(--radius-control);
   background: transparent;
   text-align: left;
 }
@@ -967,7 +951,7 @@ html[data-theme='light'] .app {
   min-height: 41px;
   padding: 0 10px;
   border: 1px solid var(--line-strong);
-  border-radius: 9px;
+  border-radius: var(--radius-control);
   background: var(--raised);
   color: var(--muted);
 }
@@ -1057,7 +1041,7 @@ html[data-theme='light'] .app {
   height: 35px;
   padding: 0;
   border: 1px solid var(--line);
-  border-radius: 8px;
+  border-radius: var(--radius-control);
   background: var(--raised);
 }
 .pagination button:disabled {
@@ -1242,7 +1226,6 @@ html[data-theme='light'] .app {
   min-width: 0;
   color: var(--text);
   background:
-    radial-gradient(ellipse at top right, var(--positive-bg), transparent 46%),
     var(--surface-solid);
 }
 .ask-necflow-dock {
@@ -1253,7 +1236,6 @@ html[data-theme='light'] .app {
   width: 330px;
   height: calc(100dvh - 68px);
   border-left: 1px solid var(--line-strong);
-  box-shadow: var(--small-shadow);
 }
 .ask-necflow-heading {
   padding: 13px 14px 10px;
@@ -1309,7 +1291,7 @@ html[data-theme='light'] .app {
   min-height: 32px;
   padding: 4px 9px;
   border: 1px solid var(--line-strong);
-  border-radius: 20px;
+  border-radius: var(--radius-control);
   background: var(--raised);
   color: var(--text);
   font-size: 12px;
@@ -1339,7 +1321,7 @@ html[data-theme='light'] .app {
   margin: 0 0 6px auto;
   padding: 6px 9px;
   border: 1px solid var(--positive-border);
-  border-radius: 10px 10px 3px 10px;
+  border-radius: var(--radius-control) var(--radius-control) var(--radius-control) var(--radius-control);
   background: var(--positive-bg);
   color: var(--accent-ink);
   font-size: 12px;
@@ -1350,7 +1332,7 @@ html[data-theme='light'] .app {
   gap: 8px;
   padding: 10px;
   border: 1px solid var(--line-strong);
-  border-radius: 3px 10px 10px;
+  border-radius: var(--radius-control) var(--radius-control) var(--radius-control);
   background: var(--raised);
 }
 .ask-necflow-answer {
@@ -1393,7 +1375,7 @@ html[data-theme='light'] .app {
   gap: 5px;
   padding: 3px;
   border: 1px solid var(--line-strong);
-  border-radius: 10px;
+  border-radius: var(--radius-control);
   background: var(--raised);
 }
 .ask-necflow-composer input {
@@ -1401,7 +1383,7 @@ html[data-theme='light'] .app {
   min-width: 0;
   padding: 4px 7px;
   border: 0;
-  border-radius: 6px;
+  border-radius: var(--radius-control);
   background: transparent;
   color: var(--text);
   font-size: 13px;
@@ -1416,7 +1398,7 @@ html[data-theme='light'] .app {
   min-height: 34px;
   padding: 0;
   border: 1px solid var(--positive-border);
-  border-radius: 7px;
+  border-radius: var(--radius-control);
   background: var(--positive-bg);
   color: var(--accent-ink);
 }
@@ -1453,7 +1435,6 @@ html[data-theme='light'] .app {
     border: 1px solid var(--positive-border);
     border-radius: 50%;
     background: var(--surface-solid);
-    box-shadow: var(--small-shadow);
   }
   .ask-necflow-sheet {
     position: fixed;
@@ -1466,15 +1447,14 @@ html[data-theme='light'] .app {
     padding: 0;
     border: 1px solid var(--line-strong);
     border-bottom: 0;
-    border-radius: 18px 18px 0 0;
+    border-radius: var(--radius-panel) var(--radius-panel) 0 0;
     overflow: hidden;
   }
   .ask-necflow-sheet:modal {
     display: flex;
   }
   .ask-necflow-sheet::backdrop {
-    background: rgb(12 12 17 / 50%);
-    backdrop-filter: blur(3px);
+    background: var(--scrim);
   }
   .ask-necflow-footer {
     padding-bottom: max(12px, env(safe-area-inset-bottom));

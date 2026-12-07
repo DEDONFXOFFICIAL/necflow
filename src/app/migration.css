@@ -1,5 +1,5 @@
 .timeline {
-  border-radius: 22px;
+  border-radius: var(--radius-panel);
 }
 
 .migration-controls {
@@ -29,7 +29,7 @@
   min-height: 41px;
   padding: 2px;
   border: 1px solid var(--line);
-  border-radius: 9px;
+  border-radius: var(--radius-control);
   background: var(--raised);
 }
 .history-controls button,
@@ -40,7 +40,7 @@
   height: 34px;
   padding: 0;
   border: 0;
-  border-radius: 6px;
+  border-radius: var(--radius-control);
   background: transparent;
   color: var(--secondary);
   transition:
@@ -62,7 +62,7 @@
   min-height: 33px;
   padding: 0 3px;
   border: 0;
-  border-radius: 5px;
+  border-radius: var(--radius-control);
   background: transparent;
   color: var(--text);
   font:
@@ -151,17 +151,6 @@
 .map-hub-light {
   position: absolute;
   inset: 5% 2%;
-  background:
-    radial-gradient(
-      ellipse 32% 62% at 38% 55%,
-      var(--plot-hub),
-      transparent 95%
-    ),
-    radial-gradient(
-      ellipse 25% 65% at 79% 46%,
-      color-mix(in srgb, var(--plot-community) 12%, transparent),
-      transparent 96%
-    );
 }
 .map-column {
   position: absolute;
@@ -175,7 +164,7 @@
   left: 0;
   transform: translateX(-50%);
   padding: 3px 7px;
-  border-radius: 99px;
+  border-radius: var(--radius-control);
   color: var(--muted);
   background: var(--plot-bg);
   font: 570 10px var(--mono);
@@ -326,13 +315,8 @@
   border-radius: 50%;
   color: var(--accent-ink);
   background: var(--surface-solid);
-  box-shadow:
-    0 3px 14px color-mix(in srgb, var(--text) 10%, transparent),
-    inset 0 0 0 1px var(--raised);
   transition:
-    scale 0.28s var(--spring),
-    border-color 0.2s,
-    box-shadow 0.2s;
+    scale 0.28s var(--spring), border-color 0.2s;
 }
 .map-node .token-icon {
   width: 27px;
@@ -344,7 +328,7 @@
   left: calc(100% - 4px);
   top: 50%;
   padding: 1px 4px;
-  border-radius: 4px;
+  border-radius: var(--radius-control);
   transform: translateY(-50%);
   background: color-mix(in srgb, var(--plot-bg) 85%, transparent);
   white-space: nowrap;
@@ -365,7 +349,6 @@
   inset: -12px;
   border: 1px solid var(--positive-border);
   border-radius: 50%;
-  box-shadow: 0 0 26px var(--plot-hub);
 }
 .map-node[data-stage='1']::after {
   inset: -24px;
@@ -376,7 +359,7 @@
   width: 72px;
   height: 72px;
   border-color: var(--accent);
-  background: linear-gradient(145deg, var(--positive-bg), var(--surface-solid));
+  background: var(--surface-solid);
 }
 .map-node[data-stage='1'] .token-icon {
   width: 52px;
@@ -411,10 +394,8 @@
   width: min(282px, calc(100% - 20px));
   padding: 12px 14px;
   border: 1px solid var(--line-strong);
-  border-radius: 13px;
+  border-radius: var(--radius-panel);
   background: color-mix(in srgb, var(--surface-solid) 92%, transparent);
-  backdrop-filter: blur(16px);
-  box-shadow: var(--shadow);
   pointer-events: none;
   animation: arrive 0.19s var(--ease) both;
 }
@@ -522,7 +503,7 @@
 }
 .allocation-bar i {
   flex-basis: 0;
-  border-radius: 99px;
+  border-radius: var(--radius-control);
   background: var(--plot-gold);
 }
 .allocation-bar i:nth-child(2) {
@@ -574,7 +555,6 @@
   .map-node:hover .map-node-glyph {
     scale: 1.13;
     border-color: var(--accent);
-    box-shadow: 0 0 15px var(--plot-hub);
   }
 }
 @media (pointer: coarse) {
@@ -587,7 +567,7 @@
 }
 @media (max-width: 680px) {
   .timeline {
-    border-radius: 17px;
+    border-radius: var(--radius-panel);
   }
   .map-legend {
     padding-inline: 10px;

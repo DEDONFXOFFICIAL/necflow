@@ -85,10 +85,10 @@ export function LandingLiveProof() {
       <div className="live-proof-grid">
         <LiveProofGroup
           title="Largest drawdowns"
-          description="Ranked by drawdown from CoinGecko’s recorded highs."
+          description="CoinGecko prices show how far each token fell from its peak."
           state={graveyard}
           error="The Graveyard is temporarily unavailable."
-          empty="No tokens match the Graveyard screen right now."
+          empty="No tokens meet the Graveyard criteria."
           rows={graveyard.data?.rows.slice(0, previewLimit).map((token) => (
             <li key={token.id}>
               <Link
@@ -111,10 +111,10 @@ export function LandingLiveProof() {
         />
         <LiveProofGroup
           title="Trending pools"
-          description="Trending Solana pools on GeckoTerminal."
+          description="GeckoTerminal tracks these trending Solana pools."
           state={radar}
           error="Trending pools are temporarily unavailable."
-          empty="No trending pools are available right now."
+          empty="GeckoTerminal lists no trending pools right now."
           rows={radar.data?.slice(0, previewLimit).map((pool) => (
             <li key={pool.id}>
               <Link

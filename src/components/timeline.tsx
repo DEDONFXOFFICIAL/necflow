@@ -23,10 +23,10 @@ const filters = [
 ] as const;
 
 const stageDescriptions = [
-  'Possible sources of funds before the selected token was bought.',
-  'The asset at the center of the map. Choose another token to refocus.',
-  'Possible destinations such as SOL, stablecoins, venues or retained balances.',
-  'What the community might buy next. A later buy alone cannot trace sale proceeds.',
+  'These are possible funding sources before buyers acquired the token.',
+  'The selected token sits at the center. Choose another token to see its routes.',
+  'Funds may move to SOL, stablecoins, or trading venues. Some funds stay in place.',
+  'Later buys show what holders might buy next. Tracing sale proceeds requires linked transactions.',
 ];
 
 export function Timeline({
@@ -225,10 +225,10 @@ export function Timeline({
         <span className="map-example">Simulated data</span>
         <span className="map-help">
           <span className="desktop-map-help">
-            Select a group to expand · Zoom to pan
+            Expand a group or zoom to pan.
           </span>
           <span className="touch-map-help">
-            Tap a group to expand · Zoom to pan
+            Tap a group to expand it or zoom to pan.
           </span>
         </span>
       </div>
@@ -273,8 +273,8 @@ export function Timeline({
         </div>
       </div>
       <p className="migration-note">
-        Amounts and pathways are simulated. Subsequent purchases and venue
-        transfers have an unverified funding source.
+        The model supplies these amounts and routes.
+          The source of funds for later purchases and venue transfers remains unverified.
       </p>
       <p className="sr-only" role="status">
         Exploring {token.symbol} on {snapshots[snapshot].label}.{' '}

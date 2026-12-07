@@ -71,20 +71,20 @@ const discovery = [
     id: 'token-explorer',
     label: 'Token Explorer',
     icon: Compass,
-    detail: 'Search, rank and compare genuine Solana token markets.',
+    detail: 'Compare Solana tokens by price, market cap, and trading volume.',
   },
   {
     id: 'migration-radar',
     label: 'Migration Radar',
     icon: Radar,
-    detail: 'Watch active pools and emerging on-chain trading venues.',
+    detail: 'Track volume, price changes, and liquidity in trending Solana pools.',
   },
   {
     id: 'graveyard',
     label: 'Graveyard',
     icon: TrendingDown,
     detail:
-      'Explore Solana tokens in sustained decline after their recorded price peaks.',
+      'Find Solana tokens below their recorded highs and down over 30 days.',
   },
 ] as const;
 

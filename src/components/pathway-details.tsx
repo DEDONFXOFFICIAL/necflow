@@ -149,7 +149,7 @@ export function PathwayDetails({
         </button>
       </div>
       <p className="pathway-scope">
-        Shares are calculated within each evidence type for this group.
+        Each share uses the group total for that evidence type.
       </p>
       {entries.size > perPage && (
         <label className="catalog-search pathway-search">
