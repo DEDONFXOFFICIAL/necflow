@@ -67,7 +67,7 @@ function aggregate(
 }
 
 function makeBlock(grouped: RouteAmount[], total: number): MigrationReadBlock {
-  const routes = grouped.toSorted((a, b) => b.amount - a.amount);
+  const routes = [...grouped].sort((a, b) => b.amount - a.amount);
   const listed = routes.reduce((sum, route) => sum + route.amount, 0);
   const matches = total > 0 && Math.abs(listed - total) <= total * 1e-9;
   const shareStatus = matches

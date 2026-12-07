@@ -68,6 +68,7 @@ export function useLandingRiders(
   const { data } = useMarket<LandingToken[]>({ op: 'landing-tokens' });
   const pool = data && data.length >= fallback.length ? data : fallback;
   const [riders, setRiders] = useState(initial);
+  const [staticArtwork, setStaticArtwork] = useState(false);
   const latest = useRef(initial);
   const turn = useRef(0);
   const lastUsed = useRef(new Map(initial.map(({ token }) => [token.id, 0])));
@@ -75,6 +76,14 @@ export function useLandingRiders(
   useEffect(() => {
     const svg = artwork.current;
     if (!svg) return;
+    if (
+      typeof svg.getCurrentTime !== 'function' ||
+      typeof SVGAnimateMotionElement !== 'function' ||
+      typeof window.matchMedia !== 'function'
+    ) {
+      setStaticArtwork(true);
+      return;
+    }
     const reduced = window.matchMedia('(prefers-reduced-motion: reduce)');
     let timer: number | undefined;
 
@@ -82,7 +91,17 @@ export function useLandingRiders(
       window.clearTimeout(timer);
       if (!svg || document.hidden || reduced.matches) return;
 
-      const now = svg.getCurrentTime();
+      let now: number;
+      try {
+        now = svg.getCurrentTime();
+      } catch {
+        setStaticArtwork(true);
+        return;
+      }
+      if (!Number.isFinite(now)) {
+        setStaticArtwork(true);
+        return;
+      }
       const slots = latest.current.slice();
       let changed = false;
       for (const [i, rider] of slots.entries()) {
@@ -111,13 +130,13 @@ export function useLandingRiders(
 
     advance();
     document.addEventListener('visibilitychange', advance);
-    reduced.addEventListener('change', advance);
+    reduced.addEventListener?.('change', advance);
     return () => {
       window.clearTimeout(timer);
       document.removeEventListener('visibilitychange', advance);
-      reduced.removeEventListener('change', advance);
+      reduced.removeEventListener?.('change', advance);
     };
   }, [artwork, pool]);
 
-  return riders;
+  return { riders, staticArtwork };
 }

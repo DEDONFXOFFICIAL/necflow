@@ -102,6 +102,7 @@ export function MigrationMap({
     scale: number;
   } | null>(null);
   const [viewport, setViewport] = useState({ width: 980, height: sceneHeight });
+  const [usesResizeFallback, setUsesResizeFallback] = useState(false);
   const [zoom, setZoom] = useState(1);
   const [storedTip, setTip] = useState<Tip | null>(null);
   const [category, setCategory] = useState<{
@@ -130,13 +131,23 @@ export function MigrationMap({
   current.current = { zoom, worldWidth, worldHeight };
 
   useLayoutEffect(() => {
-    const element = scroller.current!;
+    const element = scroller.current;
+    if (!element) return;
     const measure = () =>
       setViewport({ width: element.clientWidth, height: element.clientHeight });
     measure();
-    const observer = new ResizeObserver(measure);
-    observer.observe(element);
-    return () => observer.disconnect();
+    if (typeof ResizeObserver === 'function') {
+      try {
+        const observer = new ResizeObserver(measure);
+        observer.observe(element);
+        return () => observer.disconnect();
+      } catch {
+        // Use the browser window's resize event when observation fails.
+      }
+    }
+    setUsesResizeFallback(true);
+    window.addEventListener('resize', measure);
+    return () => window.removeEventListener('resize', measure);
   }, []);
 
   useLayoutEffect(() => {
@@ -401,6 +412,9 @@ export function MigrationMap({
           {actions}
         </div>
       </div>
+      {usesResizeFallback && (
+        <p className="research-note">The map resizes with the browser window.</p>
+      )}
       <div className="map-wrap" ref={wrapper}>
         <div
           ref={scroller}

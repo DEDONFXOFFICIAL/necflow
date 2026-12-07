@@ -243,6 +243,15 @@
 .landing-token-still {
   display: none;
 }
+.landing-art[data-static] :is(.landing-filaments, .landing-route-current) {
+  animation: none;
+}
+.landing-art[data-static] .landing-token-motion {
+  display: none;
+}
+.landing-art[data-static] .landing-token-still {
+  display: inline;
+}
 @media (prefers-reduced-motion: reduce) {
   .landing-filaments,
   .landing-route-current {

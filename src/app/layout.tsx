@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import type { ReactNode } from 'react';
+import { getThemeRestoreScript } from '../lib/local-data';
 import '@fontsource-variable/inter';
 import '@fontsource-variable/space-grotesk';
 import './globals.css';
@@ -14,7 +15,7 @@ export const metadata: Metadata = {
   icons: { icon: '/necflow-icon.png' },
 };
 
-const restoreTheme = `try{if(localStorage.getItem('necflow-theme')==='light'){document.documentElement.dataset.theme='light'}}catch{}`;
+const restoreTheme = getThemeRestoreScript();
 
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (

@@ -1,7 +1,13 @@
 'use client';
 
 import { ArrowRight, Bookmark, GitBranch } from 'lucide-react';
-import { useId, useState, useSyncExternalStore } from 'react';
+import { useEffect, useId, useState } from 'react';
+import {
+  readLocalData,
+  watchlistData,
+  writeLocalData,
+  type WatchRoute,
+} from '../lib/local-data';
 import {
   FollowTradeSheet,
   type FollowTradeSheetProps,
@@ -21,51 +27,6 @@ import { TokenIcon, type Token } from './tokens';
 import { DemoBadge, InsightCard } from './signals';
 import { WorkspaceLink } from './workspace-link';
 
-const watchKey = 'necflow-demo-route-watchlist';
-const watchEvent = 'necflow-watchlist-update';
-type WatchRoute = {
-  from: string;
-  fromSymbol: string;
-  to: string;
-  toSymbol: string;
-  exampleDate: string;
-};
-
-function getWatchSnapshot() {
-  try {
-    return localStorage.getItem(watchKey) ?? '[]';
-  } catch {
-    return '[]';
-  }
-}
-
-function subscribeWatch(callback: () => void) {
-  window.addEventListener('storage', callback);
-  window.addEventListener(watchEvent, callback);
-  return () => {
-    window.removeEventListener('storage', callback);
-    window.removeEventListener(watchEvent, callback);
-  };
-}
-
-function readRoutes(snapshot: string): WatchRoute[] {
-  try {
-    const value: unknown = JSON.parse(snapshot);
-    if (!Array.isArray(value)) return [];
-    return value.filter(
-      (route): route is WatchRoute =>
-        route &&
-        typeof route.from === 'string' &&
-        typeof route.fromSymbol === 'string' &&
-        typeof route.to === 'string' &&
-        typeof route.toSymbol === 'string' &&
-        typeof route.exampleDate === 'string',
-    );
-  } catch {
-    return [];
-  }
-}
-
 function FollowFlows({
   token,
   outflow,
@@ -75,12 +36,7 @@ function FollowFlows({
   outflow: Flow[];
   exampleDate: string;
 }) {
-  const snapshot = useSyncExternalStore(
-    subscribeWatch,
-    getWatchSnapshot,
-    () => '[]',
-  );
-  const routes = readRoutes(snapshot);
+  const [routes, setRoutes] = useState<WatchRoute[]>([]);
   const [message, setMessage] = useState('');
   const [trade, setTrade] = useState<{
     destination: Token;
@@ -90,29 +46,50 @@ function FollowFlows({
   const total = totalAmount(outflow);
   const destinations = outflow.filter(({ to }) => to.token).slice(0, 3);
 
+  useEffect(() => {
+    function refresh() {
+      setRoutes(readLocalData(watchlistData) ?? []);
+    }
+
+    function syncWatchlist(event: StorageEvent) {
+      if (
+        event.key === null ||
+        event.key === watchlistData.key ||
+        event.key === watchlistData.legacyKey
+      ) {
+        refresh();
+      }
+    }
+
+    window.addEventListener('storage', syncWatchlist);
+    refresh();
+    return () => window.removeEventListener('storage', syncWatchlist);
+  }, []);
+
   function updateWatchlist(route: WatchRoute, keep?: boolean) {
-    const current = readRoutes(getWatchSnapshot());
+    const current = readLocalData(watchlistData) ?? [];
     const matches = (item: WatchRoute) =>
       item.from === route.from && item.to === route.to;
     const saved = current.some(matches);
     const shouldSave = keep ?? !saved;
-    if (shouldSave === saved) return true;
+    if (shouldSave === saved) {
+      setRoutes(current);
+      return true;
+    }
     const next = shouldSave
       ? [...current, route]
       : current.filter((item) => !matches(item));
-    try {
-      localStorage.setItem(watchKey, JSON.stringify(next));
-      window.dispatchEvent(new Event(watchEvent));
-      setMessage(
-        shouldSave
-          ? `${route.toSymbol} route saved to this browser.`
-          : `${route.toSymbol} route removed.`,
-      );
-      return true;
-    } catch {
+    if (!writeLocalData(watchlistData, next)) {
       setMessage('This browser could not save the watchlist.');
       return false;
     }
+    setRoutes(next);
+    setMessage(
+      shouldSave
+        ? `${route.toSymbol} route saved to this browser.`
+        : `${route.toSymbol} route removed.`,
+    );
+    return true;
   }
 
   return (
@@ -356,7 +333,7 @@ export function MigrationEvidence({
   const id = useId();
   const date = snapshots[snapshot];
   const sorted = (flows: Flow[]) =>
-    flows.toSorted((a, b) => b.amount - a.amount);
+    [...flows].sort((a, b) => b.amount - a.amount);
   const outflow = sorted(
     data.destinations.filter(({ evidence }) => evidence === 'capital'),
   );

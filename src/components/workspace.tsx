@@ -18,6 +18,7 @@ import {
 } from 'lucide-react';
 import { useParams, useRouter, useSearchParams } from 'next/navigation';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { readLocalData, sidebarData, writeLocalData } from '../lib/local-data';
 import {
   defaultToken,
   isMint,
@@ -424,20 +425,12 @@ function Workspace({
   }, [tokenRef]);
 
   useEffect(() => {
-    try {
-      setCollapsed(localStorage.getItem('necflow-sidebar') === 'collapsed');
-    } catch {
-      /* The sidebar remains usable. */
-    }
+    setCollapsed(readLocalData(sidebarData) === 'collapsed');
   }, []);
   function toggle() {
     const next = !collapsed;
     setCollapsed(next);
-    try {
-      localStorage.setItem('necflow-sidebar', next ? 'collapsed' : 'expanded');
-    } catch {
-      /* Keep the current session state. */
-    }
+    writeLocalData(sidebarData, next ? 'collapsed' : 'expanded');
   }
 
   return (

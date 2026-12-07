@@ -2,6 +2,7 @@
 
 import Link from 'next/link';
 import { ArrowUpRight, Moon, Sun } from 'lucide-react';
+import { themeData, writeLocalData } from '../lib/local-data';
 
 export function Wordmark() {
   return (
@@ -29,11 +30,7 @@ export function ThemeToggle() {
     const theme =
       document.documentElement.dataset.theme === 'light' ? 'dark' : 'light';
     document.documentElement.dataset.theme = theme;
-    try {
-      localStorage.setItem('necflow-theme', theme);
-    } catch {
-      /* The current theme remains available. */
-    }
+    writeLocalData(themeData, theme);
   }
   return (
     <button type="button" className="icon-button theme-toggle" onClick={toggle}>

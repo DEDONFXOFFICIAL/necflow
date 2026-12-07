@@ -133,10 +133,14 @@ function TokenMarker({ token }: { token: LandingToken }) {
 
 export function LandingFlow() {
   const artwork = useRef<SVGSVGElement>(null);
-  const riders = useLandingRiders(artwork, initialRiders, fallback);
+  const { riders, staticArtwork } = useLandingRiders(
+    artwork,
+    initialRiders,
+    fallback,
+  );
 
   return (
-    <div className="landing-art">
+    <div className="landing-art" data-static={staticArtwork || undefined}>
       <svg
         ref={artwork}
         viewBox="0 96 750 415"
