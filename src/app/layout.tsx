@@ -13,6 +13,7 @@ import './ledger.css';
 import './ledger-story.css';
 import './workbench.css';
 import './graveyard.css';
+import './nec-agent.css';
 
 const dmMono = localFont({
   src: '../../node_modules/@fontsource/dm-mono/files/dm-mono-latin-400-normal.woff2',

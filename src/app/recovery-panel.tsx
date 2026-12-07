@@ -27,7 +27,7 @@ export function RecoveryPanel({ error, retry }: {
       <section className={styles.panel}>
         <h1 id="recovery-title">NecFlow couldn’t load this page</h1>
         <p>
-          Try loading the page again. Reset clears this browser’s saved theme, sidebar preference, and watchlist.
+          Try loading the page again. Reset clears this browser’s saved theme, sidebar preference, watchlist, and price rule.
         </p>
         <div className={styles.actions}>
           <button type="button" onClick={retry}>Try again</button>

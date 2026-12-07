@@ -8,7 +8,6 @@ import {
   Compass,
   Copy,
   LayoutGrid,
-  MessageCircle,
   PanelLeftClose,
   PanelLeftOpen,
   Radar,
@@ -37,6 +36,8 @@ import { CommunityAnalysis, DataStatus, Overview } from './market-analysis';
 import { buildScenario, getMigration, snapshots } from './migration-data';
 import { MigrationEvidence } from './migration-evidence';
 import { Timeline } from './timeline';
+import { NecOrb, useQuietBreath, type NecOrbMode } from './nec-orb';
+import { usePriceWatch } from './nec-price-watch';
 import { TokenPalette } from './token-palette';
 import { WorkbenchSkeleton, WorkspaceDataSkeleton } from './workbench-loading';
 import { WorkbenchNumber } from './workbench-number';
@@ -390,6 +391,10 @@ function Workspace({
   const router = useRouter();
   const [collapsed, setCollapsed] = useState(false);
   const [askOpen, setAskOpen] = useState(false);
+  const [thinking, setThinking] = useState(false);
+  const watch = usePriceWatch();
+  const orbMode: NecOrbMode = watch.alert?.highlight ? 'alert' : thinking ? 'thinking' : 'idle';
+  const quiet = useQuietBreath(orbMode === 'idle');
   const [trail, setTrail] = useState([tokenRef]);
   const [knownProfiles, setKnownProfiles] = useState(
     () => new Map<string, TokenProfile>(),
@@ -460,18 +465,6 @@ function Workspace({
           <span className="network-pill">
             <SolanaMark /> Solana
           </span>
-          <button
-            type="button"
-            className="subtle-button ask-necflow-trigger"
-            ref={askTrigger}
-            aria-label="Ask NecFlow"
-            aria-expanded={askOpen}
-            aria-controls={askOpen ? 'ask-necflow-panel' : undefined}
-            onClick={() => setAskOpen((previous) => !previous)}
-          >
-            <MessageCircle size={17} aria-hidden="true" />
-            <span>Ask NecFlow</span>
-          </button>
           <ThemeToggle />
         </header>
         <main
@@ -493,6 +486,19 @@ function Workspace({
                 next={tokenIndex >= 0 ? trail[tokenIndex + 1] : undefined}
                 primary={!currentDiscovery}
               />
+              <button
+                type="button"
+                className="subtle-button ask-necflow-trigger"
+                data-nec-orb-region
+                ref={askTrigger}
+                aria-label="Ask NecFlow"
+                aria-expanded={askOpen}
+                aria-controls={askOpen ? 'ask-necflow-panel' : undefined}
+                onClick={() => setAskOpen((previous) => !previous)}
+              >
+                <NecOrb mode={askOpen ? 'idle' : orbMode} quiet={quiet && !askOpen} enabled={!askOpen} />
+                <span>Ask NecFlow</span>
+              </button>
               <TokenPalette />
             </div>
             <div className="workbench-header-research">
@@ -560,12 +566,20 @@ function Workspace({
         section={section}
         token={token ?? knownToken}
         tokenRef={tokenRef}
+        mode={orbMode}
+        quiet={quiet}
+        thinking={thinking}
+        watch={watch}
+        onThinkingChange={setThinking}
         onOpen={() => setAskOpen(true)}
         onClose={(restoreDesktopFocus) => {
           setAskOpen(false);
           if (restoreDesktopFocus) askTrigger.current?.focus();
         }}
       />
+      <p className="sr-only" role="status">
+        {watch.alert ? watch.alert.rule.symbol + ' price rule met at ' + usd(watch.alert.quote.price) + ' USD.' : ''}
+      </p>
       <MobileNavigation section={section} token={tokenRef} />
     </div>
   );

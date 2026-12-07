@@ -171,10 +171,10 @@ export const askSuggestions: Record<Section, readonly Suggestion[]> = {
       prompt: 'Where did the community go?',
       match: /\b(community|destination|destinations|went|where)\b/i,
       answer: [
-        'The drawer shows simulated destinations.',
+        'The ledger shows example destinations.',
         'Verified routes require links between sales and later trades.',
       ],
-      sources: ['Simulated Graveyard destinations'],
+      sources: ['Graveyard destination examples'],
       confidence: 'low',
       evidence: 'Inferred',
       actions: ['graveyard', 'migration-timeline'],

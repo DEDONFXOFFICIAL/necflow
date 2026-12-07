@@ -1198,7 +1198,6 @@
     height: 15px;
   }
 }
-.workspace-top .ask-necflow-trigger,
 .ask-necflow-fab {
   display: inline-flex;
   align-items: center;
@@ -1213,10 +1212,6 @@
   font-size: 12px;
   font-weight: 650;
   white-space: nowrap;
-}
-.workspace-top .ask-necflow-trigger[aria-expanded='true'],
-.workspace-top .ask-necflow-trigger:hover {
-  background: var(--hover);
 }
 .ask-necflow-fab {
   display: none;
@@ -1255,11 +1250,6 @@
 .ask-necflow-heading .icon-button {
   width: 34px;
   height: 34px;
-}
-.ask-necflow-heading .panel-icon {
-  width: 34px;
-  height: 34px;
-  flex-basis: 34px;
 }
 .ask-necflow-context {
   flex-wrap: wrap;
@@ -1420,7 +1410,6 @@
   }
 }
 @media (max-width: 850px) {
-  .workspace-top .ask-necflow-trigger,
   .ask-necflow-dock {
     display: none;
   }
