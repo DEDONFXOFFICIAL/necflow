@@ -76,7 +76,7 @@ function AskConversation({
         className="ask-necflow-log"
         ref={log}
         role="log"
-        aria-label="Ask NecFlow conversation"
+        aria-label="Nec AI conversation"
         tabIndex={turns.length ? 0 : undefined}
       >
         {!turns.length && (
@@ -92,7 +92,7 @@ function AskConversation({
         {turns.map(({ question, reply }, index) => (
           <div className="ask-necflow-turn" key={index}>
             <p className="ask-necflow-question">{question}</p>
-            <article className="ask-necflow-reply" aria-label="NecFlow reply">
+            <article className="ask-necflow-reply" aria-label="Nec AI reply">
               {(reply ?? 'Checking that for you…').split('\n\n').map((paragraph) => (
                 <p className="ask-necflow-answer" key={paragraph}>{paragraph}</p>
               ))}
@@ -192,12 +192,12 @@ export function AskNecFlow({
     <>
       <header className="ask-necflow-heading">
         <div className="ask-necflow-heading-row">
-          <h2 id="ask-necflow-title">Ask NecFlow</h2>
+          <h2 id="ask-necflow-title">Nec AI</h2>
           <button
             ref={closeButton}
             className="icon-button"
             type="button"
-            aria-label={mobile ? 'Close Ask NecFlow' : 'Collapse Ask NecFlow'}
+            aria-label={mobile ? 'Close Nec AI' : 'Collapse Nec AI'}
             onClick={close}
           >
             <X size={17} aria-hidden="true" />

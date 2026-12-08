@@ -79,13 +79,14 @@ const tracks = [
   },
 ] as const;
 
+const riderPace = 0.58;
 const initialRiders: LandingRider[] = tracks.map(
-  ({ duration, hubWindow, seed }, track) => ({
+  ({ duration, hubWindow: [entry, exit], seed }, track) => ({
     token: localToken(seed.symbol),
     track,
-    duration,
-    hubWindow,
-    startsAt: seed.entersHubAt - hubWindow[0],
+    duration: duration * riderPace,
+    hubWindow: [entry * riderPace, exit * riderPace],
+    startsAt: (seed.entersHubAt - entry) * riderPace,
   }),
 );
 

@@ -75,7 +75,8 @@ export function ChatLauncher({
         type="button"
         ref={button}
         className="ask-necflow-fab"
-        aria-label="Ask NecFlow"
+        aria-label="Nec AI"
+        title="Nec AI"
         aria-describedby={instructions}
         aria-haspopup={mobile ? 'dialog' : undefined}
         aria-expanded={open}

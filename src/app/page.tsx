@@ -3,6 +3,7 @@ import { ArrowRight, ChevronDown } from 'lucide-react';
 import { Attribution, ThemeToggle, Wordmark } from '../components/brand';
 import { LandingFlow } from '../components/landing-flow';
 import { LandingLiveProof } from '../components/landing-live-proof';
+import { LandingMain } from '../components/landing-main';
 import { LandingSections } from '../components/landing-sections';
 import { TokenSearch } from '../components/token-search';
 import { defaultToken, workspaceUrl } from '../lib/market-types';
@@ -22,7 +23,7 @@ export default function Home() {
           <ThemeToggle />
         </div>
       </header>
-      <main className="frame">
+      <LandingMain>
         <section className="landing-hero" aria-labelledby="landing-title">
           <div className="landing-copy">
             <p className="landing-kicker">
@@ -72,7 +73,7 @@ export default function Home() {
         </div>
         <LandingLiveProof />
         <LandingSections />
-      </main>
+      </LandingMain>
       <div className="frame">
         <Attribution showSource={false} />
       </div>

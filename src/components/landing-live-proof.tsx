@@ -84,6 +84,7 @@ export function LandingLiveProof() {
     <section
       className="live-proof"
       id="live-proof"
+      data-landing-reveal=""
       aria-labelledby="live-proof-title"
     >
       <h2 id="live-proof-title">Live proof</h2>

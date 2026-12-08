@@ -80,6 +80,8 @@ export function useLandingRiders(
     const reduced = getMediaQuery('(prefers-reduced-motion: reduce)');
     if (
       typeof svg.getCurrentTime !== 'function' ||
+      typeof svg.pauseAnimations !== 'function' ||
+      typeof svg.unpauseAnimations !== 'function' ||
       typeof SVGAnimateMotionElement !== 'function' ||
       !reduced
     ) {
@@ -87,10 +89,13 @@ export function useLandingRiders(
       return;
     }
     let timer: number | undefined;
+    const bounds = svg.getBoundingClientRect();
+    let inView = bounds.top < window.innerHeight && bounds.bottom > 0;
+    const isActive = () => inView && !document.hidden && !reduced.matches;
 
     const advance = () => {
       window.clearTimeout(timer);
-      if (document.hidden || reduced.matches) return;
+      if (!isActive()) return;
 
       let now: number;
       try {
@@ -129,13 +134,33 @@ export function useLandingRiders(
       );
     };
 
-    advance();
-    document.addEventListener('visibilitychange', advance);
-    reduced.addEventListener?.('change', advance);
+    const syncPlayback = () => {
+      if (!isActive()) {
+        window.clearTimeout(timer);
+        svg.pauseAnimations();
+        svg.dataset.paused = '';
+        return;
+      }
+      svg.unpauseAnimations();
+      delete svg.dataset.paused;
+      advance();
+    };
+    const observer = typeof IntersectionObserver === 'function'
+      ? new IntersectionObserver(([entry]) => {
+          inView = entry.isIntersecting;
+          syncPlayback();
+        })
+      : undefined;
+    if (observer) observer.observe(svg);
+    else inView = true;
+    syncPlayback();
+    document.addEventListener('visibilitychange', syncPlayback);
+    reduced.addEventListener?.('change', syncPlayback);
     return () => {
+      observer?.disconnect();
       window.clearTimeout(timer);
-      document.removeEventListener('visibilitychange', advance);
-      reduced.removeEventListener?.('change', advance);
+      document.removeEventListener('visibilitychange', syncPlayback);
+      reduced.removeEventListener?.('change', syncPlayback);
     };
   }, [artwork, pool]);
 
