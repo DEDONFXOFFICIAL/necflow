@@ -218,6 +218,21 @@ html[data-theme='light'] .app {
   color: var(--muted);
   cursor: not-allowed;
 }
+.token-trade-actions {
+  grid-area: trade;
+  display: flex;
+  gap: 5px;
+}
+.token-trade-actions > button {
+  min-height: 36px;
+  min-width: 40px;
+}
+.follow-direction {
+  margin-bottom: 8px;
+}
+.follow-direction > button {
+  flex: 1;
+}
 .follow-sheet {
   position: fixed;
   inset: 0;

@@ -850,7 +850,8 @@
 }
 .token-workspace-header {
   display: grid;
-  grid-template-areas: 'identity' 'views';
+  grid-template-areas: 'identity trade' 'views views';
+  grid-template-columns: minmax(0, 1fr) auto;
   gap: 9px;
   align-items: center;
   margin-bottom: 12px;
@@ -1663,8 +1664,8 @@
 }
 @media (min-width: 1101px) {
   .token-workspace-header {
-    grid-template-areas: 'identity views';
-    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas: 'identity views trade';
+    grid-template-columns: minmax(0, 1fr) auto auto;
     gap: 16px;
     padding-inline: 11px;
   }

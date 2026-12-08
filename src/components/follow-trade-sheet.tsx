@@ -18,12 +18,15 @@ type Features = Partial<StandardConnectFeature & StandardEventsFeature & SolanaS
 type Session = { wallet: Wallet; account: WalletAccount };
 type Holdings = { rows: WalletHolding[]; partial: boolean };
 type Receipt = { signature?: string; failed?: boolean };
+export type TradeSide = 'buy' | 'sell';
+type PairSide = 'base' | 'counter';
 
 export type FollowTradeSheetProps = {
   source: FollowToken;
   destination: FollowToken;
-  modeledRoute: { proceedsShare: number; hoursAfterSale: number };
-  onWatch: () => boolean;
+  modeledRoute?: { proceedsShare: number; hoursAfterSale: number };
+  initialSide?: TradeSide;
+  onWatch?: () => boolean;
   onClose: () => void;
 };
 
@@ -52,13 +55,14 @@ async function swapRequest<T>(body: object, signal?: AbortSignal): Promise<T> {
   return data;
 }
 
-export function FollowTradeSheet({ source, destination, modeledRoute, onWatch, onClose }: FollowTradeSheetProps) {
+export function FollowTradeSheet({ source, destination, modeledRoute, initialSide = 'sell', onWatch, onClose }: FollowTradeSheetProps) {
   const id = useId();
   const dialog = useRef<HTMLDialogElement>(null);
   const request = useRef<AbortController | null>(null);
   const current = useRef<Session | null>(null);
-  const [selected, setSelected] = useState(source);
-  const [picking, setPicking] = useState(false);
+  const [side, setSide] = useState<TradeSide>(initialSide);
+  const [pair, setPair] = useState({ base: source, counter: destination });
+  const [picking, setPicking] = useState<PairSide>();
   const [connecting, setConnecting] = useState(false);
   const [wallets, setWallets] = useState<readonly Wallet[]>([]);
   const [session, setSession] = useState<Session | null>(null);
@@ -72,14 +76,19 @@ export function FollowTradeSheet({ source, destination, modeledRoute, onWatch, o
   const [quoteState, setQuote] = useState<{ key: string; quote: SwapQuote }>();
   const [receipt, setReceipt] = useState<Receipt>();
   const owner = session?.account.address;
-  const input = tokenRef(selected);
-  const output = tokenRef(destination);
+  const paySide = side === 'sell' ? 'base' : 'counter';
+  const receiveSide = side === 'sell' ? 'counter' : 'base';
+  const payToken = pair[paySide];
+  const receiveToken = pair[receiveSide];
+  const input = tokenRef(payToken);
+  const output = tokenRef(receiveToken);
   const effective = mode === 'watch' || !decimalAmount.test(amount) ? '' :
     mode === 'partial' ? shareAmount(amount, portion) : amount;
   const comparable = JSON.stringify([input, output, effective, owner]);
   const quote = quoteState?.key === comparable ? quoteState.quote : undefined;
   const walletData = holdings?.owner === owner ? holdings : undefined;
-  const available = walletData?.data?.rows.filter(({ mint }) => mint !== output) ?? [];
+  const otherMint = picking === paySide ? output : input;
+  const available = walletData?.data?.rows.filter(({ mint }) => mint !== otherMint) ?? [];
 
   useEffect(() => {
     const panel = dialog.current;
@@ -129,12 +138,17 @@ export function FollowTradeSheet({ source, destination, modeledRoute, onWatch, o
   }, [owner, receipt]);
 
   function pick(token: FollowToken) {
-    if (tokenRef(token) === output) {
-      setError('Choose a source different from the destination.');
+    if (!picking) return;
+    if (tokenRef(token) === otherMint) {
+      setError('Choose two different tokens.');
       return;
     }
-    setSelected(token);
-    setPicking(false);
+    setPair(currentPair => ({ ...currentPair, [picking]: token }));
+    resetTrade();
+  }
+
+  function resetTrade() {
+    setPicking(undefined);
     setAmount('');
     setQuote(undefined);
     setReceipt(undefined);
@@ -221,13 +235,24 @@ export function FollowTradeSheet({ source, destination, modeledRoute, onWatch, o
     >
       <header className="follow-sheet-heading">
         <div>
-          <h2 id={id + '-title'}>Follow to {destination.symbol}</h2>
-          <p className="research-note">Swap into the selected destination.</p>
+          <h2 id={id + '-title'}>Trade {pair.base.symbol}</h2>
         </div>
         <button className="icon-button" type="button" aria-label="Close trade sheet" disabled={busy === 'submit'} onClick={() => dialog.current?.close()}>
           <X size={17} aria-hidden="true" />
         </button>
       </header>
+      <div className="flow-filters follow-direction" role="group" aria-label="Trade direction">
+        {(['buy', 'sell'] as const).map(direction => (
+          <button key={direction} type="button" disabled={Boolean(busy)} aria-pressed={side === direction}
+            onClick={() => {
+              if (side === direction) return;
+              setSide(direction);
+              resetTrade();
+            }}>
+            {direction === 'buy' ? 'Buy' : 'Sell'}
+          </button>
+        ))}
+      </div>
       <div className="follow-wallet-tools">
         {owner ? (
           <>
@@ -251,17 +276,22 @@ export function FollowTradeSheet({ source, destination, modeledRoute, onWatch, o
       )}
       <div className="follow-sheet-pair">
         <div>
-          <span>Source token</span>
-          <button className="subtle-button follow-token-picker" type="button" disabled={Boolean(busy)} aria-expanded={picking} onClick={() => { setPicking(value => !value); setError(''); }}>
-            <TokenIcon token={selected} /> {selected.symbol} · Change
+          <span>You pay</span>
+          <button className="subtle-button follow-token-picker" type="button" disabled={Boolean(busy)} aria-label={`Change payment token, ${payToken.symbol}`} aria-expanded={picking === paySide} onClick={() => { setPicking(value => value === paySide ? undefined : paySide); setError(''); }}>
+            <TokenIcon token={payToken} /> {payToken.symbol} · Change
           </button>
         </div>
         <ArrowRight size={19} aria-hidden="true" />
-        <div><span>Destination token</span><strong><TokenIcon token={destination} /> {destination.symbol}</strong></div>
+        <div>
+          <span>You receive</span>
+          <button className="subtle-button follow-token-picker" type="button" disabled={Boolean(busy)} aria-label={`Change receive token, ${receiveToken.symbol}`} aria-expanded={picking === receiveSide} onClick={() => { setPicking(value => value === receiveSide ? undefined : receiveSide); setError(''); }}>
+            <TokenIcon token={receiveToken} /> {receiveToken.symbol} · Change
+          </button>
+        </div>
       </div>
       {picking && (
         <div className="follow-picker">
-          <TokenSearch landmarkLabel="Search for a swap source" keyboardShortcut={false} onSelect={pick} onUnlistedMint={(mint) => pick({
+          <TokenSearch landmarkLabel="Search for a swap token" keyboardShortcut={false} onSelect={pick} onUnlistedMint={(mint) => pick({
             id: mint, address: mint, symbol: mintLabel(mint), name: 'Solana token', kind: 'tokens',
           })} />
           {owner && !walletData && <p className="research-note" role="status">Reading wallet balances…</p>}
@@ -288,22 +318,22 @@ export function FollowTradeSheet({ source, destination, modeledRoute, onWatch, o
         </div>
       )}
       <label className="follow-sheet-amount">
-        <span>Amount to sell</span>
+        <span>Amount to pay</span>
         <span className="follow-sheet-input">
           <input type="text" inputMode="decimal" placeholder="0" maxLength={42} value={amount}
             disabled={Boolean(busy) || mode === 'watch'}
             onChange={(event) => { setAmount(event.currentTarget.value); setQuote(undefined); setReceipt(undefined); setError(''); }} />
-          <span aria-hidden="true">{selected.symbol}</span>
+          <span aria-hidden="true">{payToken.symbol}</span>
         </span>
       </label>
       <fieldset className="follow-sheet-options" disabled={Boolean(busy)}>
-        <legend>How much to follow</legend>
+        <legend>Amount selection</legend>
         <div>
-          {options.map(({ id: option, label }) => (
+          {options.filter(({ id: option }) => option !== 'watch' || onWatch).map(({ id: option, label }) => (
             <label key={option}>
               <input className="sr-only" type="radio" name={id + '-mode'} checked={mode === option} onChange={() => {
                 setMode(option); setQuote(undefined); setReceipt(undefined); setError('');
-                if (option === 'watch') setNotice(onWatch() ? 'Destination saved to your watchlist.' : 'This browser could not save the destination.');
+                if (option === 'watch') setNotice(onWatch?.() ? 'Destination saved to your watchlist.' : 'This browser could not save the destination.');
               }} />
               <span>{label}</span>
             </label>
@@ -319,11 +349,11 @@ export function FollowTradeSheet({ source, destination, modeledRoute, onWatch, o
       )}
       {mode === 'watch' ? <p className="research-note" role="status">{notice}</p> : (
         <>
-          {effective && <p className="research-note">Selling {effective} {selected.symbol}.</p>}
+          {effective && <p className="research-note">Swap {effective} {payToken.symbol} for {receiveToken.symbol}.</p>}
           {quote && (
             <dl className="follow-sheet-estimates">
-              <div><dt>Estimated receive</dt><dd>{quote.estimated} {destination.symbol}</dd></div>
-              <div><dt>Minimum receive</dt><dd>{quote.minimum} {destination.symbol}</dd></div>
+              <div><dt>Estimated receive</dt><dd>{quote.estimated} {receiveToken.symbol}</dd></div>
+              <div><dt>Minimum receive</dt><dd>{quote.minimum} {receiveToken.symbol}</dd></div>
               <div><dt>Slippage</dt><dd>{quote.slippageBps / 100}%</dd></div>
               <div><dt>Quote source</dt><dd>Jupiter</dd></div>
             </dl>
@@ -342,10 +372,12 @@ export function FollowTradeSheet({ source, destination, modeledRoute, onWatch, o
       )}
       {error && <p className="research-note" role="alert">{error}</p>}
       {receipt?.signature && <a className="text-link" href={'https://solscan.io/tx/' + receipt.signature} target="_blank" rel="noreferrer">{receipt.failed ? 'View failed transaction' : 'View confirmed swap'}</a>}
-      <div className="follow-sheet-risk">
-        <DemoBadge />
-        <p>This example traces {percent.format(modeledRoute.proceedsShare)} of the modeled sale proceeds to {destination.symbol} by hour {modeledRoute.hoursAfterSale}. Jupiter quotes reflect the current swap market.</p>
-      </div>
+      {modeledRoute && (
+        <div className="follow-sheet-risk">
+          <DemoBadge />
+          <p>The Timeline example sends {percent.format(modeledRoute.proceedsShare)} of sale proceeds to {destination.symbol} by hour {modeledRoute.hoursAfterSale}. Quotes use Jupiter’s live market.</p>
+        </div>
+      )}
     </dialog>
   );
 }

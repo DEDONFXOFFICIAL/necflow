@@ -35,6 +35,7 @@ import { getTimelineExample, snapshots } from './migration-data';
 import { MigrationEvidence } from './migration-evidence';
 import { Timeline } from './timeline';
 import { TokenSearch } from './token-search';
+import { TokenTrade } from './token-trade';
 import { SolanaMark, TokenIcon } from './tokens';
 import { useMarket } from './use-market';
 import { scrollToWorkspaceStart, WorkspaceLink } from './workspace-link';
@@ -450,6 +451,7 @@ function Workspace({
                 next={tokenIndex >= 0 ? trail[tokenIndex + 1] : undefined}
               />
               <TokenNavigation section={section} token={tokenRef} />
+              {token && <TokenTrade key={tokenRef} token={token} migration={example?.migration} />}
             </header>
           )}
           <div className="research-content" key={section}>
