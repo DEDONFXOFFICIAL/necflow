@@ -362,18 +362,32 @@ async function getOnchainProfile(address: string): Promise<TokenProfile> {
   };
 }
 
-const stablecoinCatalog = unstable_cache(async () => {
-  const ids = new Set(stableIds);
+async function categoryIds(category: string) {
+  const ids = new Set<string>();
   for (let page = 1; ; page++) {
     const rows = await upstream<MarketRow[]>(
-      `/coins/markets?vs_currency=usd&category=stablecoins&order=id_asc&per_page=250&page=${page}`,
+      `/coins/markets?vs_currency=usd&category=${category}&order=id_asc&per_page=250&page=${page}`,
     );
     const before = ids.size;
     for (const { id } of rows) ids.add(id);
     if (rows.length < 250 || ids.size === before) break;
   }
   return [...ids];
-}, ['stablecoin-discovery-list-v1'], { revalidate: 86_400 });
+}
+
+const discoveryExclusions = unstable_cache(async () => {
+  const [stable, tokenized] = await Promise.all([
+    categoryIds('stablecoins'),
+    categoryIds('tokenized-products'),
+  ]);
+  return [...new Set([...stableIds, ...stable, ...tokenized])];
+}, ['discovery-exclusions-v1'], { revalidate: 86_400 });
+
+function isTokenizedAsset(categories?: string[]) {
+  return categories?.some((category) =>
+    /tokenized[- ](?:assets|products|stocks?|securit|treasur|commodit|exchange.traded|etfs?)/i.test(category),
+  ) ?? false;
+}
 
 function readMarketRow(asset: Asset, row: MarketRow): MarketAsset {
   return {
@@ -389,9 +403,9 @@ function readMarketRow(asset: Asset, row: MarketRow): MarketAsset {
 
 const directory = unstable_cache(
   async () => {
-    const [listed, excluded] = await Promise.all([index(), stablecoinCatalog()]);
-    const stable = new Set(excluded);
-    const assets = new Map(listed.filter(({ id }) => !stable.has(id)).map((asset) => [asset.id, asset]));
+    const [listed, excluded] = await Promise.all([index(), discoveryExclusions()]);
+    const excludedIds = new Set(excluded);
+    const assets = new Map(listed.filter(({ id }) => !excludedIds.has(id)).map((asset) => [asset.id, asset]));
     const rows = new Map<string, MarketAsset>();
     for (let page = 1; page <= 5 && rows.size < 500; page++) {
       const fetched = await upstream<MarketRow[]>(
@@ -407,11 +421,11 @@ const directory = unstable_cache(
     }
     return [...rows.values()];
   },
-  ['solana-non-stable-directory-v1'],
+  ['solana-discovery-directory-v2'],
   { revalidate: 900 },
 );
 
-type OnchainSearchAsset = Asset & { coinId?: string | null };
+type OnchainSearchAsset = Asset & { coinId?: string | null; tokenized?: boolean };
 
 const searchOnchain = unstable_cache(
   async (query: string): Promise<OnchainSearchAsset[]> => {
@@ -427,11 +441,15 @@ const searchOnchain = unstable_cache(
       type === 'token' &&
       id === 'solana_' + attributes.address &&
       isMint(attributes.address)
-        ? [{ ...fromOnchain(attributes), coinId: attributes.coingecko_coin_id }]
+        ? [{
+            ...fromOnchain(attributes),
+            coinId: attributes.coingecko_coin_id,
+            tokenized: isTokenizedAsset(attributes.categories),
+          }]
         : [],
     );
   },
-  ['solana-onchain-search-v2'],
+  ['solana-onchain-search-v3'],
   { revalidate: 300 },
 );
 
@@ -440,16 +458,16 @@ function searchText(value: string) {
 }
 
 export async function searchTokens(query: string, discovery = false): Promise<Asset[]> {
-  const stable = new Set(discovery ? await stablecoinCatalog() : []);
-  const excluded = (asset: Asset, coinId = asset.id) =>
-    discovery && (asset.kind === 'stablecoins' || stable.has(coinId));
+  const excludedIds = new Set(discovery ? await discoveryExclusions() : []);
+  const excluded = (asset: Asset, coinId = asset.id, tokenized = false) =>
+    discovery && (asset.kind === 'stablecoins' || tokenized || excludedIds.has(coinId));
   if (isMint(query)) {
     const known = await findListed(query);
     if (known) return excluded(known) ? [] : [known];
     try {
       const { token, prices, details } = await lookupOnchain(query);
       const id = details?.coingecko_coin_id ?? prices?.coingecko_coin_id;
-      return excluded(token) || (id && stable.has(id)) ? [] : [token];
+      return excluded(token, id ?? token.id, isTokenizedAsset(details?.categories ?? prices?.categories)) ? [] : [token];
     } catch (error) {
       if (isMissing(error)) return [];
       throw error;
@@ -490,10 +508,10 @@ export async function searchTokens(query: string, discovery = false): Promise<As
   const excludedMints = new Set<string>();
   for (const feed of [listed, onchain]) {
     if (feed.status !== 'fulfilled') continue;
-    for (const { coinId, ...asset } of feed.value) {
+    for (const { coinId, tokenized, ...asset } of feed.value) {
       if (!Number.isFinite(score(asset))) continue;
       const key = asset.address ?? asset.id;
-      if (excluded(asset, coinId ?? asset.id)) {
+      if (excluded(asset, coinId ?? asset.id, tokenized)) {
         excludedMints.add(key);
         matches.delete(key);
         continue;
@@ -877,11 +895,11 @@ export async function getDirectory(
 }
 
 const graveyardCandidates = unstable_cache(async () => {
-  const [listed, excluded] = await Promise.all([index(), stablecoinCatalog()]);
-  const stable = new Set(excluded);
-  const eligible = new Map(listed.filter(({ id, kind }) => kind === 'tokens' && !stable.has(id)).map((asset) => [asset.id, asset]));
+  const [listed, excluded] = await Promise.all([index(), discoveryExclusions()]);
+  const excludedIds = new Set(excluded);
+  const eligible = new Map(listed.filter(({ id, kind }) => kind === 'tokens' && !excludedIds.has(id)).map((asset) => [asset.id, asset]));
   const candidates = new Map<string, MarketAsset & { cap: number; priority: number }>();
-  for (let page = 1; page <= 4; page++) {
+  for (let page = 1; page <= 12; page++) {
     const rows = await upstream<MarketRow[]>(
       `/coins/markets?vs_currency=usd&category=solana-ecosystem&order=market_cap_asc&per_page=250&page=${page}`,
     );
@@ -906,7 +924,7 @@ const graveyardCandidates = unstable_cache(async () => {
     if (reachedLimit || rows.length < 250) break;
   }
   return [...candidates.values()].sort((a, b) => b.priority - a.priority || a.cap - b.cap);
-}, ['solana-low-cap-candidates-v1'], { revalidate: 3_600 });
+}, ['solana-low-cap-candidates-v2'], { revalidate: 3_600 });
 
 const graveyardHistory = unstable_cache(async (id: string, full: boolean) => {
   const path = `/coins/${encodeURIComponent(id)}/market_chart?vs_currency=usd&interval=daily&days=`;
