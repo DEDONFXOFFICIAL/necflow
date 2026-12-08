@@ -7,6 +7,7 @@ import {
   ArrowUpRight,
   Compass,
   Copy,
+  Gauge,
   LayoutGrid,
   PanelLeftClose,
   PanelLeftOpen,
@@ -33,6 +34,7 @@ import { Graveyard, MigrationRadar, TokenExplorer } from './live-discovery';
 import { CommunityAnalysis, DataStatus, Overview } from './market-analysis';
 import { getTimelineExample, snapshots } from './migration-data';
 import { MigrationEvidence } from './migration-evidence';
+import { MigrationIndex } from './migration-index';
 import { Timeline } from './timeline';
 import { TokenSearch } from './token-search';
 import { TokenTrade } from './token-trade';
@@ -42,10 +44,10 @@ import { scrollToWorkspaceStart, WorkspaceLink } from './workspace-link';
 
 const tokenViews = [
   {
-    id: 'overview',
-    label: 'Overview',
-    shortLabel: 'Overview',
-    icon: LayoutGrid,
+    id: 'migration-index',
+    label: 'Migration Index',
+    shortLabel: 'Index',
+    icon: Gauge,
   },
   {
     id: 'migration-timeline',
@@ -58,6 +60,12 @@ const tokenViews = [
     label: 'Community Intelligence',
     shortLabel: 'Community',
     icon: Users,
+  },
+  {
+    id: 'overview',
+    label: 'Overview',
+    shortLabel: 'Overview',
+    icon: LayoutGrid,
   },
 ] as const;
 
@@ -141,10 +149,10 @@ function Sidebar({
       <p className="technical-label sidebar-label">Research workspace</p>
       <nav className="workspace-nav" aria-label="Platform navigation">
         <WorkspaceLink
-          view="overview"
+          view="migration-index"
           token={token}
           aria-current={
-            section === 'overview'
+            section === 'migration-index'
               ? 'page'
               : tokenViews.some(({ id }) => id === section)
                 ? 'location'
@@ -434,7 +442,7 @@ function Workspace({
               <p>{currentDiscovery.detail}</p>
               <WorkspaceLink
                 className="discovery-return text-link"
-                view="overview"
+                view="migration-index"
                 token={tokenRef}
               >
                 <LayoutGrid size={15} aria-hidden="true" /> Token analysis
@@ -456,6 +464,7 @@ function Workspace({
           )}
           <div className="research-content" key={section}>
             {!currentDiscovery && !token && <DataStatus {...profile} />}
+            {section === 'migration-index' && token && <MigrationIndex key={token.id} token={token} />}
             {section === 'overview' && token && (
               <Overview key={token.id} token={token} />
             )}

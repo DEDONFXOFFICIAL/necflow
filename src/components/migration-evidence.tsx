@@ -122,7 +122,7 @@ function FollowFlows({
               <li key={destination.id}>
                 <WorkspaceLink
                   className="flow-destination"
-                  view="overview"
+                  view="migration-index"
                   token={destination.id}
                 >
                   <TokenIcon token={destination} />
@@ -189,7 +189,7 @@ function FollowFlows({
               <li key={`${route.from}:${route.to}`}>
                 <WorkspaceLink
                   className="analytics-link"
-                  view="overview"
+                  view="migration-index"
                   token={route.to}
                 >
                   {route.fromSymbol} <ArrowRight size={13} aria-hidden="true" />{' '}

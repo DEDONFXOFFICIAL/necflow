@@ -99,7 +99,7 @@ export function TokenSearch({
       return;
     }
     scrollToWorkspaceStart();
-    router.push(workspaceUrl('overview', asset.id), { scroll: false });
+    router.push(workspaceUrl('migration-index', asset.id), { scroll: false });
   }
 
   async function searchNow(event: FormEvent) {

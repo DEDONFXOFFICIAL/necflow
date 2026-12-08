@@ -125,11 +125,12 @@ export const isTokenRef = (value: string) =>
   isMint(value) || /^[a-z0-9][a-z0-9_-]{0,99}$/.test(value);
 
 export const sections = [
-  'overview',
+  'migration-index',
   'migration-timeline',
   'community-intelligence',
-  'token-explorer',
+  'overview',
   'migration-radar',
+  'token-explorer',
   'graveyard',
 ] as const;
 export type Section = (typeof sections)[number];

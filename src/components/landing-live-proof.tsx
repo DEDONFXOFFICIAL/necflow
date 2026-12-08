@@ -100,7 +100,7 @@ export function LandingLiveProof() {
             <li key={token.id}>
               <Link
                 className="live-proof-row"
-                href={workspaceUrl('overview', token.id)}
+                href={workspaceUrl('migration-index', token.id)}
                 prefetch={false}
               >
                 <TokenIcon token={token} />
@@ -127,7 +127,7 @@ export function LandingLiveProof() {
             <li key={pool.id}>
               <Link
                 className="live-proof-row"
-                href={workspaceUrl('overview', pool.token.id)}
+                href={workspaceUrl('migration-index', pool.token.id)}
                 prefetch={false}
               >
                 <TokenIcon token={pool.token} />

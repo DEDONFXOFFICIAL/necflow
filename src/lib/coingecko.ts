@@ -1,5 +1,6 @@
 import 'server-only';
 import { unstable_cache } from 'next/cache';
+import { summarizeMigrationSwaps, type MigrationIndexReading } from './migration-index';
 import {
   graveyardCapLimits,
   graveyardPeakCap,
@@ -180,7 +181,6 @@ type MarketRow = Listed & {
   market_cap?: number;
   total_volume?: number;
   price_change_percentage_24h?: number;
-  ath?: number | null;
   last_updated?: string;
 };
 type Coin = Listed & {
@@ -656,7 +656,7 @@ export async function getPoolActivity(
   return null;
 }
 
-export const getPoolSwaps = unstable_cache(
+const getRecentPoolSwaps = unstable_cache(
   async (pool: string, token: string): Promise<PoolSwap[]> => {
     const result = await upstream<{
       data: {
@@ -693,11 +693,30 @@ export const getPoolSwaps = unstable_cache(
         volume: numeric(attributes.volume_in_usd),
       });
     }
-    return swaps.sort((a, b) => b.timestamp - a.timestamp).slice(0, 8);
+    return swaps.sort((a, b) => b.timestamp - a.timestamp);
   },
-  ['solana-pool-swaps-v1'],
+  ['solana-recent-pool-swaps-v1'],
   { revalidate: 60 },
 );
+
+export async function getPoolSwaps(pool: string, address: string) {
+  return (await getRecentPoolSwaps(pool, address)).slice(0, 8);
+}
+
+export async function getMigrationIndex(address: string): Promise<MigrationIndexReading | null> {
+  const pools = await getPricePools(address).catch((error: unknown) => {
+    if (isMissing(error)) return [];
+    throw error;
+  });
+  const pool = pools[0]?.attributes;
+  if (!pool) return null;
+  const swaps = await getRecentPoolSwaps(pool.address, address).catch((error: unknown) => {
+    if (isMissing(error)) return [];
+    throw error;
+  });
+  const reading = summarizeMigrationSwaps(swaps);
+  return reading ? { ...reading, poolAddress: pool.address, poolName: pool.name } : null;
+}
 
 const getPoolCloses = unstable_cache(
   async (
@@ -902,7 +921,7 @@ const graveyardCandidates = unstable_cache(async () => {
   const [listed, excluded] = await Promise.all([index(), discoveryExclusions()]);
   const excludedIds = new Set(excluded);
   const eligible = new Map(listed.filter(({ id, kind }) => kind === 'tokens' && !excludedIds.has(id)).map((asset) => [asset.id, asset]));
-  const candidates = new Map<string, MarketAsset & { cap: number; priority: number }>();
+  const candidates = new Map<string, MarketAsset & { cap: number }>();
   const seen = new Set<string>();
   for (let page = 1; ; page++) {
     const rows = await upstream<MarketRow[]>(
@@ -921,17 +940,12 @@ const graveyardCandidates = unstable_cache(async () => {
       const asset = eligible.get(row.id);
       if (!asset) continue;
       const market = readMarketRow(asset, row);
-      const oldPrice = numeric(row.ath);
-      // Price history only prioritizes lookups. Qualification uses recorded market caps.
-      const priority = oldPrice && market.price && market.price > 0
-        ? (oldPrice - market.price) / market.price
-        : 0;
-      candidates.set(row.id, { ...market, cap, priority });
+      candidates.set(row.id, { ...market, cap });
     }
     if (reachedLimit || rows.length < 250 || seen.size === before) break;
   }
-  return [...candidates.values()].sort((a, b) => b.priority - a.priority || a.cap - b.cap);
-}, ['solana-low-cap-candidates-v3'], { revalidate: 3_600 });
+  return [...candidates.values()].sort((a, b) => a.cap - b.cap || a.id.localeCompare(b.id));
+}, ['solana-low-cap-candidates-v4'], { revalidate: 3_600 });
 
 const graveyardHistory = unstable_cache(async (id: string, full: boolean) => {
   const path = `/coins/${encodeURIComponent(id)}/market_chart?vs_currency=usd&interval=daily&days=`;
@@ -979,7 +993,7 @@ export async function getGraveyard(
   );
   const batchSize = 14;
   const batch = candidates.slice((page - 1) * batchSize, page * batchSize);
-  const checks = await Promise.allSettled(batch.map(async ({ priority: _, ...row }) => ({
+  const checks = await Promise.allSettled(batch.map(async (row) => ({
     row, history: await graveyardHistory(row.id, pro()),
   })));
   const rows: GraveyardAsset[] = [];
@@ -999,7 +1013,6 @@ export async function getGraveyard(
     const failure = checks[0];
     if (failure.status === 'rejected') throw failure.reason;
   }
-  rows.sort((a, b) => a.cap - b.cap || b.peakCap - a.peakCap || a.id.localeCompare(b.id));
   return {
     rows,
     page,

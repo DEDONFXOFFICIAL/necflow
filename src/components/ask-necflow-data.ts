@@ -16,6 +16,7 @@ import { readMigrationDestinations } from './migration-insights';
 import { marketRequest } from './use-market';
 
 export const askSuggestions: Record<Section, readonly string[]> = {
+  'migration-index': ['Were there more buys or sells today?', 'How has the price moved this week?'],
   overview: ['How has the price moved this week?', 'What goes into the Health read?'],
   'migration-timeline': ['Where did the sellers go?', 'What does outflow concentration mean?'],
   'community-intelligence': ['How many wallets hold this token?', 'Were there more buys or sells today?'],

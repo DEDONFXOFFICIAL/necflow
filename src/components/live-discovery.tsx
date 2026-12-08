@@ -148,7 +148,7 @@ export function TokenExplorer() {
                   <th scope="row">
                     <WorkspaceLink
                       prefetch={false}
-                      view="overview"
+                      view="migration-index"
                       token={token.id}
                       className="catalog-row-link"
                     >
@@ -300,7 +300,7 @@ function GraveyardDrawer({
       </div>
       <WorkspaceLink
         prefetch={false}
-        view="overview"
+        view="migration-index"
         token={token.id}
         className="subtle-button graveyard-open-analysis"
       >
@@ -334,6 +334,7 @@ export function Graveyard() {
           <h2>From millions to thousands</h2>
           <p>
             Recorded peak market cap of at least {usd(graveyardPeakCap, true)}. Current market cap below {usd(capLimit, true)}.
+            Sorted by current market cap, lowest first.
           </p>
         </div>
       </div>
@@ -488,7 +489,7 @@ export function MigrationRadar() {
                 key={pool.id}
                 className="pool-card"
                 prefetch={false}
-                view="overview"
+                view="migration-index"
                 token={pool.token.id}
               >
                 <div className="pool-title">

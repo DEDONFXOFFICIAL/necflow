@@ -4,6 +4,7 @@ import {
   getHistory,
   getHolders,
   getLandingTokens,
+  getMigrationIndex,
   getPoolActivity,
   getPoolSwaps,
   getProfile,
@@ -78,9 +79,10 @@ export async function GET(request: Request) {
     }
     if (operation === 'landing-tokens')
       return read(await getLandingTokens(), 21_600);
-    if (operation === 'pool-activity') {
+    if (operation === 'pool-activity' || operation === 'migration-index') {
       if (!isMint(ref))
         throw new MarketProblem(400, 'A Solana mint address is required.');
+      if (operation === 'migration-index') return read(await getMigrationIndex(ref), 60);
       return read(await getPoolActivity(ref), 180);
     }
     if (operation === 'pool-swaps') {
