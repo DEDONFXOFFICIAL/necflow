@@ -9,6 +9,8 @@ import { TokenSearch } from '../components/token-search';
 import { defaultToken, workspaceUrl } from '../lib/market-types';
 
 export default function Home() {
+  const radar = workspaceUrl('migration-radar', defaultToken);
+
   return (
     <div className="app landing">
       <header className="landing-header frame">
@@ -16,7 +18,7 @@ export default function Home() {
         <div>
           <Link
             className="landing-entry"
-            href={workspaceUrl('token-explorer', defaultToken)}
+            href={radar}
           >
             Open workspace <ArrowRight size={16} />
           </Link>
@@ -51,12 +53,9 @@ export default function Home() {
               Paste a Solana contract or mint address to open the workspace.
             </p>
             <div className="landing-discovery">
-              <p>Browse tokens and explore their flows.</p>
-              <Link
-                className="landing-graveyard"
-                href={workspaceUrl('graveyard', defaultToken)}
-              >
-                Graveyard
+              <p>See which Solana pools are drawing traders’ attention.</p>
+              <Link className="landing-action" href={radar}>
+                Migration Radar
               </Link>
             </div>
           </div>

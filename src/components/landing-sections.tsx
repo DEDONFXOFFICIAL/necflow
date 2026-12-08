@@ -145,7 +145,7 @@ export function LandingSections() {
             keyboardShortcut={false}
           />
           <Link
-            className="landing-graveyard"
+            className="landing-action"
             href={workspaceUrl('graveyard', defaultToken)}
             prefetch={false}
           >

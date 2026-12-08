@@ -63,16 +63,16 @@ const tokenViews = [
 
 const discovery = [
   {
-    id: 'token-explorer',
-    label: 'Token Explorer',
-    icon: Compass,
-    detail: 'Search, rank and compare genuine Solana token markets.',
-  },
-  {
     id: 'migration-radar',
     label: 'Migration Radar',
     icon: Radar,
     detail: 'Watch active pools and emerging on-chain trading venues.',
+  },
+  {
+    id: 'token-explorer',
+    label: 'Token Explorer',
+    icon: Compass,
+    detail: 'Search, rank and compare genuine Solana token markets.',
   },
   {
     id: 'graveyard',
