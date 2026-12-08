@@ -224,3 +224,27 @@ export function computeMigrationInsights(
     ],
   };
 }
+
+export function readMigrationDestinations(migration: Migration) {
+  const destinations = aggregate(migration.destinations, 'to', 'capital')
+    .filter(({ group }) => group !== 'retained' && group !== 'unresolved');
+  const stablecoins = destinations.filter(({ group }) => group === 'stablecoins');
+  const stableIds = new Set(stablecoins.map(({ id }) => id));
+  const stableAmount = stablecoins.reduce((sum, { amount }) => sum + amount, 0);
+  const largestDestination = destinations.sort((a, b) => b.amount - a.amount)[0];
+  const laterTokenBuys = migration.nextWave.filter(({ to }) => to.group === 'tokens');
+  const stableBuys = aggregate(
+    laterTokenBuys.filter(({ from }) => stableIds.has(from.id)),
+    'to',
+    'community',
+  ).sort((a, b) => b.amount - a.amount);
+  const laterBuys = stableBuys.length ? stableBuys : aggregate(laterTokenBuys, 'to', 'community')
+    .sort((a, b) => b.amount - a.amount);
+
+  return {
+    stableAmount,
+    laterFromStablecoins: stableBuys.length > 0,
+    largestDestination,
+    laterLeader: laterBuys[0],
+  };
+}

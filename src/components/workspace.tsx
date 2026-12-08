@@ -16,7 +16,7 @@ import {
   Users,
 } from 'lucide-react';
 import { useParams, useRouter, useSearchParams } from 'next/navigation';
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { readLocalData, sidebarData, writeLocalData } from '../lib/local-data';
 import {
   defaultToken,
@@ -31,16 +31,11 @@ import { AskNecFlow } from './ask-necflow';
 import { Attribution, ThemeToggle, Wordmark } from './brand';
 import { Graveyard, MigrationRadar, TokenExplorer } from './live-discovery';
 import { CommunityAnalysis, DataStatus, Overview } from './market-analysis';
-import { buildScenario, getMigration, snapshots } from './migration-data';
+import { getTimelineExample, snapshots } from './migration-data';
 import { MigrationEvidence } from './migration-evidence';
 import { Timeline } from './timeline';
 import { TokenSearch } from './token-search';
-import {
-  illustrativeTokens,
-  SolanaMark,
-  TokenIcon,
-  type Token,
-} from './tokens';
+import { SolanaMark, TokenIcon } from './tokens';
 import { useMarket } from './use-market';
 import { scrollToWorkspaceStart, WorkspaceLink } from './workspace-link';
 
@@ -306,51 +301,6 @@ function TokenContext({
   );
 }
 
-function IllustrativeSandbox({
-  selected,
-  onToken,
-  tokenRef,
-}: {
-  selected: Token;
-  onToken: (token: Token, keyboard: boolean) => void;
-  tokenRef: string;
-}) {
-  const [snapshot, setSnapshot] = useState(snapshots.length - 1);
-  const catalog = useMemo(
-    () => [
-      selected,
-      ...illustrativeTokens.filter(({ id }) => id !== selected.id),
-    ],
-    [selected],
-  );
-  const scenario = useMemo(
-    () => buildScenario(catalog, snapshot),
-    [catalog, snapshot],
-  );
-  const data = useMemo(
-    () => getMigration(selected, scenario),
-    [selected, scenario],
-  );
-
-  return (
-    <>
-      <Timeline
-        token={selected}
-        snapshot={snapshot}
-        setSnapshot={setSnapshot}
-        onToken={onToken}
-        data={data}
-      />
-      <MigrationEvidence
-        token={selected}
-        tokenRef={tokenRef}
-        snapshot={snapshot}
-        data={data}
-      />
-    </>
-  );
-}
-
 export function WorkspaceRoute({ children }: { children: ReactNode }) {
   const { section } = useParams<{ section?: Section }>();
   const search = useSearchParams();
@@ -381,6 +331,7 @@ function Workspace({
   const router = useRouter();
   const [collapsed, setCollapsed] = useState(false);
   const [askOpen, setAskOpen] = useState(false);
+  const [timeline, setTimeline] = useState<{ tokenRef: string; snapshot: number }>();
   const [trail, setTrail] = useState([tokenRef]);
   const [knownProfiles, setKnownProfiles] = useState(
     () => new Map<string, TokenProfile>(),
@@ -398,6 +349,15 @@ function Workspace({
       : { op: 'token', token: tokenRef },
   );
   const token = profile.data ?? (profile.loading ? knownToken : undefined);
+  const snapshot = timeline?.tokenRef === tokenRef ? timeline.snapshot : snapshots.length - 1;
+  const example = useMemo(
+    () => section === 'migration-timeline' && token ? getTimelineExample(token, snapshot) : undefined,
+    [section, token, snapshot],
+  );
+
+  useEffect(() => {
+    setTimeline(undefined);
+  }, [section, tokenRef]);
 
   useEffect(() => {
     const loaded = profile.data;
@@ -497,20 +457,24 @@ function Workspace({
             {section === 'overview' && token && (
               <Overview key={token.id} token={token} />
             )}
-            {section === 'migration-timeline' && token && (
-              <IllustrativeSandbox
-                key={tokenRef}
-                selected={token}
-                tokenRef={tokenRef}
-                onToken={(next, keyboard) => {
-                  if (next.id === token.id) return;
-                  focusAfterRefocus.current = keyboard ? next.id : null;
-                  scrollToWorkspaceStart();
-                  router.push(workspaceUrl('migration-timeline', next.id), {
-                    scroll: false,
-                  });
-                }}
-              />
+            {example && token && (
+              <Fragment key={tokenRef}>
+                <Timeline
+                  token={token}
+                  snapshot={snapshot}
+                  setSnapshot={(index) => setTimeline({ tokenRef, snapshot: index })}
+                  data={example.migration}
+                  onToken={(next, keyboard) => {
+                    if (next.id === token.id) return;
+                    focusAfterRefocus.current = keyboard ? next.id : null;
+                    scrollToWorkspaceStart();
+                    router.push(workspaceUrl('migration-timeline', next.id), {
+                      scroll: false,
+                    });
+                  }}
+                />
+                <MigrationEvidence token={token} tokenRef={tokenRef} snapshot={snapshot} data={example.migration} />
+              </Fragment>
             )}
             {section === 'community-intelligence' && token && (
               <CommunityAnalysis token={token} tokenRef={tokenRef} />
@@ -526,6 +490,7 @@ function Workspace({
         open={askOpen}
         section={section}
         token={token ?? knownToken}
+        example={example}
         tokenRef={tokenRef}
         launcher={askTrigger}
         onOpen={() => setAskOpen(true)}

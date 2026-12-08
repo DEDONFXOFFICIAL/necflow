@@ -11,6 +11,8 @@
   type Section,
   type TokenProfile,
 } from '../lib/market-types';
+import { getTimelineExample, money, percent as sharePercent } from './migration-data';
+import { readMigrationDestinations } from './migration-insights';
 import { marketRequest } from './use-market';
 
 export const askSuggestions: Record<Section, readonly string[]> = {
@@ -24,7 +26,7 @@ export const askSuggestions: Record<Section, readonly string[]> = {
 
 const topics = {
   health: /\b(health|score|lifecycle)\b/i,
-  flows: /\b(capital|inflows?|outflows?|concentration|proceeds|attribution|sellers? go|sellers? went|money (came from|went|go)|where .*sellers?|migration)\b/i,
+  flows: /\b(capital|inflows?|outflows?|concentration|proceeds|attribution|sellers? go|sellers? went|how many sellers|where .*sellers?|money (came from|went|go)|migration|later (buys?|purchases?)|buy next|bought next|same (wallets|sellers)|rotat(e|ion)|stables|stablecoins?|profitable|profit|early (entry|position))\b/i,
   search: /\b(find|search|mint)\b/i,
   graveyard: /\b(graveyard|fallen tokens|under \$|below \$|end up here|qualify)\b|\$\s*(500|1,?000|5,?000)\b/i,
   holders: /\b(holders?|wallets? hold|growth|retention|whales?|addresses with a balance)\b/i,
@@ -39,9 +41,10 @@ export type AskTopic = keyof typeof topics;
 export function readAskQuestion(question: string, section: Section, preceding?: AskTopic) {
   const text = question.trim();
   const explicit = (Object.keys(topics) as AskTopic[]).find((topic) => topics[topic].test(text));
-  const followUp = /^(why\b|how (so|come)\b|what (does that mean|about)\b|tell me more\b|can you explain\b|go on\b|and\b)/i.test(text);
+  const followUp = /^(why\b|how (so|come)\b|what (does (this|that|it) mean|about)\b|tell me more\b|can you explain\b|go on\b|and\b)/i.test(text);
   const continuedPrice = preceding === 'price' && /\b(24 hours?|\d+ days?|today|week|months?)\b/i.test(text);
-  const topic = explicit ?? (followUp || continuedPrice ? preceding : undefined);
+  const destinationPrice = preceding === 'flows' && /\b(its price|that token[’']s price|what about the price|price of (that|the) token)\b/i.test(text);
+  const topic = destinationPrice ? 'flows' : explicit ?? (followUp || continuedPrice ? preceding : undefined);
   return {
     topic: section === 'migration-radar' && topic === 'market' ? 'radar' as const : topic,
     followUp: Boolean(topic && (followUp || continuedPrice)),
@@ -55,6 +58,7 @@ type AskContext = {
   section: Section;
   tokenRef: string;
   token?: TokenProfile;
+  example?: ReturnType<typeof getTimelineExample>;
   question: string;
   topic?: AskTopic;
   followUp: boolean;
@@ -119,15 +123,65 @@ async function graveyardReply(question: string) {
   return `Here’s what I found below ${usd(cap)}. ${examples.join(' ')}`;
 }
 
-export async function getAskReply({ section, tokenRef, token, question, topic, followUp }: AskContext) {
+async function migrationReply({ section, tokenRef, token, example, question, followUp }: AskContext) {
+  const wantsPrice = /\b(price|early|entry|cheap)\b/i.test(question);
+  if (/\b(profit|profitable|return on)\b/i.test(question) && !wantsPrice) {
+    return 'A shift in buying can tell us what traders are interested in. It can’t tell us whether they got in early or whether a trade will make money.';
+  }
+  if (section === 'migration-radar') return 'Radar shows which pools are active. I’d need linked wallet transactions to tell where the money came from.';
+  if (/\b(inflow|concentration)\b/i.test(question)) {
+    return 'Concentration tells you how much of the money is tied to one source or destination. Inflow looks at who funded the token. Outflow looks at where the proceeds went in the example.';
+  }
+  if (!example && !token && section !== 'migration-timeline') {
+    return 'Open a token’s Migration Timeline and I can walk you through its example. I’d need linked wallet transactions to trace real sellers.';
+  }
+  const { date, migration } = example ?? getTimelineExample(token ?? await marketRequest<TokenProfile>({ op: 'token', token: tokenRef }));
+  const { largestDestination, laterLeader, laterFromStablecoins, stableAmount } = readMigrationDestinations(migration);
+
+  const asksLater = /\b(later|next|afterward)\b/i.test(question);
+  if (/\b(how many|percentage of) (the )?sellers\b/i.test(question)) {
+    return 'The Timeline measures the money from the sale. I’d need wallet-level records to count how many sellers chose each destination.';
+  }
+  if (/\bsame (wallets|sellers)\b/i.test(question) || (followUp && /^(why|how (so|come)|what does|tell me more)\b/i.test(question) && !wantsPrice)) {
+    return 'Stablecoins can be a place to hold sale proceeds between trades. Later buying could point to a shift in interest. I’d need matching wallet transactions to tell whether the original sellers made those buys.';
+  }
+
+  const first = `In the ${date} Timeline example for ${migration.focal.label}`;
+  const proceeds = migration.proceeds;
+  const stableShare = proceeds > 0 && stableAmount > 0 ? sharePercent.format(stableAmount / proceeds) : '';
+  const destination = stableShare
+    ? `${first}, ${stableShare} of sale proceeds went to stablecoins (${money.format(stableAmount)}).`
+    : largestDestination && proceeds > 0
+      ? `${first}, ${largestDestination.label} received the largest named share at ${sharePercent.format(largestDestination.amount / proceeds)}.`
+      : `${first}, there’s too little information to name a main destination.`;
+
+  if (!laterLeader) return `${destination}\n\nThe example shows no later token buys to compare. Real seller paths need linked wallet transactions.`;
+
+  const next = laterFromStablecoins
+    ? `Later in the example, ${laterLeader.label} led purchases funded by those stablecoins (${money.format(laterLeader.amount)}).`
+    : `${laterLeader.label} was the biggest later purchase by dollar amount in the example (${money.format(laterLeader.amount)}).`;
+  const interpretation = 'That’s a pattern I’d look for when checking whether community interest is shifting.';
+  const limits = 'I’d need matching wallet transactions to tell if the same sellers made those buys. The pattern can’t show who got in early or predict a profit.';
+
+  if (wantsPrice) {
+    const latest = await marketRequest<TokenProfile>({ op: 'token', token: laterLeader.id }).catch(() => undefined);
+    const quote = latest?.price != null
+      ? `The latest reported price for ${laterLeader.label} is ${usd(latest.price)}. That price alone can’t tell us when sellers got in or what they might earn.`
+      : `I don’t have a current price for ${laterLeader.label}. A current price alone wouldn’t show when sellers got in or predict a profit.`;
+    return `${destination}\n\n${next} ${quote}\n\nI’d need matching wallet transactions to tell if the same sellers made those buys.`;
+  }
+
+  const summary = followUp && asksLater ? '' : destination + '\n\n';
+  return `${summary}${next} ${interpretation}\n\n${limits}`;
+}
+
+export async function getAskReply(context: AskContext) {
+  const { section, tokenRef, token, question, topic, followUp } = context;
   switch (topic) {
     case 'health':
       return 'The Health read gives you a quick way to compare price, holder, and trading signals. It scores the signals it can measure out of 100. When some figures are missing, I’d treat the result as a partial view.';
     case 'flows':
-      if (section === 'migration-radar') return 'Radar shows which pools are active. I’d need linked wallet transactions to tell where the money came from.';
-      if (/\bconcentration\b/i.test(question)) return 'Concentration tells you how much of the money is tied to one source or destination. Inflow looks at who funded the token. Outflow looks at where the proceeds went in the example.';
-      if (followUp) return 'A sale and a later purchase can happen around the same time by chance. I’d need linked transactions to say that the same money funded both.';
-      return 'The Timeline uses an example to show where sellers might move their money. To trace a real sale, I’d need the transaction and a link to where the proceeds went afterward.';
+      return migrationReply(context);
     case 'search':
       return 'If you know the mint address, paste it into Explorer to get the exact token. If you only have a name or ticker, check the mint before opening a result. Several tokens can share a ticker.';
     case 'graveyard':

@@ -1,4 +1,4 @@
-import type { Token } from './tokens';
+import { illustrativeTokens, type Token } from './tokens';
 
 export const groups = [
   { id: 'stablecoins', label: 'Stablecoins' },
@@ -131,6 +131,11 @@ export type Migration = {
   unresolved: number;
 };
 
+export function getTimelineExample(token: Token, snapshot = snapshots.length - 1) {
+  const catalog = [token, ...illustrativeTokens.filter(({ id }) => id !== token.id)];
+  return { date: snapshots[snapshot].label, migration: getMigration(token, buildScenario(catalog, snapshot)) };
+}
+
 export function getMigration(token: Token, scenario: Scenario): Migration {
   const { byId, fromIndex, toIndex, seed } = scenario;
   const focal = byId.get(token.id)!;
@@ -212,9 +217,7 @@ export function getMigration(token: Token, scenario: Scenario): Migration {
     inflow: totalAmount(
       origins.filter(({ evidence }) => evidence === 'capital'),
     ),
-    communityBuys: totalAmount(
-      origins.filter(({ evidence }) => evidence === 'community'),
-    ),
+    communityBuys: totalAmount(nextWave),
     retained: destinations.find(({ to }) => to === retained)!.amount,
     unresolved: destinations.find(({ to }) => to === unresolved)!.amount,
   };

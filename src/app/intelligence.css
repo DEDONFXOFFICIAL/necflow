@@ -1455,6 +1455,9 @@ html[data-theme='light'] .app {
   line-height: 1.5;
   overflow-wrap: anywhere;
 }
+.ask-necflow-answer + .ask-necflow-answer {
+  margin-top: 0.6em;
+}
 .ask-necflow-footer {
   padding: 10px 14px 12px;
   border-top: 1px solid var(--line);
