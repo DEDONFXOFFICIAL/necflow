@@ -14,7 +14,8 @@ import {
 import { useEffect, useId, useRef, useState } from 'react';
 import {
   changePercent,
-  graveyardDrawdown,
+  graveyardCapLimits,
+  graveyardPeakCap,
   number,
   usd,
   type DirectoryPage,
@@ -92,7 +93,7 @@ export function TokenExplorer() {
         </div>
       </div>
       <div className="discovery-controls">
-        <TokenSearch />
+        <TokenSearch scope="discovery" />
         <label className="catalog-sort">
           Category{' '}
           <select
@@ -104,9 +105,8 @@ export function TokenExplorer() {
             }}
           >
             <option value="all">All assets</option>
-            <option value="stablecoins">Stablecoins</option>
             <option value="sol">Solana</option>
-            <option value="tokens">Other tokens</option>
+            <option value="tokens">Meme and utility tokens</option>
           </select>
         </label>
         <label className="catalog-sort">
@@ -249,12 +249,14 @@ function GraveyardDrawer({
         </button>
       </header>
       <div className="graveyard-drawer-section">
-        <h3>Recorded peak and decline</h3>
-        <p>CoinGecko USD market data</p>
+        <h3>What happened to its market cap</h3>
+        <p>{token.symbol} reached a recorded market cap of {usd(token.peakCap)} on {formatPeakDate(token.peakDate)}.</p>
+        <p>Its latest reported cap is {usd(token.cap)}, {changePercent(-token.fromPeak).replace(/^\+/, '')} below that peak.</p>
+        <p>CoinGecko USD market caps from {formatPeakDate(token.historyStart)} through {formatPeakDate(token.historyEnd)}.</p>
         <dl className="graveyard-drawer-metrics">
           <div>
-            <dt>Peak price</dt>
-            <dd>{usd(token.peak)}</dd>
+            <dt>Peak market cap</dt>
+            <dd>{usd(token.peakCap)}</dd>
           </div>
           <div>
             <dt>Peak date</dt>
@@ -267,21 +269,18 @@ function GraveyardDrawer({
             </dd>
           </div>
           <div>
-            <dt>30d change</dt>
-            <dd className="graveyard-decline">
-              {changePercent(token.change30d)}
-            </dd>
+            <dt>Current market cap</dt>
+            <dd>{usd(token.cap)}</dd>
           </div>
         </dl>
       </div>
       <div className="graveyard-drawer-section">
         <div className="graveyard-drawer-demo-heading">
-          <h3>Likely cause of death</h3>
-          <DemoBadge />
+          <h3>What the figures tell us</h3>
         </div>
-        <span className="signal-pill">Liquidity dried up</span>
         <p>
-          Example hypothesis. The price decline alone cannot establish a cause.
+          Market cap estimates the value of circulating tokens. This decline shows how much that estimate fell.
+          Finding the cause would require evidence about trading, liquidity, and changes in supply.
         </p>
       </div>
       <div className="graveyard-drawer-section">
@@ -316,10 +315,12 @@ export function Graveyard() {
   const [draft, setDraft] = useState('');
   const [query, setQuery] = useState('');
   const [page, setPage] = useState(1);
+  const [capLimit, setCapLimit] = useState<number>(graveyardCapLimits[0]);
   const [selection, setSelection] = useState<GraveyardAsset | null>(null);
   const state = useMarket<GraveyardPage>({
     op: 'graveyard',
     page: String(page),
+    cap: String(capLimit),
     q: query,
   });
   const data = state.data;
@@ -331,10 +332,9 @@ export function Graveyard() {
           <TrendingDown size={19} aria-hidden="true" />
         </span>
         <div>
-          <h2>Post-peak watchlist</h2>
+          <h2>From millions to thousands</h2>
           <p>
-            At least {graveyardDrawdown}% below the recorded all-time high and
-            down over the last 30 days.
+            Recorded peak market cap of at least {usd(graveyardPeakCap, true)}. Current market cap below {usd(capLimit, true)}.
           </p>
         </div>
       </div>
@@ -363,6 +363,15 @@ export function Graveyard() {
             }}
           />
         </label>
+        <label className="catalog-sort">
+          Current cap{' '}
+          <select aria-label="Graveyard market cap limit" value={capLimit} onChange={(event) => {
+            setPage(1);
+            setCapLimit(Number(event.target.value));
+          }}>
+            {graveyardCapLimits.map((limit) => <option key={limit} value={limit}>Below {usd(limit, true)}</option>)}
+          </select>
+        </label>
         <button type="submit" className="subtle-button">
           Filter
         </button>
@@ -373,21 +382,16 @@ export function Graveyard() {
         <>
           <table className="catalog-table live-table graveyard-table">
             <caption className="sr-only">
-              Solana tokens ranked by drawdown from their recorded peak
+              Solana tokens ranked by current market cap, lowest first
             </caption>
             <thead>
               <tr>
                 <th scope="col">Token</th>
-                <th scope="col">From peak</th>
-                <th scope="col">30d change</th>
-                <th scope="col" className="catalog-optional">
-                  Peak price
-                </th>
+                <th scope="col">Current cap</th>
+                <th scope="col">Peak cap</th>
+                <th scope="col" className="catalog-optional">From peak</th>
                 <th scope="col" className="catalog-optional">
                   Peak date
-                </th>
-                <th scope="col" className="catalog-optional">
-                  Current price
                 </th>
               </tr>
             </thead>
@@ -409,17 +413,14 @@ export function Graveyard() {
                       <ChevronRight size={14} aria-hidden="true" />
                     </button>
                   </th>
-                  <td className="graveyard-decline">
+                  <td>{usd(token.cap, true)}</td>
+                  <td>{usd(token.peakCap, true)}</td>
+                  <td className="catalog-optional graveyard-decline">
                     {changePercent(token.fromPeak)}
                   </td>
-                  <td className="graveyard-decline">
-                    {changePercent(token.change30d)}
-                  </td>
-                  <td className="catalog-optional">{usd(token.peak)}</td>
                   <td className="catalog-optional">
                     {formatPeakDate(token.peakDate)}
                   </td>
-                  <td className="catalog-optional">{usd(token.price)}</td>
                 </tr>
               ))}
             </tbody>
@@ -430,13 +431,11 @@ export function Graveyard() {
           </div>
         </>
       ) : (
-        <DataStatus empty="No covered tokens match these criteria." />
+        <DataStatus empty="No tokens in the available market-cap histories meet both thresholds." />
       )}
       <p className="research-note">
-        CoinGecko USD prices for{' '}
-        {data ? number.format(data.universe) : 'up to 500'} Solana market
-        listings. The screen measures price decline. Activity and migration
-        evidence are available in each token’s workspace.
+        CoinGecko supplies the USD market caps. Open a record to see the period its history covers.
+        {data && <> The screen checked {number.format(data.historiesChecked)} market-cap histories across {number.format(data.universe)} low-cap candidates.</>}
       </p>
       {selection && (
         <GraveyardDrawer token={selection} onClose={() => setSelection(null)} />

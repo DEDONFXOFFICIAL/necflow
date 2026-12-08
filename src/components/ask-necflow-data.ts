@@ -159,10 +159,10 @@ export const askSuggestions: Record<Section, readonly Suggestion[]> = {
       prompt: 'Why is a token in the Graveyard?',
       match: /\b(graveyard|decline|peak|why)\b/i,
       answer: [
-        'It is far off its peak and down over 30d.',
-        'Select its row for the peak price and date.',
+        'Its recorded market cap reached at least $1 million and now sits below $5,000.',
+        'Open its record for the peak date and the period CoinGecko covers.',
       ],
-      sources: ['CoinGecko recorded peaks', 'CoinGecko 30-day change'],
+      sources: ['CoinGecko historical market caps', 'CoinGecko current market caps'],
       confidence: 'high',
       evidence: 'Observed',
       actions: ['graveyard'],

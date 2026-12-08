@@ -35,6 +35,22 @@ export const sidebarData = versioned(
   String,
 );
 
+export const chatPositionData = versioned(
+  'necflow-chat-position',
+  (raw): { x: number; y: number } | null | undefined => {
+    try {
+      const value: unknown = JSON.parse(raw);
+      if (value === null) return null;
+      if (!value || typeof value !== 'object') return;
+      const { x, y } = value as Partial<{ x: number; y: number }>;
+      if (typeof x === 'number' && typeof y === 'number' && x >= 0 && x <= 1 && y >= 0 && y <= 1) return { x, y };
+    } catch {
+      return undefined;
+    }
+  },
+  JSON.stringify,
+);
+
 function isWatchRoute(value: unknown): value is WatchRoute {
   if (!value || typeof value !== 'object') return false;
   const route = value as Partial<Record<keyof WatchRoute, unknown>>;
@@ -126,7 +142,7 @@ export function writeLocalData<T>(data: LocalData<T>, value: T) {
 }
 
 export function resetLocalData() {
-  const keys = [themeData, sidebarData, watchlistData].flatMap(
+  const keys = [themeData, sidebarData, watchlistData, chatPositionData].flatMap(
     ({ key, legacyKey }) => [key, legacyKey],
   );
   return keys.map(removeLocalKey).every(Boolean);

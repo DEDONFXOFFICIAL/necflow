@@ -170,28 +170,28 @@ export function computeMigrationInsights(
       {
         title: 'Inflow concentration',
         observation: origin
-          ? `${origin.label} is the largest inflow source at ${money.format(origin.amount)}${origin.share === null ? '' : ` (${percent.format(origin.share)} of attributable inflow)`}.`
+          ? `${origin.label} supplied ${money.format(origin.amount)} of the ${money.format(inflow.total)} that the example traces into the token before the sale.`
           : 'This window has no attributable inflow entries.',
         body:
           origin?.group === 'fresh'
             ? 'The inflow mix depends on how the external funding is classified.'
             : origin
-              ? 'A concentrated funding mix makes inflow sensitive to changes in its largest sources.'
+              ? `That is ${percent.format(origin.amount / inflow.total)} of the traced funding. The higher the share, the more the token’s modeled funding depended on this source.`
               : 'Inflow coverage is too limited to compare sources.',
         confidence: 'low',
         whatWouldChange:
           'Transaction links for the largest sources, or repeated snapshots showing a broader funding mix.',
       },
       {
-        title: 'Largest named destination',
+        title: 'Outflow concentration',
         observation: destination
-          ? `${destination.label} received the largest named allocation at ${money.format(destination.amount)}${destination.share === null ? '' : ` (${percent.format(destination.share)} of sale proceeds)`}.`
+          ? `${destination.label} received ${money.format(destination.amount)}, the largest amount sent to any named destination in the example.`
           : 'This window has no named capital destination.',
         body:
           destination?.group === 'stablecoins'
-            ? 'A stablecoin allocation could reduce exposure to volatile assets.'
+            ? `${destination.share === null ? '' : `That accounts for ${percent.format(destination.amount / proceeds)} of the money from the sale. `}The model shows sellers moving some proceeds into a stablecoin.`
             : destination
-              ? `The allocation could indicate rotation into ${destination.label} during this window.`
+              ? `${destination.share === null ? '' : `That accounts for ${percent.format(destination.amount / proceeds)} of the money from the sale. `}A high share means the modeled flow went mainly to one destination.`
               : 'The available routes give little basis for identifying a destination.',
         confidence: 'low',
         whatWouldChange:
@@ -203,7 +203,7 @@ export function computeMigrationInsights(
           ? `${money.format(retained)} is marked retained and ${money.format(unresolved)} unresolved.${balanceShare}`
           : 'Sale proceeds are unavailable for a coverage calculation.',
         body: proceeds
-          ? 'Retained balances describe funds left in place. Any unresolved amount lowers destination coverage.'
+          ? 'Retained money stayed in the seller’s balance in this example. Unresolved means the model has no destination for those proceeds.'
           : 'The share of proceeds with a known destination is unavailable.',
         confidence: 'low',
         whatWouldChange:
@@ -215,7 +215,7 @@ export function computeMigrationInsights(
           ? `${later.length} destinations appear in the later wave, totaling ${money.format(laterTotal)} in purchase activity. ${laterLeader.label} ranks highest.`
           : 'This window has no later community purchase entries.',
         body: laterLeader
-          ? 'Later purchases indicate subsequent activity with an unverified funding source.'
+          ? 'This part of the map shows later buying. Linking that buying back to the sale requires matching the selling and buying transactions.'
           : 'The available window provides little evidence of subsequent activity.',
         confidence: 'low',
         whatWouldChange:

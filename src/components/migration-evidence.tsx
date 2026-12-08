@@ -444,13 +444,13 @@ export function MigrationEvidence({
         <div className="migration-read-grid">
           <MigrationReadBlock
             title="Inflow"
-            description="Sources ranked by share of attributable inflow."
+            description="Inflow is the money that came in before the sale. Each share is a source’s portion of the funding traced in this example."
             block={insights.inflow}
             eventTime={date.day}
           />
           <MigrationReadBlock
             title="Outflow"
-            description="Share of sale proceeds, including retained and unresolved amounts."
+            description="Outflow shows what happened to the money raised by the sale. Each share uses the full sale amount, including money left in place or without a known destination."
             block={insights.outflow}
             eventTime={date.day}
           />

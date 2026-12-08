@@ -398,6 +398,47 @@ html[data-theme='light'] .app {
   min-height: 37px;
   margin-top: 12px;
 }
+
+.follow-wallet-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.follow-sheet .follow-token-picker {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 38px;
+  margin: 3px 0 0;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+
+.follow-picker {
+  display: grid;
+  gap: 8px;
+  margin: 8px 0;
+  padding: 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+
+.follow-picker .live-search { width: 100%; }
+.follow-picker .live-results { position: static; margin-top: 6px; }
+.follow-holdings { display: grid; gap: 4px; max-height: 190px; overflow: auto; }
+.follow-holdings button {
+  width: 100%;
+  min-height: 38px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  overflow-wrap: anywhere;
+}
+
+.follow-sheet-risk p { margin-top: 5px; }
 @media (max-width: 520px) {
   .follow-sheet {
     inset: auto 0 0;
@@ -1235,7 +1276,26 @@ html[data-theme='light'] .app {
   background: var(--hover);
 }
 .ask-necflow-fab {
-  display: none;
+  position: fixed;
+  z-index: 29;
+  inset: auto 18px 18px auto;
+  display: inline-flex;
+  width: 46px;
+  height: 46px;
+  padding: 0;
+  border: 1px solid var(--positive-border);
+  border-radius: 50%;
+  background: var(--surface-solid);
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+}
+.ask-necflow-fab[data-dragging='true'] { cursor: grabbing; }
+.workspace-app .ask-necflow-fab[data-positioned='true'] {
+  inset: var(--chat-top) auto auto var(--chat-left);
+}
+@media (min-width: 851px) {
+  .ask-necflow-fab[aria-expanded='true'] { opacity: 0; pointer-events: none; }
 }
 .ask-necflow-panel {
   flex-direction: column;

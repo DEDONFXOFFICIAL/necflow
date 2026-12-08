@@ -85,17 +85,21 @@ export type DirectoryPage = {
   universe: number;
 };
 
-export const graveyardDrawdown = 70;
+export const graveyardPeakCap = 1_000_000;
+export const graveyardCapLimits = [5_000, 1_000, 500] as const;
 
 export type GraveyardAsset = MarketAsset & {
-  peak: number;
-  peakDate: string | null;
+  cap: number;
+  peakCap: number;
+  peakDate: string;
   fromPeak: number;
-  change30d: number;
+  historyStart: string;
+  historyEnd: string;
 };
 
 export type GraveyardPage = Omit<DirectoryPage, 'rows'> & {
   rows: GraveyardAsset[];
+  historiesChecked: number;
 };
 
 export const defaultToken = 'bonk';

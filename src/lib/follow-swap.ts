@@ -1,0 +1,201 @@
+import 'server-only';
+import { createHash, createHmac, timingSafeEqual } from 'node:crypto';
+import { unstable_cache } from 'next/cache';
+import { getListedMint, getTokenSymbols, MarketProblem } from './coingecko';
+import { isMint } from './market-types';
+import { decimalAmount, fromAtomic, solMint, type SwapQuote, type WalletHolding } from './swap-types';
+
+const classic = 'TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA';
+const token2022 = 'TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb';
+const rawAmount = /^\d{1,20}$/;
+const maxAmount = BigInt('18446744073709551615');
+const signaturePattern = /^[1-9A-HJ-NP-Za-km-z]{86,88}$/;
+
+async function rpc<T>(method: string, params: unknown[]): Promise<T> {
+  const response = await fetch(process.env.SOLANA_RPC_URL?.trim() || 'https://api.mainnet-beta.solana.com', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ jsonrpc: '2.0', id: 1, method, params }),
+    signal: AbortSignal.timeout(8_000),
+    cache: 'no-store',
+    redirect: 'error',
+  });
+  if (!response.ok) throw new MarketProblem(502, 'Solana could not return the requested wallet data.');
+  const data = await response.json() as { error?: unknown; result?: { value: T } };
+  if (data.error || !data.result || data.result.value === undefined) {
+    throw new MarketProblem(502, 'Solana could not return the requested wallet data.');
+  }
+  return data.result.value;
+}
+
+const decimalsFor = unstable_cache(async (mint: string) => {
+  if (mint === solMint) return 9;
+  const result = await rpc<{ decimals: number }>('getTokenSupply', [mint, { commitment: 'confirmed' }]);
+  if (!result || !Number.isInteger(result.decimals) || result.decimals < 0 || result.decimals > 255) {
+    throw new MarketProblem(422, 'Solana did not return valid units for this token.');
+  }
+  return result.decimals;
+}, ['necflow-swap-token-decimals'], { revalidate: 86_400 });
+
+type TokenAccount = { account?: { data?: { parsed?: { info?: {
+  mint?: string;
+  tokenAmount?: { amount?: string; decimals?: number };
+} } } } };
+
+export async function walletHoldings(owner: string): Promise<{ rows: WalletHolding[]; partial: boolean }> {
+  if (!isMint(owner)) throw new MarketProblem(400, 'A Solana wallet address is required.');
+  const [native, ...programs] = await Promise.allSettled([
+    rpc<number>('getBalance', [owner, { commitment: 'confirmed' }]),
+    ...[classic, token2022].map(programId =>
+      rpc<TokenAccount[]>('getTokenAccountsByOwner', [owner, { programId }, { encoding: 'jsonParsed', commitment: 'confirmed' }])
+    ),
+  ]);
+  const tokens = new Map<string, { amount: bigint; decimals: number }>();
+  if (native.status === 'fulfilled' && typeof native.value === 'number' && Number.isSafeInteger(native.value) && native.value > 0) {
+    tokens.set(solMint, { amount: BigInt(native.value), decimals: 9 });
+  }
+  for (const program of programs) {
+    if (program.status !== 'fulfilled' || !Array.isArray(program.value)) continue;
+    for (const row of program.value as TokenAccount[]) {
+      const info = row.account?.data?.parsed?.info;
+      const mint = info?.mint;
+      const amount = info?.tokenAmount?.amount;
+      const decimals = info?.tokenAmount?.decimals;
+      if (!mint || !isMint(mint) || typeof amount !== 'string' || !rawAmount.test(amount) ||
+        typeof decimals !== 'number' || !Number.isInteger(decimals) || decimals < 0 || decimals > 255) continue;
+      const raw = BigInt(amount);
+      if (raw <= BigInt(0) || raw > maxAmount) continue;
+      const previous = tokens.get(mint);
+      if (!previous || previous.decimals === decimals)
+        tokens.set(mint, { amount: (previous?.amount ?? BigInt(0)) + raw, decimals });
+    }
+  }
+  if (native.status === 'rejected' && programs.every((entry) => entry.status === 'rejected')) {
+    throw new MarketProblem(502, 'Wallet balances are unavailable. Search or enter a mint to pick a source.');
+  }
+  const symbols = await getTokenSymbols(new Set(tokens.keys())).catch(() => new Map<string, string>());
+  const rows = [...tokens.entries()].map(([mint, { amount, decimals }]) => ({
+    mint,
+    balance: fromAtomic(amount, decimals),
+    symbol: mint === solMint ? 'SOL' : symbols.get(mint) ?? mint.slice(0, 5) + '…' + mint.slice(-4),
+  }));
+  return { rows, partial: native.status === 'rejected' || programs.some((entry) => entry.status === 'rejected') };
+}
+
+async function resolveMint(ref: string) {
+  if (isMint(ref)) return ref;
+  if (ref === 'solana') return solMint;
+  const mint = await getListedMint(ref);
+  if (!mint || !isMint(mint))
+    throw new MarketProblem(422, 'This token has no listed Solana mint address. Check the selected pair.');
+  return mint;
+}
+
+async function jupiter<T>(path: string, body?: object): Promise<T> {
+  const key = process.env.JUPITER_API_KEY?.trim();
+  const response = await fetch('https://api.jup.ag/swap/v2/' + path, {
+    method: body ? 'POST' : 'GET',
+    headers: { Accept: 'application/json', ...(body && { 'Content-Type': 'application/json' }), ...(key && { 'x-api-key': key }) },
+    body: body ? JSON.stringify(body) : undefined,
+    cache: 'no-store',
+    redirect: 'error',
+    signal: AbortSignal.timeout(body ? 30_000 : 10_000),
+  });
+  if (response.status === 429) throw new MarketProblem(429, 'Jupiter is busy. Try a fresh quote shortly.', 5);
+  if (!response.ok) throw new MarketProblem(502, 'Jupiter could not complete this request.');
+  return response.json();
+}
+
+function messageDigest(base64: string) {
+  if (!/^[A-Za-z0-9+/]{1,1700}={0,2}$/.test(base64)) throw new MarketProblem(400, 'Invalid swap transaction.');
+  const bytes = Buffer.from(base64, 'base64');
+  // A v0 transaction starts with a compact signature count and 64 bytes per signature.
+  const signatures = bytes[0];
+  const start = 1 + 64 * signatures;
+  if (!signatures || signatures > 19 || start + 3 >= bytes.length || bytes[start] !== 0x80)
+    throw new MarketProblem(400, 'Invalid swap transaction.');
+  return createHash('sha256').update(bytes.subarray(start)).digest('base64url');
+}
+
+function proof(payload: string) {
+  const secret = process.env.SWAP_SIGNING_SECRET || process.env.JUPITER_API_KEY || process.env.COINGECKO_API_KEY;
+  if (!secret) throw new MarketProblem(503, 'Swap authorization is unavailable.');
+  return createHmac('sha256', secret).update('necflow-jupiter-order-v1:' + payload).digest();
+}
+
+type Order = {
+  requestId: string;
+  digest: string;
+  expiresAt: number;
+  lastValidBlockHeight?: string;
+};
+
+type JupiterOrder = {
+  inputMint?: string; outputMint?: string; inAmount?: string; outAmount?: string;
+  otherAmountThreshold?: string; slippageBps?: number; transaction?: string | null;
+  requestId?: string; expireAt?: string; lastValidBlockHeight?: string | number;
+  errorCode?: number;
+};
+
+export async function quoteSwap(source: string, destination: string, amount: string, owner?: string): Promise<SwapQuote> {
+  if (!decimalAmount.test(amount) || (owner && !isMint(owner)))
+    throw new MarketProblem(400, 'Enter a valid amount and Solana wallet address.');
+  const [input, output] = await Promise.all([resolveMint(source), resolveMint(destination)]);
+  if (input === output) throw new MarketProblem(400, 'Choose a source different from the destination.');
+  const [sourceDecimals, outputDecimals] = await Promise.all([decimalsFor(input), decimalsFor(output)]);
+  const [whole, fraction = ''] = amount.split('.');
+  if (fraction.replace(/0+$/, '').length > sourceDecimals)
+    throw new MarketProblem(400, 'Enter an amount with fewer decimal places for this source.');
+  const atomic = BigInt((whole || '0') + fraction.slice(0, sourceDecimals).padEnd(sourceDecimals, '0'));
+  if (atomic <= BigInt(0) || atomic > maxAmount)
+    throw new MarketProblem(400, 'Enter an amount within the token’s supported range.');
+  const query = new URLSearchParams({ inputMint: input, outputMint: output, amount: atomic.toString() });
+  if (owner) query.set('taker', owner);
+  const order = await jupiter<JupiterOrder>('order?' + query);
+  const { outAmount, otherAmountThreshold, slippageBps, requestId } = order;
+  if (order.inputMint !== input || order.outputMint !== output || order.inAmount !== atomic.toString() ||
+    !outAmount || !rawAmount.test(outAmount) || BigInt(outAmount) <= BigInt(0) ||
+    !otherAmountThreshold || !rawAmount.test(otherAmountThreshold) || BigInt(otherAmountThreshold) > BigInt(outAmount) ||
+    typeof slippageBps !== 'number' || !Number.isFinite(slippageBps) || slippageBps < 0 || slippageBps > 10_000) {
+    throw new MarketProblem(422, 'Jupiter did not return a usable quote for this pair and amount.');
+  }
+  const quote = {
+    minimum: fromAtomic(BigInt(otherAmountThreshold), outputDecimals),
+    estimated: fromAtomic(BigInt(outAmount), outputDecimals),
+    slippageBps,
+  };
+  if (!owner) return quote;
+  if (!order.transaction || !requestId || requestId.length > 256 || order.errorCode)
+    throw new MarketProblem(422, 'Jupiter could not prepare this swap. Check your amount and available balance.');
+  const vendorExpiry = order.expireAt ? Date.parse(order.expireAt) : NaN;
+  const expiresAt = Math.min(Date.now() + 60_000, Number.isFinite(vendorExpiry) ? vendorExpiry : Infinity);
+  if (expiresAt <= Date.now()) throw new MarketProblem(400, 'The order expired. Request a new quote.');
+  const height = String(order.lastValidBlockHeight ?? '');
+  const details: Order = {
+    requestId, digest: messageDigest(order.transaction), expiresAt,
+    ...(/^\d{1,20}$/.test(height) && { lastValidBlockHeight: height }),
+  };
+  const payload = Buffer.from(JSON.stringify(details)).toString('base64url');
+  return { ...quote, transaction: order.transaction, order: payload + '.' + proof(payload).toString('base64url'), expiresAt };
+}
+
+export async function executeSwap(signedTransaction: string, authorization: string) {
+  const [payload, signature, extra] = authorization.split('.');
+  if (!payload || !signature || extra !== undefined || !/^[\w-]{1,1100}$/.test(payload) || !/^[\w-]{43}$/.test(signature))
+    throw new MarketProblem(400, 'The swap authorization is invalid. Request a fresh quote.');
+  const provided = Buffer.from(signature, 'base64url');
+  const expected = proof(payload);
+  if (provided.length !== expected.length || !timingSafeEqual(provided, expected))
+    throw new MarketProblem(400, 'The swap authorization is invalid. Request a fresh quote.');
+  const order = JSON.parse(Buffer.from(payload, 'base64url').toString('utf8')) as Order;
+  if (order.expiresAt <= Date.now()) throw new MarketProblem(400, 'The quote expired. Request a new quote.');
+  if (messageDigest(signedTransaction) !== order.digest)
+    throw new MarketProblem(400, 'The authorized swap does not match this transaction.');
+  const result = await jupiter<{ status?: string; signature?: string }>('execute', {
+    signedTransaction, requestId: order.requestId, lastValidBlockHeight: order.lastValidBlockHeight,
+  });
+  const tx = result.signature && signaturePattern.test(result.signature) ? result.signature : undefined;
+  if (result.status === 'Success' && tx) return { signature: tx };
+  if (result.status === 'Failed') return { failed: true as const, signature: tx };
+  throw new MarketProblem(502, 'The swap status is unknown. Check your wallet history before retrying.');
+}

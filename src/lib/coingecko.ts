@@ -1,7 +1,8 @@
 import 'server-only';
 import { unstable_cache } from 'next/cache';
 import {
-  graveyardDrawdown,
+  graveyardCapLimits,
+  graveyardPeakCap,
   isMint,
   type Asset,
   type DirectoryPage,
@@ -179,9 +180,7 @@ type MarketRow = Listed & {
   market_cap?: number;
   total_volume?: number;
   price_change_percentage_24h?: number;
-  price_change_percentage_30d_in_currency?: number | null;
   ath?: number | null;
-  ath_date?: string | null;
   last_updated?: string;
 };
 type Coin = Listed & {
@@ -290,6 +289,19 @@ async function findListed(ref: string) {
   }
 }
 
+export async function getTokenSymbols(mints: ReadonlySet<string>) {
+  const symbols = new Map<string, string>();
+  if (mints.size === 0) return symbols;
+  for (const { address, symbol } of await index()) {
+    if (address && mints.has(address)) symbols.set(address, symbol);
+  }
+  return symbols;
+}
+
+export async function getListedMint(id: string) {
+  return (await findListed(id))?.address;
+}
+
 async function onchainToken(address: string, suffix = '') {
   const result = await upstream<{ data?: { attributes?: OnchainAsset } }>(
     `/onchain/networks/solana/tokens/${address}${suffix}`,
@@ -350,50 +362,59 @@ async function getOnchainProfile(address: string): Promise<TokenProfile> {
   };
 }
 
-type CatalogAsset = MarketAsset & {
-  peak: number | null;
-  peakDate: string | null;
-  change30d: number | null;
-};
+const stablecoinCatalog = unstable_cache(async () => {
+  const ids = new Set(stableIds);
+  for (let page = 1; ; page++) {
+    const rows = await upstream<MarketRow[]>(
+      `/coins/markets?vs_currency=usd&category=stablecoins&order=id_asc&per_page=250&page=${page}`,
+    );
+    const before = ids.size;
+    for (const { id } of rows) ids.add(id);
+    if (rows.length < 250 || ids.size === before) break;
+  }
+  return [...ids];
+}, ['stablecoin-discovery-list-v1'], { revalidate: 86_400 });
+
+function readMarketRow(asset: Asset, row: MarketRow): MarketAsset {
+  return {
+    ...asset,
+    logo: logo(row.image),
+    price: numeric(row.current_price),
+    cap: numeric(row.market_cap),
+    volume: numeric(row.total_volume),
+    change: numeric(row.price_change_percentage_24h),
+    updated: row.last_updated ?? null,
+  };
+}
 
 const directory = unstable_cache(
   async () => {
-    const assets = new Map((await index()).map((asset) => [asset.id, asset]));
-    const rows = new Map<string, CatalogAsset>();
+    const [listed, excluded] = await Promise.all([index(), stablecoinCatalog()]);
+    const stable = new Set(excluded);
+    const assets = new Map(listed.filter(({ id }) => !stable.has(id)).map((asset) => [asset.id, asset]));
+    const rows = new Map<string, MarketAsset>();
     for (let page = 1; page <= 5 && rows.size < 500; page++) {
       const fetched = await upstream<MarketRow[]>(
-        `/coins/markets?vs_currency=usd&category=solana-ecosystem&order=market_cap_desc&per_page=250&page=${page}&price_change_percentage=30d`,
+        `/coins/markets?vs_currency=usd&category=solana-ecosystem&order=market_cap_desc&per_page=250&page=${page}`,
       );
       for (const row of fetched) {
         const asset = assets.get(row.id);
         if (!asset || rows.has(row.id)) continue;
-        rows.set(row.id, {
-          ...asset,
-          logo: logo(row.image),
-          price: numeric(row.current_price),
-          cap: numeric(row.market_cap),
-          volume: numeric(row.total_volume),
-          change: numeric(row.price_change_percentage_24h),
-          change30d: numeric(row.price_change_percentage_30d_in_currency),
-          peak: numeric(row.ath),
-          peakDate:
-            row.ath_date && Number.isFinite(Date.parse(row.ath_date))
-              ? row.ath_date
-              : null,
-          updated: row.last_updated ?? null,
-        });
+        rows.set(row.id, readMarketRow(asset, row));
         if (rows.size === 500) break;
       }
       if (fetched.length < 250) break;
     }
     return [...rows.values()];
   },
-  ['solana-market-directory-v2'],
+  ['solana-non-stable-directory-v1'],
   { revalidate: 900 },
 );
 
+type OnchainSearchAsset = Asset & { coinId?: string | null };
+
 const searchOnchain = unstable_cache(
-  async (query: string): Promise<Asset[]> => {
+  async (query: string): Promise<OnchainSearchAsset[]> => {
     const params = new URLSearchParams({
       query,
       network: 'solana',
@@ -406,11 +427,11 @@ const searchOnchain = unstable_cache(
       type === 'token' &&
       id === 'solana_' + attributes.address &&
       isMint(attributes.address)
-        ? [fromOnchain(attributes)]
+        ? [{ ...fromOnchain(attributes), coinId: attributes.coingecko_coin_id }]
         : [],
     );
   },
-  ['solana-onchain-search-v1'],
+  ['solana-onchain-search-v2'],
   { revalidate: 300 },
 );
 
@@ -418,12 +439,17 @@ function searchText(value: string) {
   return value.trim().replace(/^\$/, '').replace(/\s+/g, ' ').toLowerCase();
 }
 
-export async function searchTokens(query: string): Promise<Asset[]> {
+export async function searchTokens(query: string, discovery = false): Promise<Asset[]> {
+  const stable = new Set(discovery ? await stablecoinCatalog() : []);
+  const excluded = (asset: Asset, coinId = asset.id) =>
+    discovery && (asset.kind === 'stablecoins' || stable.has(coinId));
   if (isMint(query)) {
     const known = await findListed(query);
-    if (known) return [known];
+    if (known) return excluded(known) ? [] : [known];
     try {
-      return [(await lookupOnchain(query)).token];
+      const { token, prices, details } = await lookupOnchain(query);
+      const id = details?.coingecko_coin_id ?? prices?.coingecko_coin_id;
+      return excluded(token) || (id && stable.has(id)) ? [] : [token];
     } catch (error) {
       if (isMissing(error)) return [];
       throw error;
@@ -431,7 +457,7 @@ export async function searchTokens(query: string): Promise<Asset[]> {
   }
   const term = searchText(query);
   if (!term) return [];
-  const [listed, onchain] = await Promise.allSettled([
+  const [listed, onchain] = await Promise.allSettled<OnchainSearchAsset[]>([
     index(),
     searchOnchain(term),
   ]);
@@ -461,11 +487,18 @@ export async function searchTokens(query: string): Promise<Asset[]> {
   }
 
   const matches = new Map<string, Asset>();
+  const excludedMints = new Set<string>();
   for (const feed of [listed, onchain]) {
     if (feed.status !== 'fulfilled') continue;
-    for (const asset of feed.value) {
+    for (const { coinId, ...asset } of feed.value) {
       if (!Number.isFinite(score(asset))) continue;
       const key = asset.address ?? asset.id;
+      if (excluded(asset, coinId ?? asset.id)) {
+        excludedMints.add(key);
+        matches.delete(key);
+        continue;
+      }
+      if (excludedMints.has(key)) continue;
       const existing = matches.get(key);
       matches.set(
         key,
@@ -473,7 +506,7 @@ export async function searchTokens(query: string): Promise<Asset[]> {
       );
     }
   }
-  if (!matches.size) {
+  if (!matches.size && !excludedMints.size) {
     if (onchain.status === 'rejected') throw onchain.reason;
     if (listed.status === 'rejected') throw listed.reason;
   }
@@ -843,35 +876,103 @@ export async function getDirectory(
   };
 }
 
+const graveyardCandidates = unstable_cache(async () => {
+  const [listed, excluded] = await Promise.all([index(), stablecoinCatalog()]);
+  const stable = new Set(excluded);
+  const eligible = new Map(listed.filter(({ id, kind }) => kind === 'tokens' && !stable.has(id)).map((asset) => [asset.id, asset]));
+  const candidates = new Map<string, MarketAsset & { cap: number; priority: number }>();
+  for (let page = 1; page <= 4; page++) {
+    const rows = await upstream<MarketRow[]>(
+      `/coins/markets?vs_currency=usd&category=solana-ecosystem&order=market_cap_asc&per_page=250&page=${page}`,
+    );
+    let reachedLimit = false;
+    for (const row of rows) {
+      const cap = numeric(row.market_cap);
+      if (cap === null || cap <= 0) continue;
+      if (cap >= graveyardCapLimits[0]) {
+        reachedLimit = true;
+        continue;
+      }
+      const asset = eligible.get(row.id);
+      if (!asset) continue;
+      const market = readMarketRow(asset, row);
+      const oldPrice = numeric(row.ath);
+      // Price history only prioritizes lookups. Qualification uses recorded market caps.
+      const priority = oldPrice && market.price && market.price > 0
+        ? (oldPrice - market.price) / market.price
+        : 0;
+      candidates.set(row.id, { ...market, cap, priority });
+    }
+    if (reachedLimit || rows.length < 250) break;
+  }
+  return [...candidates.values()].sort((a, b) => b.priority - a.priority || a.cap - b.cap);
+}, ['solana-low-cap-candidates-v1'], { revalidate: 3_600 });
+
+const graveyardHistory = unstable_cache(async (id: string, full: boolean) => {
+  const path = `/coins/${encodeURIComponent(id)}/market_chart?vs_currency=usd&interval=daily&days=`;
+  const get = (days: string) => upstream<{ market_caps?: [number, number][] }>(path + days);
+  let history;
+  try {
+    history = await get(full ? 'max' : '365');
+  } catch (error) {
+    if (!full || !(error instanceof MarketProblem) || error.status !== 403) throw error;
+    history = await get('365');
+  }
+  let start = Infinity;
+  let end = 0;
+  let peakCap = 0;
+  let peakTime = 0;
+  for (const [time, cap] of history.market_caps ?? []) {
+    if (!Number.isFinite(time) || time <= 0 || time > Date.now() || !Number.isFinite(cap) || cap <= 0) continue;
+    start = Math.min(start, time);
+    end = Math.max(end, time);
+    if (cap > peakCap || (cap === peakCap && time < peakTime)) {
+      peakCap = cap;
+      peakTime = time;
+    }
+  }
+  if (!peakTime) return null;
+  return {
+    peakCap,
+    peakDate: new Date(peakTime).toISOString(),
+    historyStart: new Date(start).toISOString(),
+    historyEnd: new Date(end).toISOString(),
+  };
+}, ['solana-recorded-market-cap-peak-v1'], { revalidate: 86_400 });
+
 export async function getGraveyard(
   query: string,
   page: number,
+  capLimit: number,
 ): Promise<GraveyardPage> {
-  const catalog = await directory();
+  const catalog = await graveyardCandidates();
   const search = query.toLowerCase();
+  const candidates = catalog.filter((row) =>
+    row.cap < capLimit && `${row.name} ${row.symbol} ${row.address ?? ''}`.toLowerCase().includes(search),
+  );
+  const batch = candidates.slice(0, 14);
+  const checks = await Promise.allSettled(batch.map(async ({ priority: _, ...row }) => ({
+    row, history: await graveyardHistory(row.id, pro()),
+  })));
   const rows: GraveyardAsset[] = [];
-  for (const row of catalog) {
-    const { peak, price, change30d } = row;
-    if (
-      row.kind !== 'tokens' ||
-      peak === null ||
-      peak <= 0 ||
-      price === null ||
-      price <= 0 ||
-      change30d === null ||
-      change30d >= 0 ||
-      !`${row.name} ${row.symbol} ${row.address ?? ''}`
-        .toLowerCase()
-        .includes(search)
-    )
-      continue;
-    const fromPeak = ((price - peak) / peak) * 100;
-    if (fromPeak <= -graveyardDrawdown) {
-      rows.push({ ...row, peak, fromPeak, change30d });
-    }
+  let historiesChecked = 0;
+  for (const check of checks) {
+    if (check.status !== 'fulfilled' || !check.value.history) continue;
+    historiesChecked++;
+    const { row, history } = check.value;
+    if (history.peakCap < graveyardPeakCap) continue;
+    rows.push({
+      ...row,
+      ...history,
+      fromPeak: ((row.cap - history.peakCap) / history.peakCap) * 100,
+    });
   }
-  rows.sort((a, b) => a.fromPeak - b.fromPeak || a.id.localeCompare(b.id));
-  const limit = 24;
+  if (checks.length && checks.every((entry) => entry.status === 'rejected')) {
+    const failure = checks[0];
+    if (failure.status === 'rejected') throw failure.reason;
+  }
+  rows.sort((a, b) => a.cap - b.cap || b.peakCap - a.peakCap || a.id.localeCompare(b.id));
+  const limit = 12;
   const pages = Math.max(1, Math.ceil(rows.length / limit));
   const current = Math.min(page, pages);
   return {
@@ -879,7 +980,8 @@ export async function getGraveyard(
     page: current,
     pages,
     total: rows.length,
-    universe: catalog.length,
+    universe: candidates.length,
+    historiesChecked,
   };
 }
 

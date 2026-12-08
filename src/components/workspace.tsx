@@ -8,7 +8,6 @@ import {
   Compass,
   Copy,
   LayoutGrid,
-  MessageCircle,
   PanelLeftClose,
   PanelLeftOpen,
   Radar,
@@ -84,7 +83,7 @@ const discovery = [
     label: 'Graveyard',
     icon: TrendingDown,
     detail:
-      'Explore Solana tokens in sustained decline after their recorded price peaks.',
+      'Trace Solana tokens from recorded million-dollar market caps to below $5,000.',
   },
 ] as const;
 
@@ -456,19 +455,7 @@ function Workspace({
           <span className="network-pill">
             <SolanaMark /> Solana
           </span>
-          {section !== 'token-explorer' && <TokenSearch />}
-          <button
-            type="button"
-            className="subtle-button ask-necflow-trigger"
-            ref={askTrigger}
-            aria-label="Ask NecFlow"
-            aria-expanded={askOpen}
-            aria-controls={askOpen ? 'ask-necflow-panel' : undefined}
-            onClick={() => setAskOpen((previous) => !previous)}
-          >
-            <MessageCircle size={17} aria-hidden="true" />
-            <span>Ask NecFlow</span>
-          </button>
+          {section !== 'token-explorer' && <TokenSearch scope={section === 'graveyard' ? 'discovery' : undefined} />}
           <ThemeToggle />
         </header>
         <main
@@ -540,10 +527,11 @@ function Workspace({
         section={section}
         token={token ?? knownToken}
         tokenRef={tokenRef}
+        launcher={askTrigger}
         onOpen={() => setAskOpen(true)}
         onClose={(restoreDesktopFocus) => {
           setAskOpen(false);
-          if (restoreDesktopFocus) askTrigger.current?.focus();
+          if (restoreDesktopFocus) requestAnimationFrame(() => askTrigger.current?.focus({ preventScroll: true }));
         }}
       />
       <MobileNavigation section={section} token={tokenRef} />

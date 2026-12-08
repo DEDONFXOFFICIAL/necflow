@@ -313,6 +313,11 @@ function TradingActivity({ token }: { token: TokenProfile }) {
       ) : pool ? (
         <>
           <h3 className="community-buy-sell-title">Buy vs sell</h3>
+          <p className="research-note">
+            {buys == null || sells == null ? 'The pool did not report both sides of trading in this window.' :
+              `Over 24 hours, this pool recorded ${number.format(buys)} buys and ${number.format(sells)} sells of ${token.symbol}. ${buys === sells ? 'Buy and sell counts were equal.' : buys > sells ? 'Buys were more frequent. A few large sells could still account for more traded value.' : 'Sells were more frequent. A few large buys could still account for more traded value.'}`}
+            {' '}Use volume to compare the value traded on each side. Use addresses to compare participation within this pool.
+          </p>
           {split && (
             <div className="community-swap-mix">
               <div
@@ -362,7 +367,8 @@ function TradingActivity({ token }: { token: TokenProfile }) {
             </tbody>
           </table>
           <p className="research-note">
-            Counts cover one pool. An address can appear on both sides.
+            An address can buy and sell during the same day. These figures cover the named pool and trade window.
+            Understanding where sellers moved their funds requires matching their transactions across pools.
           </p>
           <a
             className="text-link"
@@ -493,7 +499,7 @@ function MarketRead({
           </p>
         </div>
       </div>
-      {change === null ? (
+      {change === null || !last ? (
         <DataStatus
           {...history}
           empty="Two recorded prices are needed to interpret this range."
@@ -503,9 +509,9 @@ function MarketRead({
           <div>
             <dt>What changed</dt>
             <dd>
-              {token.symbol}{' '}
-              {range === 0 ? 'was flat' : `moved ${changePercent(change)}`}{' '}
-              across the available chart observations.
+              {token.symbol} began the recorded window at {usd(first[1])} and ended at {usd(last[1])}.{' '}
+              {range === 0 ? 'The two prices were roughly flat.' : `That was a ${changePercent(Math.abs(change)).replace(/^\+/, '')} ${change > 0 ? 'rise' : 'fall'} between those points.`}{' '}
+              {high > low && `During the window it traded between ${usd(low)} and ${usd(high)}.`}
             </dd>
           </div>
           <div>
@@ -513,10 +519,10 @@ function MarketRead({
             <dd>
               {diverges
                 ? daily > 0
-                  ? 'The reported 24h gain comes within a weaker chart window.'
-                  : 'The reported 24h decline comes within a stronger chart window.'
+                  ? 'The latest 24-hour reading rose while the wider chart window fell. The two windows tell you how recent trading compares with the longer move.'
+                  : 'The latest 24-hour reading fell while the wider chart window rose. The shorter window captures a different part of the move.'
                 : zone
-                  ? `The latest close sits in the ${zone} of the observed range.`
+                  ? `The latest close sits in the ${zone} of the observed range. This compares today’s recorded level with the highest and lowest prices on this chart.`
                   : 'The recorded prices establish a flat range for this window.'}
             </dd>
           </div>
@@ -526,7 +532,7 @@ function MarketRead({
               {high > low
                 ? `Watch whether later closes move above ${usd(high)} or below ${usd(low)}, the observed range boundaries.`
                 : 'Watch for additional closes to establish a price range.'}{' '}
-              Volume history is unavailable in this chart.
+              The chart records prices. The separate 24-hour volume figure shows how much traded in the latest day.
             </dd>
           </div>
         </dl>
@@ -598,6 +604,9 @@ function HealthRead({
             </div>
           </div>
           <EvidenceChips sources={read.factors.map(({ source }) => source)} />
+          <p className="research-note">
+            NecFlow combines the available price, holder, and trading signals into a score out of 100. A lower score means those measurements meet fewer of NecFlow’s health rules. Missing inputs affect how much confidence to put in the score.
+          </p>
           <p className="research-note">
             {read.factors.length} of {Object.keys(healthRules.inputs).length}{' '}
             factors scored.
@@ -740,6 +749,7 @@ export function Overview({ token }: { token: TokenProfile }) {
           <Metric title="Market cap">{usd(token.cap, true)}</Metric>
           <Metric title="24h volume">{usd(token.volume, true)}</Metric>
         </dl>
+        <p className="research-note">Market cap estimates the dollar value of tokens in circulation. The 24-hour volume adds up the value traded during the latest day. Those two figures describe different things, so a small market can still have a busy trading day.</p>
       </section>
       <MarketRead token={token} history={history} days={days} />
       <HealthRead token={token} history={history} days={days} />
@@ -849,6 +859,11 @@ export function CommunityAnalysis({
               </Metric>
             </dl>
             <p className="research-note">
+              {growth !== null && points.length > 1 && `Addresses with a balance went from ${number.format(earliest!)} on ${dateLabel.format(points[0][0])} to ${number.format(latest!)} on ${dateLabel.format(points[points.length - 1][0])}. `}
+              {holding?.top10 != null && `The ten largest addresses hold ${holding.top10.toFixed(1)}% of the supply reported by CoinGecko. That shows how much of the balance sits in the largest addresses. `}
+              Changes in address counts can come from buyers, sellers, transfers, or wallets splitting balances.
+            </p>
+            <p className="research-note">
               {holding?.count != null && latest !== undefined && (
                 <>
                   Last chart observation on{' '}
@@ -877,8 +892,7 @@ export function CommunityAnalysis({
           {growth === null
             ? `Growth or contraction cannot be calculated from the available holder coverage for ${token.symbol}.`
             : `Reported holding addresses changed ${changePercent(growth)} across the available observations.`}{' '}
-          Retention requires tracking the same cohort over time. NecFlow has no
-          verified cohort-retention dataset for this token.
+          Retention asks how many of the original addresses still held the token later. To measure that, we would need to compare the same addresses on both dates. This panel measures the total at each observation.
         </p>
       </section>
       <section className="research-panel evidence-summary">

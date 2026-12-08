@@ -21,6 +21,7 @@ Use the standard **Next.js** framework preset with automatic output detection. N
 
 - `/api/market` exposes an allowlisted same-origin interface for search, token metadata, prices, holders, a paginated market directory, and trending pools. Next.js caches normalized responses and Vercel can serve cached public data. The proxy returns a `429` with `Retry-After` when CoinGecko limits requests.
 - The market directory targets 500 Solana listings. Token search checks the full CoinGecko Solana listing index and [CoinGecko Onchain](https://docs.coingecko.com/reference/search-pools) for names and tickers. A Solana mint address lets CoinGecko look up an exact token directly. Market statistics and holder information depend on provider coverage.
+- Explorer and Graveyard exclude CoinGecko-classified and known Solana stablecoins. The Graveyard checks low-cap candidates for a recorded market-cap peak of at least $1 million. Its current cap filters are below $5,000, $1,000, or $500. It shows the dates covered by the provider's historical market-cap series. Demo access covers up to 365 days. Eligible paid plans can return older data.
 - Price history uses CoinGecko aggregate prices where available. For Solana mints, it can show [GeckoTerminal pool candles](https://docs.coingecko.com/reference/pool-ohlcv-contract-address) at a finer interval and try alternate pools. Sparse coverage is displayed as measured.
 - The landing animation rotates through up to 50 CoinGecko listings, drawn mainly from its Solana meme coin category. The paths are illustrative.
 - Holder counts are holding addresses. Coverage varies by mint. Historical holder data is shown only when CoinGecko supplies it. Access to the historical holder API depends on the configured plan.
@@ -28,6 +29,12 @@ Use the standard **Next.js** framework preset with automatic output detection. N
 - The Overview migration preview is illustrative. Its observed 24-hour buyer and seller counts come from a named CoinGecko Onchain pool. All-time participation and migration percentages require separate evidence.
 
 Data sources: [CoinGecko API](https://docs.coingecko.com/) and [GeckoTerminal](https://www.geckoterminal.com/solana/pools).
+
+## Wallet swaps
+
+The Timeline's follow sheet quotes swaps through Jupiter on the server. A compatible Wallet Standard wallet must sign before NecFlow submits a swap. Users can select a source by name, mint address, or wallet balance.
+
+Set `JUPITER_API_KEY` to use a Jupiter API key and `SOLANA_RPC_URL` to use a dedicated Solana RPC endpoint. Both are optional. Set `SWAP_SIGNING_SECRET` to a dedicated random secret for order authorization. It otherwise uses an existing server API key.
 
 ## License
 

@@ -275,6 +275,12 @@ export function Timeline({
           </ul>
         </div>
       </div>
+      <div className="migration-note">
+        <strong>What happened in this example</strong>
+        <p>{money.format(data.inflow)} of attributable funding entered {token.symbol} before the modeled sale. The sale produced {money.format(data.proceeds)}.</p>
+        <p>{money.format(assigned)} went to named destinations. Sellers kept {money.format(data.retained)} in their balances. The model has no destination for the remaining {money.format(data.unresolved)}.</p>
+        <p>The model records another {money.format(data.communityBuys)} in later buys. Linking those buys to the first sale would require matching transactions.</p>
+      </div>
       <p className="migration-note">
         Amounts and pathways are simulated. Subsequent purchases and venue
         transfers have an unverified funding source.

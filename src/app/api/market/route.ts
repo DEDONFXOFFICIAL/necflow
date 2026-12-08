@@ -11,7 +11,7 @@ import {
   MarketProblem,
   searchTokens,
 } from '../../../lib/coingecko';
-import { historyRanges, isMint, isTokenRef } from '../../../lib/market-types';
+import { graveyardCapLimits, historyRanges, isMint, isTokenRef } from '../../../lib/market-types';
 
 const read = (data: unknown, seconds = 180) =>
   Response.json(data, {
@@ -40,12 +40,12 @@ export async function GET(request: Request) {
         'Search terms must be 100 characters or fewer.',
       );
     if (operation === 'search')
-      return read(query ? await searchTokens(query) : [], 300);
+      return read(query ? await searchTokens(query, params.get('scope') === 'discovery') : [], 300);
     if (operation === 'directory') {
       const filter = params.get('kind') ?? 'all';
       const order = params.get('sort') ?? 'cap';
       if (
-        !['all', 'stablecoins', 'sol', 'tokens'].includes(filter) ||
+        !['all', 'sol', 'tokens'].includes(filter) ||
         !['cap', 'volume', 'change'].includes(order)
       )
         throw new MarketProblem(400, 'Invalid market filter.');
@@ -61,11 +61,15 @@ export async function GET(request: Request) {
     }
     if (operation === 'radar')
       return read(await getRadar(pageNumber(params.get('page'), 3)), 180);
-    if (operation === 'graveyard')
+    if (operation === 'graveyard') {
+      const requested = Number(params.get('cap') ?? graveyardCapLimits[0]);
+      const limit = graveyardCapLimits.find((cap) => cap === requested);
+      if (limit === undefined) throw new MarketProblem(400, 'Invalid market cap limit.');
       return read(
-        await getGraveyard(query, pageNumber(params.get('page'), 25)),
+        await getGraveyard(query, pageNumber(params.get('page'), 25), limit),
         300,
       );
+    }
     if (operation === 'landing-tokens')
       return read(await getLandingTokens(), 21_600);
     if (operation === 'pool-activity') {

@@ -6,6 +6,7 @@ import type { ReactNode } from 'react';
 import {
   changePercent,
   defaultToken,
+  graveyardCapLimits,
   usd,
   workspaceUrl,
   type GraveyardPage,
@@ -72,7 +73,7 @@ function poolNote({ volume, liquidity }: PoolSignal) {
 }
 
 export function LandingLiveProof() {
-  const graveyard = useMarket<GraveyardPage>({ op: 'graveyard' });
+  const graveyard = useMarket<GraveyardPage>({ op: 'graveyard', cap: String(graveyardCapLimits[0]) });
   const radar = useMarket<PoolSignal[]>({ op: 'radar' });
 
   return (
@@ -84,8 +85,8 @@ export function LandingLiveProof() {
       <h2 id="live-proof-title">Live proof</h2>
       <div className="live-proof-grid">
         <LiveProofGroup
-          title="Recently fallen"
-          description="Ranked by drawdown from CoinGecko’s recorded highs."
+          title="Graveyard"
+          description="CoinGecko records former million-dollar market caps now below $5,000."
           state={graveyard}
           error="The Graveyard is temporarily unavailable."
           empty="No tokens match the Graveyard screen right now."
@@ -102,7 +103,7 @@ export function LandingLiveProof() {
                   <span className="graveyard-decline">
                     {changePercent(token.fromPeak)}
                   </span>{' '}
-                  from peak
+                  from peak cap · {usd(token.cap, true)} now
                 </span>
                 <ArrowUpRight size={15} aria-hidden="true" />
               </Link>

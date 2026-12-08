@@ -10,6 +10,7 @@ import {
   type FormEvent,
 } from 'react';
 import { getMediaQuery } from '../lib/browser-media';
+import { ChatLauncher } from './chat-launcher';
 import { workspaceUrl, type Section } from '../lib/market-types';
 import {
   askSectionLabels,
@@ -159,6 +160,7 @@ export function AskNecFlow({
   section,
   token,
   tokenRef,
+  launcher,
   onOpen,
   onClose,
 }: {
@@ -166,6 +168,7 @@ export function AskNecFlow({
   section: Section;
   token?: Token;
   tokenRef: string;
+  launcher: React.RefObject<HTMLButtonElement | null>;
   onOpen: () => void;
   onClose: (restoreDesktopFocus: boolean) => void;
 }) {
@@ -241,17 +244,7 @@ export function AskNecFlow({
 
   return (
     <>
-      <button
-        type="button"
-        className="ask-necflow-fab"
-        aria-label="Ask NecFlow"
-        aria-haspopup="dialog"
-        aria-expanded={open && mobile}
-        aria-controls={open && mobile ? 'ask-necflow-panel' : undefined}
-        onClick={onOpen}
-      >
-        <MessageCircle size={21} aria-hidden="true" />
-      </button>
+      <ChatLauncher open={open} mobile={mobile} onClick={onOpen} button={launcher} />
       {open &&
         (mobile ? (
           <dialog

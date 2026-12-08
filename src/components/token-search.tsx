@@ -14,12 +14,18 @@ export function TokenSearch({
   descriptionId,
   landmarkLabel,
   keyboardShortcut = true,
+  scope,
+  onSelect,
+  onUnlistedMint,
 }: {
   prominent?: boolean;
   mintOnly?: boolean;
   descriptionId?: string;
   landmarkLabel?: string;
   keyboardShortcut?: boolean;
+  scope?: 'discovery';
+  onSelect?: (asset: Asset) => void;
+  onUnlistedMint?: (mint: string) => void;
 }) {
   const router = useRouter();
   const id = useId();
@@ -42,7 +48,7 @@ export function TokenSearch({
     open &&
       debounced.length >= 2 &&
       (!mintOnly || (validMint && debounced === term))
-      ? { op: 'search', q: debounced }
+      ? { op: 'search', q: debounced, ...(scope && { scope }) }
       : null,
   );
   const results =
@@ -88,6 +94,10 @@ export function TokenSearch({
   function select(asset: Asset) {
     setOpen(false);
     setQuery('');
+    if (onSelect) {
+      onSelect(asset);
+      return;
+    }
     scrollToWorkspaceStart();
     router.push(workspaceUrl('overview', asset.id), { scroll: false });
   }
@@ -114,7 +124,7 @@ export function TokenSearch({
     setPending(true);
     try {
       const found = await marketRequest<Asset[]>(
-        { op: 'search', q: term },
+        { op: 'search', q: term, ...(scope && { scope }) },
         control.signal,
       );
       if (control.signal.aborted) return;
@@ -234,6 +244,7 @@ export function TokenSearch({
               ))}
             </ul>
           ) : (
+            <>
             <p role="status">
               {invalidMint
                 ? 'Paste the full Solana mint address.'
@@ -246,6 +257,10 @@ export function TokenSearch({
                         ? 'CoinGecko has no coverage for this Solana mint yet.'
                         : 'No matching Solana token. Try its mint address.'))}
             </p>
+            {validMint && onUnlistedMint && !pending && !search.loading && (results || error) && (
+              <button className="subtle-button" type="button" onClick={() => onUnlistedMint(term)}>Use this mint</button>
+            )}
+            </>
           )}
         </div>
       )}
