@@ -929,18 +929,20 @@ const graveyardCandidates = unstable_cache(async () => {
 const graveyardHistory = unstable_cache(async (id: string, full: boolean) => {
   const path = `/coins/${encodeURIComponent(id)}/market_chart?vs_currency=usd&interval=daily&days=`;
   const get = (days: string) => upstream<{ market_caps?: [number, number][] }>(path + days);
-  let history;
-  try {
-    history = await get(full ? 'max' : '365');
-  } catch (error) {
-    if (!full || !(error instanceof MarketProblem) || error.status !== 403) throw error;
-    history = await get('365');
+  let history: Awaited<ReturnType<typeof get>> | undefined;
+  for (const days of full ? ['max', '730', '365'] : ['365']) {
+    try {
+      history = await get(days);
+      break;
+    } catch (error) {
+      if (days === '365' || !(error instanceof MarketProblem) || error.status !== 403) throw error;
+    }
   }
   let start = Infinity;
   let end = 0;
   let peakCap = 0;
   let peakTime = 0;
-  for (const [time, cap] of history.market_caps ?? []) {
+  for (const [time, cap] of history?.market_caps ?? []) {
     if (!Number.isFinite(time) || time <= 0 || time > Date.now() || !Number.isFinite(cap) || cap <= 0) continue;
     start = Math.min(start, time);
     end = Math.max(end, time);
@@ -956,7 +958,7 @@ const graveyardHistory = unstable_cache(async (id: string, full: boolean) => {
     historyStart: new Date(start).toISOString(),
     historyEnd: new Date(end).toISOString(),
   };
-}, ['solana-recorded-market-cap-peak-v1'], { revalidate: 86_400 });
+}, ['solana-recorded-market-cap-peak-v2'], { revalidate: 86_400 });
 
 export async function getGraveyard(
   query: string,
