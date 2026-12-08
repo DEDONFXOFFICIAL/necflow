@@ -13,6 +13,7 @@ import {
   searchTokens,
 } from '../../../lib/coingecko';
 import { graveyardCapLimits, historyRanges, isMint, isTokenRef } from '../../../lib/market-types';
+import { migrationRefreshSeconds } from '../../../lib/migration-index';
 
 const radarCors = { 'Access-Control-Allow-Origin': '*' };
 
@@ -82,7 +83,10 @@ export async function GET(request: Request) {
     if (operation === 'pool-activity' || operation === 'migration-index') {
       if (!isMint(ref))
         throw new MarketProblem(400, 'A Solana mint address is required.');
-      if (operation === 'migration-index') return read(await getMigrationIndex(ref), 60);
+      if (operation === 'migration-index')
+        return read(await getMigrationIndex(ref), migrationRefreshSeconds, {
+          'Cache-Control': `public, max-age=0, s-maxage=${migrationRefreshSeconds / 3}`,
+        });
       return read(await getPoolActivity(ref), 180);
     }
     if (operation === 'pool-swaps') {

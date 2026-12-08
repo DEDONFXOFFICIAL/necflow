@@ -1,6 +1,6 @@
 import 'server-only';
 import { unstable_cache } from 'next/cache';
-import { summarizeMigrationSwaps, type MigrationIndexReading } from './migration-index';
+import { migrationRefreshSeconds, summarizeMigrationSwaps, type MigrationIndexReading } from './migration-index';
 import {
   graveyardCapLimits,
   graveyardPeakCap,
@@ -695,8 +695,8 @@ const getRecentPoolSwaps = unstable_cache(
     }
     return swaps.sort((a, b) => b.timestamp - a.timestamp);
   },
-  ['solana-recent-pool-swaps-v1'],
-  { revalidate: 60 },
+  ['solana-recent-pool-swaps-v2'],
+  { revalidate: pro() ? migrationRefreshSeconds : 60 },
 );
 
 export async function getPoolSwaps(pool: string, address: string) {
