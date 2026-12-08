@@ -13,11 +13,14 @@ import {
 } from '../../../lib/coingecko';
 import { graveyardCapLimits, historyRanges, isMint, isTokenRef } from '../../../lib/market-types';
 
-const read = (data: unknown, seconds = 180) =>
+const radarCors = { 'Access-Control-Allow-Origin': '*' };
+
+const read = (data: unknown, seconds = 180, headers: Record<string, string> = {}) =>
   Response.json(data, {
     headers: {
       'Cache-Control': `public, max-age=0, s-maxage=${seconds}, stale-while-revalidate=${seconds * 3}`,
       'X-Content-Type-Options': 'nosniff',
+      ...headers,
     },
   });
 
@@ -31,6 +34,7 @@ function pageNumber(value: string | null) {
 export async function GET(request: Request) {
   const params = new URL(request.url).searchParams;
   const operation = params.get('op');
+  const isRadar = operation === 'radar' || operation === 'radar-page';
   const query = (params.get('q') ?? '').trim();
   const ref = params.get('token') ?? '';
   try {
@@ -59,9 +63,9 @@ export async function GET(request: Request) {
         300,
       );
     }
-    if (operation === 'radar' || operation === 'radar-page') {
+    if (isRadar) {
       const radar = await getRadar(pageNumber(params.get('page')));
-      return read(operation === 'radar' ? radar.rows : radar, 180);
+      return read(operation === 'radar' ? radar.rows : radar, 180, radarCors);
     }
     if (operation === 'graveyard') {
       const requested = Number(params.get('cap') ?? graveyardCapLimits[0]);
@@ -108,6 +112,7 @@ export async function GET(request: Request) {
     const headers = new Headers({
       'Cache-Control': 'no-store',
       'X-Content-Type-Options': 'nosniff',
+      ...(isRadar ? radarCors : {}),
     });
     if (failure.retry) headers.set('Retry-After', String(failure.retry));
     return Response.json(
