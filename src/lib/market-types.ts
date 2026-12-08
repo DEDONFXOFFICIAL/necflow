@@ -77,12 +77,16 @@ export type PoolSignal = {
   created: string | null;
 };
 
-export type DirectoryPage = {
-  rows: MarketAsset[];
+export type RadarPage = {
+  rows: PoolSignal[];
   page: number;
-  pages: number;
-  total: number;
-  universe: number;
+  hasNext: boolean;
+};
+
+export type DirectoryPage = {
+  rows: (MarketAsset & { meme: boolean })[];
+  page: number;
+  hasNext: boolean;
 };
 
 export const graveyardPeakCap = 1_000_000;

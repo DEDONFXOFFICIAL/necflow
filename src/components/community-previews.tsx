@@ -122,8 +122,7 @@ export function CommunityPreviews({ tokenId }: { tokenId: string }) {
           {daysFormat.format(demo.holdTime.averageDays)} <span>days</span>
         </p>
         <p className="research-note">
-          Mean across {number.format(demo.holdTime.sampleSize)} simulated
-          holding periods.
+          Average across {number.format(demo.holdTime.sampleSize)} holding periods.
         </p>
       </DemoPanel>
 

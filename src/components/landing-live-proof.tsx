@@ -25,6 +25,7 @@ function LiveProofGroup({
   error,
   empty,
   rows,
+  browse,
 }: {
   title: string;
   description: string;
@@ -32,6 +33,7 @@ function LiveProofGroup({
   error: string;
   empty: string;
   rows?: ReactNode[];
+  browse: { href: string; label: string };
 }) {
   return (
     <div className="research-panel live-proof-group">
@@ -61,7 +63,9 @@ function LiveProofGroup({
       ) : (
         <DataStatus empty={empty} />
       )}
-      <p className="live-proof-source">CoinGecko, GeckoTerminal</p>
+      <Link className="text-link live-proof-more" href={browse.href} prefetch={false}>
+        {browse.label} <ArrowRight size={15} aria-hidden="true" />
+      </Link>
     </div>
   );
 }
@@ -90,6 +94,7 @@ export function LandingLiveProof() {
           state={graveyard}
           error="The Graveyard is temporarily unavailable."
           empty="No tokens match the Graveyard screen right now."
+          browse={{ href: workspaceUrl('graveyard', defaultToken), label: 'Browse the Graveyard' }}
           rows={graveyard.data?.rows.slice(0, previewLimit).map((token) => (
             <li key={token.id}>
               <Link
@@ -116,6 +121,7 @@ export function LandingLiveProof() {
           state={radar}
           error="Trending pools are temporarily unavailable."
           empty="No trending pools are available right now."
+          browse={{ href: workspaceUrl('migration-radar', defaultToken), label: 'Browse trending pools' }}
           rows={radar.data?.slice(0, previewLimit).map((pool) => (
             <li key={pool.id}>
               <Link
@@ -134,10 +140,10 @@ export function LandingLiveProof() {
       </div>
       <Link
         className="text-link live-proof-more"
-        href={workspaceUrl('graveyard', defaultToken)}
+        href={workspaceUrl('token-explorer', defaultToken)}
         prefetch={false}
       >
-        See the full Graveyard <ArrowRight size={15} aria-hidden="true" />
+        Browse Solana tokens <ArrowRight size={15} aria-hidden="true" />
       </Link>
     </section>
   );

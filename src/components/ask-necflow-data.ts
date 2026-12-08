@@ -1,200 +1,163 @@
-import type { Section } from '../lib/market-types';
-import type { Confidence, EvidenceStatus } from './signals';
+﻿import {
+  graveyardCapLimits,
+  graveyardPeakCap,
+  number,
+  usd,
+  type GraveyardPage,
+  type History,
+  type HolderCoverage,
+  type PoolActivity,
+  type PoolSignal,
+  type Section,
+  type TokenProfile,
+} from '../lib/market-types';
+import { marketRequest } from './use-market';
 
-export type AskReply = {
-  answer: readonly [string, string];
-  sources: readonly string[];
-  confidence: Confidence;
-  evidence: EvidenceStatus;
-  actions: readonly Section[];
+export const askSuggestions: Record<Section, readonly string[]> = {
+  overview: ['How has the price moved this week?', 'What goes into the Health read?'],
+  'migration-timeline': ['Where did the sellers go?', 'What does outflow concentration mean?'],
+  'community-intelligence': ['How many wallets hold this token?', 'Were there more buys or sells today?'],
+  'token-explorer': ['How do I find a specific token?', 'What does market cap tell me?'],
+  'migration-radar': ['Which pool is trending?', 'Can Radar tell where the money came from?'],
+  graveyard: ['How does a token end up here?', 'Which tokens are below $500?'],
 };
 
-type Suggestion = AskReply & { prompt: string; match: RegExp };
-
-export const askSectionLabels: Record<Section, string> = {
-  overview: 'Overview',
-  'migration-timeline': 'Migration Timeline',
-  'community-intelligence': 'Community Intelligence',
-  'token-explorer': 'Token Explorer',
-  'migration-radar': 'Migration Radar',
-  graveyard: 'Graveyard',
+const topics = {
+  health: /\b(health|score|lifecycle)\b/i,
+  flows: /\b(capital|inflows?|outflows?|concentration|proceeds|attribution|sellers? go|sellers? went|money (came from|went|go)|where .*sellers?|migration)\b/i,
+  search: /\b(find|search|mint)\b/i,
+  graveyard: /\b(graveyard|fallen tokens|under \$|below \$|end up here|qualify)\b|\$\s*(500|1,?000|5,?000)\b/i,
+  holders: /\b(holders?|wallets? hold|growth|retention|whales?|addresses with a balance)\b/i,
+  trading: /\b(buys?|sells?|swaps?|trades?|trading activity)\b/i,
+  radar: /\b(radar|pools?|trending|liquidity)\b/i,
+  market: /\b(market cap|valuation|volume|worth)\b/i,
+  price: /\b(price|trend|perform|performance|doing|up today|down today|fall|fell|dip|drop|dropped|rally|rallied)\b/i,
 };
 
-export const askSuggestions: Record<Section, readonly Suggestion[]> = {
-  overview: [
-    {
-      prompt: 'How do I read the price trend?',
-      match: /\b(price|trend|volume)\b/i,
-      answer: [
-        'Compare the 7-day and 30-day price trends.',
-        'Check volume for activity behind the move.',
-      ],
-      sources: ['CoinGecko price history', 'Reported trading volume'],
-      confidence: 'high',
-      evidence: 'Observed',
-      actions: ['overview', 'community-intelligence'],
-    },
-    {
-      prompt: 'What goes into the Health read?',
-      match: /\b(health|score|lifecycle)\b/i,
-      answer: [
-        'It combines market and activity signals.',
-        'Data gaps lower confidence in the score.',
-      ],
-      sources: ['Health read rules', 'CoinGecko market data'],
-      confidence: 'medium',
-      evidence: 'Inferred',
-      actions: ['overview'],
-    },
-  ],
-  'migration-timeline': [
-    {
-      prompt: 'Where might sellers go next?',
-      match: /\b(sellers?|next|destinations?|outflow)\b/i,
-      answer: [
-        'Expand a destination to see its routes.',
-        'The paths and activity are simulated.',
-      ],
-      sources: ['Timeline simulation'],
-      confidence: 'low',
-      evidence: 'Inferred',
-      actions: ['migration-timeline', 'community-intelligence'],
-    },
-    {
-      prompt: 'What counts as attributable capital?',
-      match: /\b(capital|attribution|evidence|proceeds)\b/i,
-      answer: [
-        'Trace sale proceeds to their destination.',
-        'Later buys show follow-on activity.',
-      ],
-      sources: ['Migration evidence definitions'],
-      confidence: 'high',
-      evidence: 'Observed',
-      actions: ['migration-timeline'],
-    },
-  ],
-  'community-intelligence': [
-    {
-      prompt: 'What do holder counts measure?',
-      match: /\b(holders?|addresses|growth|retention)\b/i,
-      answer: [
-        'Holder counts track addresses with a balance.',
-        'One person can control several addresses.',
-      ],
-      sources: ['CoinGecko holder coverage'],
-      confidence: 'high',
-      evidence: 'Observed',
-      actions: ['community-intelligence'],
-    },
-    {
-      prompt: 'How do I compare buys and sells?',
-      match: /\b(buys?|sells?|swaps?|trades?)\b/i,
-      answer: [
-        'Compare buys and sells in the same window.',
-        'Recent swaps link to their transactions.',
-      ],
-      sources: ['GeckoTerminal pool activity', 'Recent swaps'],
-      confidence: 'high',
-      evidence: 'Observed',
-      actions: ['community-intelligence', 'migration-timeline'],
-    },
-  ],
-  'token-explorer': [
-    {
-      prompt: 'How do I find a specific token?',
-      match: /\b(find|search|mint|address)\b/i,
-      answer: [
-        'Search by mint for the exact token.',
-        'Open it to see its market coverage.',
-      ],
-      sources: ['CoinGecko Solana token search'],
-      confidence: 'high',
-      evidence: 'Observed',
-      actions: ['token-explorer'],
-    },
-    {
-      prompt: 'Which market metrics can I compare?',
-      match: /\b(compare|metrics?|market|volume)\b/i,
-      answer: [
-        'Compare cap, 24h volume and price change.',
-        'Open a token to see its price history.',
-      ],
-      sources: ['CoinGecko USD markets'],
-      confidence: 'high',
-      evidence: 'Observed',
-      actions: ['token-explorer', 'overview'],
-    },
-  ],
-  'migration-radar': [
-    {
-      prompt: 'What makes a pool worth a look?',
-      match: /\b(pool|pools|trending|liquidity|volume)\b/i,
-      answer: [
-        'Compare 24h volume with the pool reserve.',
-        'High volume can warrant a closer look.',
-      ],
-      sources: ['GeckoTerminal trending pools', 'Current pool reserve'],
-      confidence: 'medium',
-      evidence: 'Inferred',
-      actions: ['migration-radar', 'token-explorer'],
-    },
-    {
-      prompt: 'Does Radar show capital migration?',
-      match: /\b(capital|migration|origin|funds)\b/i,
-      answer: [
-        'Radar shows trades and current liquidity.',
-        'Tracing funds requires linked transactions.',
-      ],
-      sources: [
-        'GeckoTerminal trending pools',
-        'Migration evidence definitions',
-      ],
-      confidence: 'high',
-      evidence: 'Observed',
-      actions: ['migration-timeline'],
-    },
-  ],
-  graveyard: [
-    {
-      prompt: 'Why is a token in the Graveyard?',
-      match: /\b(graveyard|decline|peak|why)\b/i,
-      answer: [
-        'Its recorded market cap reached at least $1 million and now sits below $5,000.',
-        'Open its record for the peak date and the period CoinGecko covers.',
-      ],
-      sources: ['CoinGecko historical market caps', 'CoinGecko current market caps'],
-      confidence: 'high',
-      evidence: 'Observed',
-      actions: ['graveyard'],
-    },
-    {
-      prompt: 'Where did the community go?',
-      match: /\b(community|destination|destinations|went|where)\b/i,
-      answer: [
-        'The drawer shows simulated destinations.',
-        'Real routes need evidence of later activity.',
-      ],
-      sources: ['Simulated Graveyard destinations'],
-      confidence: 'low',
-      evidence: 'Inferred',
-      actions: ['graveyard', 'migration-timeline'],
-    },
-  ],
+export type AskTopic = keyof typeof topics;
+
+export function readAskQuestion(question: string, section: Section, preceding?: AskTopic) {
+  const text = question.trim();
+  const explicit = (Object.keys(topics) as AskTopic[]).find((topic) => topics[topic].test(text));
+  const followUp = /^(why\b|how (so|come)\b|what (does that mean|about)\b|tell me more\b|can you explain\b|go on\b|and\b)/i.test(text);
+  const continuedPrice = preceding === 'price' && /\b(24 hours?|\d+ days?|today|week|months?)\b/i.test(text);
+  const topic = explicit ?? (followUp || continuedPrice ? preceding : undefined);
+  return {
+    topic: section === 'migration-radar' && topic === 'market' ? 'radar' as const : topic,
+    followUp: Boolean(topic && (followUp || continuedPrice)),
+  };
+}
+
+const date = new Intl.DateTimeFormat('en', { month: 'short', day: 'numeric', timeZone: 'UTC' });
+const percent = new Intl.NumberFormat('en', { maximumFractionDigits: 1 });
+
+type AskContext = {
+  section: Section;
+  tokenRef: string;
+  token?: TokenProfile;
+  question: string;
+  topic?: AskTopic;
+  followUp: boolean;
 };
 
-export function getAskReply(section: Section, question: string): AskReply {
-  const suggestions = askSuggestions[section];
-  return (
-    suggestions.find(({ prompt }) => prompt === question) ??
-    suggestions.find(({ match }) => match.test(question)) ?? {
-      answer: [
-        'This question has no local reply yet.',
-        'Try a suggested prompt for this section.',
-      ],
-      sources: ['Local reply catalog'],
-      confidence: 'low',
-      evidence: 'Inferred',
-      actions: [section],
-    }
+async function priceReply(token: TokenProfile, question: string, followUp: boolean) {
+  const days = /\b(90\s?days?|3 months?)\b/i.test(question) ? 90
+    : /\b(30\s?days?|month)\b/i.test(question) ? 30
+    : /\b(7\s?days?|week)\b/i.test(question) ? 7
+    : null;
+  if (days) {
+    const history = await marketRequest<History>({ op: 'chart', token: token.id, days: String(days) });
+    const start = history.points[0];
+    const end = history.points.at(-1);
+    if (!start || !end || start === end || start[1] <= 0)
+      return `I don’t have enough prices to compare ${token.symbol} over that window.`;
+    const change = (end[1] / start[1] - 1) * 100;
+    const move = change === 0 ? 'stayed flat' : `${change < 0 ? 'fell' : 'rose'} ${percent.format(Math.abs(change))}%`;
+    return `${token.symbol} ${move} from ${usd(start[1])} on ${date.format(start[0])} to ${usd(end[1])} on ${date.format(end[0])}.`;
+  }
+  if (followUp && !/\b(today|now|24 hours?)\b/i.test(question)) {
+    return `The price tells me how ${token.symbol} moved. To understand what drove the move, I’d compare trading activity over the same period.`;
+  }
+  if (token.price === null) return `I don’t have a recent price for ${token.symbol}.`;
+  const change = token.change === null ? '' : token.change === 0 ? ' It was flat over 24 hours.'
+    : ` It’s ${token.change < 0 ? 'down' : 'up'} ${percent.format(Math.abs(token.change))}% over 24 hours.`;
+  return `The latest price I have for ${token.symbol} is ${usd(token.price)}.${change}`;
+}
+
+async function holderReply(token: TokenProfile, question: string, followUp: boolean) {
+  const definition = 'A holder is a wallet address with a balance. One person can use several addresses.';
+  if (followUp || /\b(measure|mean|definition)\b/i.test(question)) return definition;
+  const holders = await marketRequest<HolderCoverage>({ op: 'holders', token: token.id });
+  const count = holders.count ?? holders.points.at(-1)?.[1];
+  if (count === undefined) return `I don’t have a recent holder count for ${token.symbol}. ${definition}`;
+  const top = holders.top10 === null ? '' : ` The ten largest addresses hold ${percent.format(holders.top10)}% of the reported supply.`;
+  return `About ${number.format(count)} wallet addresses hold ${token.symbol}.${top} ${definition}`;
+}
+
+async function tradingReply(token: TokenProfile, followUp: boolean) {
+  if (followUp) return 'Trade counts tell you which side made more trades. Compare the dollar amounts to see which side traded more value.';
+  if (!token.address) return `I don’t have pool data for ${token.symbol}.`;
+  const pool = await marketRequest<PoolActivity | null>({ op: 'pool-activity', token: token.address });
+  if (!pool || pool.buys24h === null || pool.sells24h === null)
+    return `I don’t have enough pool data to compare buys and sells for ${token.symbol}.`;
+  const { buys24h: buys, sells24h: sells } = pool;
+  const comparison = buys === sells ? 'Buys and sells were even'
+    : buys > sells ? 'There were more buys than sells' : 'There were more sells than buys';
+  return `${comparison} in the ${pool.poolName} pool over 24 hours. It recorded ${number.format(buys)} buys and ${number.format(sells)} sells.`;
+}
+
+async function graveyardReply(question: string) {
+  if (!/\b(show|which|examples?|under|below|list)\b/i.test(question))
+    return `A token goes in the Graveyard if its recorded market cap reached ${usd(graveyardPeakCap, true)} and has since dropped below ${usd(graveyardCapLimits[0])}. Each record shows when it peaked and how far back the market cap data goes.`;
+  const cap = /\b500\b/.test(question) ? 500 : /\b1,?000\b/.test(question) ? 1_000 : graveyardCapLimits[0];
+  const { rows } = await marketRequest<GraveyardPage>({ op: 'graveyard', cap: String(cap) });
+  const first = rows[0];
+  if (!first) return `I couldn’t verify a former million-dollar token below ${usd(cap)} in the histories I checked.`;
+  const examples = rows.slice(0, 3).map((row) =>
+    `${row.symbol} peaked at ${usd(row.peakCap, true)} and was last reported at ${usd(row.cap)}.`,
   );
+  return `Here’s what I found below ${usd(cap)}. ${examples.join(' ')}`;
+}
+
+export async function getAskReply({ section, tokenRef, token, question, topic, followUp }: AskContext) {
+  switch (topic) {
+    case 'health':
+      return 'The Health read gives you a quick way to compare price, holder, and trading signals. It scores the signals it can measure out of 100. When some figures are missing, I’d treat the result as a partial view.';
+    case 'flows':
+      if (section === 'migration-radar') return 'Radar shows which pools are active. I’d need linked wallet transactions to tell where the money came from.';
+      if (/\bconcentration\b/i.test(question)) return 'Concentration tells you how much of the money is tied to one source or destination. Inflow looks at who funded the token. Outflow looks at where the proceeds went in the example.';
+      if (followUp) return 'A sale and a later purchase can happen around the same time by chance. I’d need linked transactions to say that the same money funded both.';
+      return 'The Timeline uses an example to show where sellers might move their money. To trace a real sale, I’d need the transaction and a link to where the proceeds went afterward.';
+    case 'search':
+      return 'If you know the mint address, paste it into Explorer to get the exact token. If you only have a name or ticker, check the mint before opening a result. Several tokens can share a ticker.';
+    case 'graveyard':
+      return graveyardReply(question);
+    case 'radar': {
+      const [pool] = await marketRequest<PoolSignal[]>({ op: 'radar' });
+      if (!pool) return 'I don’t see a trending pool in the current feed.';
+      const volume = pool.volume === null ? '' : ` It traded ${usd(pool.volume, true)} over 24 hours.`;
+      const liquidity = pool.liquidity === null ? '' : ` It has ${usd(pool.liquidity, true)} in reported liquidity.`;
+      return `${pool.name} is at the top of the Radar feed right now.${volume}${liquidity}`;
+    }
+    case 'market':
+      if (followUp || /\b(what is market cap|what does .* tell|how .*calculated|mean)\b/i.test(question))
+        return 'Market cap estimates the dollar value of all tokens in circulation. Trading volume tells you how much changed hands over a period. A small token can still have a busy trading day.';
+      break;
+    case undefined:
+      if (/^(hi|hey|hello|good (morning|afternoon|evening))[!. ]*$/i.test(question)) return 'Hi! What are you looking into?';
+      if (/^(thanks|thank you|cheers)[!. ]*$/i.test(question)) return 'You’re welcome.';
+      return 'Could you narrow that down a little? I can help with price moves, holder activity, or what the Timeline shows.';
+  }
+
+  const profile = token ?? await marketRequest<TokenProfile>({ op: 'token', token: tokenRef });
+  if (topic === 'holders') return holderReply(profile, question, followUp);
+  if (topic === 'trading') return tradingReply(profile, followUp);
+  if (topic === 'price') return priceReply(profile, question, followUp);
+  const { cap, volume, symbol } = profile;
+  if (cap === null && volume === null) return `I don’t have recent market figures for ${symbol}.`;
+  const figures = [
+    cap === null ? '' : `${usd(cap, true)} in market cap`,
+    volume === null ? '' : `${usd(volume, true)} in 24-hour trading volume`,
+  ].filter(Boolean);
+  return `The latest figures I have for ${symbol} show ${figures.join(' and ')}.`;
 }

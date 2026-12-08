@@ -33,7 +33,7 @@ html[data-theme='light'] .app {
   line-height: 1.25;
   overflow-wrap: anywhere;
 }
-.signal-pill:is([data-signal='simulated'], [data-signal='medium']) {
+.signal-pill:is([data-signal='demo'], [data-signal='medium']) {
   border-color: var(--positive-border);
   background: var(--positive-bg);
   color: var(--accent-ink);
@@ -459,7 +459,7 @@ html[data-theme='light'] .app {
   .follow-sheet-heading > div {
     display: contents;
   }
-  .follow-sheet-heading [data-signal='simulated'] {
+  .follow-sheet-heading [data-signal='demo'] {
     justify-self: start;
   }
   .follow-sheet-heading .icon-button {
@@ -642,18 +642,15 @@ html[data-theme='light'] .app {
   .migration-controls .map-zoom {
     min-height: 32px;
   }
-  .migration-controls .history-controls button,
+  .migration-controls .history-controls > button,
   .migration-controls .map-zoom button {
     width: 26px;
     height: 26px;
     flex-shrink: 0;
   }
-  .migration-controls .history-controls select {
+  .migration-controls .history-controls .workspace-select-trigger {
     min-height: 26px;
     font-size: 11px;
-  }
-  .migration-controls .snapshot-controls > span > svg {
-    display: none;
   }
   .migration-controls .map-zoom output {
     min-width: 30px;
@@ -1000,8 +997,7 @@ html[data-theme='light'] .app {
   color: var(--text);
   font-variant-numeric: tabular-nums;
 }
-.catalog-search,
-.catalog-sort {
+.catalog-search {
   display: inline-flex;
   align-items: center;
   gap: 8px;
@@ -1015,8 +1011,7 @@ html[data-theme='light'] .app {
 .catalog-search:focus-within {
   border-color: var(--accent-ink);
 }
-.catalog-search input,
-.catalog-sort select {
+.catalog-search input {
   min-width: 0;
   padding: 0;
   border: 0;
@@ -1034,15 +1029,86 @@ html[data-theme='light'] .app {
 .catalog-search {
   flex: 1 1 220px;
 }
-.catalog-sort {
-  margin-left: auto;
-  font-size: 12px;
+.workspace-select {
+  position: relative;
+  min-width: 0;
+  max-width: 100%;
 }
-.catalog-sort select {
+.workspace-select-trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 41px;
+  max-width: 100%;
+  padding: 0 10px;
+  border: 1px solid var(--line-strong);
+  border-radius: 9px;
+  background: var(--raised);
+  color: var(--text);
+  font: inherit;
   font-size: 12px;
+  font-weight: 600;
+  text-align: left;
 }
-.catalog-sort option {
+.workspace-select-trigger svg {
+  flex-shrink: 0;
+  color: var(--secondary);
+}
+.workspace-select-prefix {
+  color: var(--secondary);
+  font-weight: 450;
+}
+.workspace-select-trigger[aria-expanded='true'],
+.workspace-select-trigger:hover {
+  border-color: var(--positive-border);
+}
+.workspace-select-trigger[aria-expanded='true'] svg {
+  rotate: 180deg;
+}
+.workspace-select-menu {
+  position: absolute;
+  z-index: 8;
+  inset: calc(100% + 5px) auto auto 0;
+  width: max-content;
+  min-width: 100%;
+  max-width: min(260px, calc(100vw - 36px));
+  max-height: min(350px, 50dvh);
+  overflow-y: auto;
+  padding: 4px;
+  border: 1px solid var(--line-strong);
+  border-radius: 9px;
   background: var(--surface-solid);
+}
+.workspace-select-menu[hidden] { display: none; }
+.workspace-select-menu button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  min-height: 34px;
+  padding: 6px 9px;
+  border: 0;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-size: 12px;
+  text-align: left;
+  white-space: normal;
+}
+.workspace-select-menu button[aria-selected='true'] {
+  color: var(--accent-ink);
+}
+.workspace-select-menu button[data-active='true'],
+.workspace-select-menu button:hover {
+  background: var(--hover);
+}
+.radar-panel .research-heading .workspace-select {
+  margin-left: auto;
+}
+.radar-panel .workspace-select-menu {
+  inset-inline: auto 0;
 }
 .pathway-search {
   min-height: 34px;
@@ -1209,9 +1275,6 @@ html[data-theme='light'] .app {
   .catalog-table td {
     padding-inline: 6px;
   }
-  .catalog-sort {
-    margin-left: 0;
-  }
 }
 @media (min-width: 681px) {
   .map-node:has(.map-logo-stack[data-size='3']) .map-node-label {
@@ -1301,9 +1364,7 @@ html[data-theme='light'] .app {
   flex-direction: column;
   min-width: 0;
   color: var(--text);
-  background:
-    radial-gradient(ellipse at top right, var(--positive-bg), transparent 46%),
-    var(--surface-solid);
+  background: var(--surface-solid);
 }
 .ask-necflow-dock {
   position: fixed;
@@ -1319,8 +1380,7 @@ html[data-theme='light'] .app {
   padding: 13px 14px 10px;
   border-bottom: 1px solid var(--line);
 }
-.ask-necflow-heading-row,
-.ask-necflow-context {
+.ask-necflow-heading-row {
   display: flex;
   align-items: center;
   gap: 8px;
@@ -1334,36 +1394,15 @@ html[data-theme='light'] .app {
   width: 34px;
   height: 34px;
 }
-.ask-necflow-heading .panel-icon {
-  width: 34px;
-  height: 34px;
-  flex-basis: 34px;
-}
-.ask-necflow-context {
-  flex-wrap: wrap;
-  gap: 5px 7px;
-  margin-top: 8px;
+.ask-necflow-start > p {
+  margin: 8px 0 10px;
   color: var(--secondary);
-  font-size: 11px;
-}
-.ask-necflow-context strong {
-  min-width: 0;
-  color: var(--text);
-  overflow-wrap: anywhere;
-}
-.ask-necflow-context .token-icon {
-  width: 18px;
-  height: 18px;
-}
-.ask-necflow-context > :last-child {
-  border-left: 1px solid var(--line-strong);
-  padding-left: 7px;
+  font-size: 13px;
 }
 .ask-necflow-prompts {
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
-  padding: 10px 14px 6px;
 }
 .ask-necflow-prompts button {
   min-height: 32px;
@@ -1375,8 +1414,7 @@ html[data-theme='light'] .app {
   font-size: 12px;
   text-align: left;
 }
-.ask-necflow-prompts button:hover,
-.ask-necflow-actions a:hover {
+.ask-necflow-prompts button:hover {
   border-color: var(--positive-border);
   color: var(--accent-ink);
 }
@@ -1406,47 +1444,20 @@ html[data-theme='light'] .app {
   overflow-wrap: anywhere;
 }
 .ask-necflow-reply {
-  display: grid;
-  gap: 8px;
   padding: 10px;
   border: 1px solid var(--line-strong);
   border-radius: 3px 10px 10px;
   background: var(--raised);
 }
 .ask-necflow-answer {
-  display: grid;
-  gap: 3px;
   margin: 0;
-  font-size: 13px;
-  line-height: 1.46;
-}
-.ask-necflow-reply .signal-chips {
-  margin-top: 0;
-}
-.ask-necflow-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 5px;
-}
-.ask-necflow-actions .subtle-button {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  min-height: 30px;
-  margin: 0;
-  padding-inline: 7px;
-  color: var(--accent-ink);
-  font-size: 11px;
+  font-size: 14px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
 }
 .ask-necflow-footer {
   padding: 10px 14px 12px;
   border-top: 1px solid var(--line);
-}
-.ask-necflow-footer p {
-  margin: 7px 0 0;
-  color: var(--secondary);
-  font-size: 11px;
-  line-height: 1.35;
 }
 .ask-necflow-composer {
   display: flex;

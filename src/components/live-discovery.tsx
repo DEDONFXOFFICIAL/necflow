@@ -21,7 +21,7 @@ import {
   type DirectoryPage,
   type GraveyardAsset,
   type GraveyardPage,
-  type PoolSignal,
+  type RadarPage,
 } from '../lib/market-types';
 import { DataStatus } from './market-analysis';
 import { buildScenario, getMigration, snapshots } from './migration-data';
@@ -30,14 +30,35 @@ import { TokenSearch } from './token-search';
 import { illustrativeTokens, TokenIcon } from './tokens';
 import { useMarket } from './use-market';
 import { WorkspaceLink } from './workspace-link';
+import { WorkspaceSelect } from './workspace-select';
+
+const directoryKinds = [
+  { value: 'meme', label: 'Meme tokens' },
+  { value: 'utility', label: 'Utility & other tokens' },
+  { value: 'all', label: 'All tokens' },
+] as const;
+
+const directorySorts = [
+  { value: 'cap', label: 'Market cap' },
+  { value: 'volume', label: '24h volume' },
+  { value: 'change', label: '24h change on this page' },
+] as const;
+
+const radarSorts = [
+  { value: 'trend', label: 'Trending' },
+  { value: 'volume', label: 'Volume on this page' },
+  { value: 'new', label: 'Newest on this page' },
+] as const;
+
+const graveyardLimits = graveyardCapLimits.map((value) => ({ value, label: `Below $${number.format(value)}` }));
 
 function Pager({
   page,
-  last,
+  hasNext,
   setPage,
 }: {
   page: number;
-  last: number;
+  hasNext: boolean;
   setPage: (value: number) => void;
 }) {
   return (
@@ -51,12 +72,12 @@ function Pager({
         <ChevronLeft size={16} />
       </button>
       <span>
-        {page} / {last}
+        Page {page}
       </span>
       <button
         type="button"
         aria-label="Next page"
-        disabled={page >= last}
+        disabled={!hasNext}
         onClick={() => setPage(page + 1)}
       >
         <ChevronRight size={16} />
@@ -66,7 +87,7 @@ function Pager({
 }
 
 export function TokenExplorer() {
-  const [kind, setKind] = useState('all');
+  const [kind, setKind] = useState('meme');
   const [sort, setSort] = useState('cap');
   const [page, setPage] = useState(1);
   const state = useMarket<DirectoryPage>({
@@ -85,51 +106,29 @@ export function TokenExplorer() {
         </span>
         <div>
           <h2>Solana market directory</h2>
-          <p>
-            {data
-              ? `${number.format(data.universe)} market listings · CoinGecko USD markets`
-              : 'CoinGecko USD markets'}
-          </p>
+          <p>CoinGecko USD markets</p>
         </div>
       </div>
       <div className="discovery-controls">
         <TokenSearch scope="discovery" />
-        <label className="catalog-sort">
-          Category{' '}
-          <select
-            aria-label="Filter market category"
-            value={kind}
-            onChange={(event) => {
-              setKind(event.target.value);
-              setPage(1);
-            }}
-          >
-            <option value="all">All assets</option>
-            <option value="sol">Solana</option>
-            <option value="tokens">Meme and utility tokens</option>
-          </select>
-        </label>
-        <label className="catalog-sort">
-          Sort{' '}
-          <select
-            aria-label="Sort market directory"
-            value={sort}
-            onChange={(event) => {
-              setSort(event.target.value);
-              setPage(1);
-            }}
-          >
-            <option value="cap">Market cap</option>
-            <option value="volume">24h volume</option>
-            <option value="change">24h change</option>
-          </select>
-        </label>
+        <WorkspaceSelect
+          label="Filter market category"
+          value={kind}
+          choices={directoryKinds}
+          onChange={(value) => { setKind(value); setPage(1); }}
+        />
+        <WorkspaceSelect
+          label="Sort market directory"
+          prefix="Sort"
+          value={sort}
+          choices={directorySorts}
+          onChange={(value) => { setSort(value); setPage(1); }}
+        />
       </div>
       {state.loading || state.error ? (
         <DataStatus {...state} />
       ) : data?.rows.length ? (
-        <>
-          <table className="catalog-table live-table">
+        <table className="catalog-table live-table">
             <thead>
               <tr>
                 <th scope="col">Asset</th>
@@ -156,7 +155,7 @@ export function TokenExplorer() {
                       <TokenIcon token={token} />
                       <span>
                         <strong>{token.symbol}</strong>
-                        <small>{token.name}</small>
+                        <small>{token.name}{kind === 'all' && (token.meme ? ' · Meme' : ' · Utility & other')}</small>
                       </span>
                       <ArrowUpRight size={14} />
                     </WorkspaceLink>
@@ -177,14 +176,15 @@ export function TokenExplorer() {
                 </tr>
               ))}
             </tbody>
-          </table>
-          <div className="workbench-footer">
-            <span>{number.format(data.total)} matching assets</span>
-            <Pager page={data.page} last={data.pages} setPage={setPage} />
-          </div>
-        </>
+        </table>
       ) : (
-        <DataStatus empty="No market listings match these filters." />
+        <DataStatus empty="No listings match this filter on this page." />
+      )}
+      {data && (
+        <div className="workbench-footer">
+          <span>{number.format(data.rows.length)} on this page</span>
+          <Pager page={data.page} hasNext={data.hasNext} setPage={setPage} />
+        </div>
       )}
     </section>
   );
@@ -288,7 +288,6 @@ function GraveyardDrawer({
           <h3>Where the community went</h3>
           <DemoBadge />
         </div>
-        <p>Simulated follow-on activity from the Timeline scenario.</p>
         <ul className="graveyard-drawer-destinations">
           {destinations.map(({ to }) => (
             <li key={to.id}>
@@ -363,15 +362,13 @@ export function Graveyard() {
             }}
           />
         </label>
-        <label className="catalog-sort">
-          Current cap{' '}
-          <select aria-label="Graveyard market cap limit" value={capLimit} onChange={(event) => {
-            setPage(1);
-            setCapLimit(Number(event.target.value));
-          }}>
-            {graveyardCapLimits.map((limit) => <option key={limit} value={limit}>Below {usd(limit, true)}</option>)}
-          </select>
-        </label>
+        <WorkspaceSelect
+          label="Graveyard market cap limit"
+          prefix="Current cap"
+          value={capLimit}
+          choices={graveyardLimits}
+          onChange={(value) => { setPage(1); setCapLimit(value); }}
+        />
         <button type="submit" className="subtle-button">
           Filter
         </button>
@@ -379,8 +376,7 @@ export function Graveyard() {
       {state.loading || state.error ? (
         <DataStatus {...state} />
       ) : data?.rows.length ? (
-        <>
-          <table className="catalog-table live-table graveyard-table">
+        <table className="catalog-table live-table graveyard-table">
             <caption className="sr-only">
               Solana tokens ranked by current market cap, lowest first
             </caption>
@@ -424,18 +420,18 @@ export function Graveyard() {
                 </tr>
               ))}
             </tbody>
-          </table>
-          <div className="workbench-footer">
-            <span>{number.format(data.total)} matching tokens</span>
-            <Pager page={data.page} last={data.pages} setPage={setPage} />
-          </div>
-        </>
+        </table>
       ) : (
-        <DataStatus empty="No tokens in the available market-cap histories meet both thresholds." />
+        <DataStatus empty="No tokens on this page met both market cap thresholds." />
+      )}
+      {data && (
+        <div className="workbench-footer">
+          <span>{number.format(data.historiesChecked)} histories checked on this page</span>
+          <Pager page={data.page} hasNext={data.hasNext} setPage={setPage} />
+        </div>
       )}
       <p className="research-note">
         CoinGecko supplies the USD market caps. Open a record to see the period its history covers.
-        {data && <> The screen checked {number.format(data.historiesChecked)} market-cap histories across {number.format(data.universe)} low-cap candidates.</>}
       </p>
       {selection && (
         <GraveyardDrawer token={selection} onClose={() => setSelection(null)} />
@@ -447,8 +443,8 @@ export function Graveyard() {
 export function MigrationRadar() {
   const [page, setPage] = useState(1);
   const [order, setOrder] = useState('trend');
-  const state = useMarket<PoolSignal[]>({ op: 'radar', page: String(page) });
-  const cards = [...(state.data ?? [])];
+  const state = useMarket<RadarPage>({ op: 'radar-page', page: String(page) });
+  const cards = [...(state.data?.rows ?? [])];
   if (order === 'volume')
     cards.sort((a, b) => (b.volume ?? -1) - (a.volume ?? -1));
   if (order === 'new')
@@ -481,18 +477,7 @@ export function MigrationRadar() {
             <h2>Trending destinations</h2>
             <p>Rankings from GeckoTerminal · 24h trading window</p>
           </div>
-          <label className="catalog-sort">
-            Sort{' '}
-            <select
-              aria-label="Sort trending pools"
-              value={order}
-              onChange={(event) => setOrder(event.target.value)}
-            >
-              <option value="trend">Trending</option>
-              <option value="volume">Volume</option>
-              <option value="new">Newest pools</option>
-            </select>
-          </label>
+          <WorkspaceSelect label="Sort trending pools" prefix="Sort" value={order} choices={radarSorts} onChange={setOrder} />
         </div>
         {state.loading || state.error ? (
           <DataStatus {...state} />
@@ -547,10 +532,12 @@ export function MigrationRadar() {
         ) : (
           <DataStatus empty="GeckoTerminal has no trending pools on this page." />
         )}
-        <div className="workbench-footer">
-          <span>Observed pool activity</span>
-          <Pager page={page} last={3} setPage={setPage} />
-        </div>
+        {state.data && (
+          <div className="workbench-footer">
+            <span>Observed pool activity</span>
+            <Pager page={state.data.page} hasNext={state.data.hasNext} setPage={setPage} />
+          </div>
+        )}
       </section>
     </>
   );

@@ -1,6 +1,6 @@
 'use client';
 
-import { Coins, LocateFixed, Minus, Plus } from 'lucide-react';
+import { LocateFixed, Minus, Plus } from 'lucide-react';
 import {
   useEffect,
   useLayoutEffect,
@@ -463,7 +463,7 @@ export function MigrationMap({
                 className="map-art"
                 viewBox={`0 0 ${sceneWidth} ${sceneHeight}`}
                 preserveAspectRatio="none"
-                aria-label="Simulated migration connections"
+                aria-label="Example migration connections"
               >
                 {links.map((link) => {
                   const { evidence, flows, amount, share, start, end } = link;
@@ -520,7 +520,7 @@ export function MigrationMap({
                           d={svgPath}
                           role="button"
                           tabIndex={0}
-                          aria-label={`${title}, ${evidenceName[evidence]}, simulated data: ${money.format(amount)}, ${percent.format(share)}`}
+                          aria-label={`${title}, ${evidenceName[evidence]}, ${money.format(amount)}, ${percent.format(share)}`}
                           onPointerEnter={(event) => {
                             if (event.pointerType === 'mouse')
                               show(
@@ -669,9 +669,6 @@ export function MigrationMap({
             role="tooltip"
             style={{ left: tip.x, top: tip.y }}
           >
-            <p className="technical-label">
-              <Coins size={12} aria-hidden="true" /> Simulated data
-            </p>
             <strong>{tip.title}</strong>
             <div className="map-tooltip-values">
               <span>{money.format(tipAmount)}</span>
@@ -696,8 +693,7 @@ export function MigrationMap({
             )}
             {tip.evidence === 'transfer' && (
               <small>
-                Transfer observed in the simulation. The original funding source
-                is unverified.
+                The transfer’s funding source is unknown.
               </small>
             )}
             {tip.lines.some(({ to }) => to.group === 'unresolved') && (

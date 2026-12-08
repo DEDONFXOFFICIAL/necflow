@@ -15,7 +15,7 @@ import {
   type MarketAsset,
   type PoolActivity,
   type PoolSwap,
-  type PoolSignal,
+  type RadarPage,
   type TokenProfile,
 } from './market-types';
 
@@ -383,6 +383,12 @@ const discoveryExclusions = unstable_cache(async () => {
   return [...new Set([...stableIds, ...stable, ...tokenized])];
 }, ['discovery-exclusions-v1'], { revalidate: 86_400 });
 
+const memeCatalog = unstable_cache(
+  () => categoryIds('solana-meme-coins'),
+  ['solana-meme-catalog-v1'],
+  { revalidate: 86_400 },
+);
+
 function isTokenizedAsset(categories?: string[]) {
   return categories?.some((category) =>
     /tokenized[- ](?:assets|products|stocks?|securit|treasur|commodit|exchange.traded|etfs?)/i.test(category),
@@ -401,28 +407,21 @@ function readMarketRow(asset: Asset, row: MarketRow): MarketAsset {
   };
 }
 
-const directory = unstable_cache(
-  async () => {
-    const [listed, excluded] = await Promise.all([index(), discoveryExclusions()]);
-    const excludedIds = new Set(excluded);
-    const assets = new Map(listed.filter(({ id }) => !excludedIds.has(id)).map((asset) => [asset.id, asset]));
-    const rows = new Map<string, MarketAsset>();
-    for (let page = 1; page <= 5 && rows.size < 500; page++) {
-      const fetched = await upstream<MarketRow[]>(
-        `/coins/markets?vs_currency=usd&category=solana-ecosystem&order=market_cap_desc&per_page=250&page=${page}`,
-      );
-      for (const row of fetched) {
-        const asset = assets.get(row.id);
-        if (!asset || rows.has(row.id)) continue;
-        rows.set(row.id, readMarketRow(asset, row));
-        if (rows.size === 500) break;
-      }
-      if (fetched.length < 250) break;
+const directoryPageSize = 24;
+
+const directoryPage = unstable_cache(
+  (category: string, order: string, page: number, ids: string) => {
+    const params = new URLSearchParams({
+      vs_currency: 'usd', category, order, page: String(page), per_page: String(directoryPageSize),
+    });
+    if (ids) {
+      params.delete('category');
+      params.set('ids', ids);
     }
-    return [...rows.values()];
+    return upstream<MarketRow[]>('/coins/markets?' + params);
   },
-  ['solana-discovery-directory-v2'],
-  { revalidate: 900 },
+  ['solana-market-page-v1'],
+  { revalidate: 300 },
 );
 
 type OnchainSearchAsset = Asset & { coinId?: string | null; tokenized?: boolean };
@@ -869,29 +868,34 @@ export async function getDirectory(
   order: string,
   page: number,
 ): Promise<DirectoryPage> {
-  const catalog = await directory();
-  const rows = catalog.filter(
-    (row) =>
-      (filter === 'all' || row.kind === filter) &&
-      (!query ||
-        `${row.name} ${row.symbol} ${row.address ?? ''}`
-          .toLowerCase()
-          .includes(query.toLowerCase())),
-  );
-  if (order === 'volume')
-    rows.sort((a, b) => (b.volume ?? -1) - (a.volume ?? -1));
-  if (order === 'change')
-    rows.sort((a, b) => (b.change ?? -Infinity) - (a.change ?? -Infinity));
-  const limit = 24;
-  const pages = Math.max(1, Math.ceil(rows.length / limit));
-  const current = Math.min(page, pages);
-  return {
-    rows: rows.slice((current - 1) * limit, current * limit),
-    page: current,
-    pages,
-    total: rows.length,
-    universe: catalog.length,
-  };
+  const category = filter === 'meme' ? 'solana-meme-coins' : 'solana-ecosystem';
+  const sourceOrder = order === 'volume' ? 'volume_desc' : 'market_cap_desc';
+  const filtered = Boolean(query) || filter === 'sol';
+  const needsMemeCatalog = filter === 'all' || filter === 'utility' || (filter === 'meme' && filtered);
+  const [listed, exclusions, memeIds, market] = await Promise.all([
+    index(),
+    discoveryExclusions(),
+    needsMemeCatalog ? memeCatalog() : [],
+    filtered ? null : directoryPage(category, sourceOrder, page, ''),
+  ]);
+  const excluded = new Set(exclusions);
+  const memes = new Set(memeIds);
+  const match = query.toLowerCase();
+  const assets = new Map(listed.filter((asset) =>
+    !excluded.has(asset.id) &&
+    (filter === 'utility' ? !memes.has(asset.id)
+      : filter === 'sol' || filter === 'tokens' ? asset.kind === filter
+      : filter !== 'meme' || !match || memes.has(asset.id)) &&
+    (!match || `${asset.name} ${asset.symbol} ${asset.address ?? ''}`.toLowerCase().includes(match)),
+  ).map((asset) => [asset.id, asset]));
+  const ids = market ? '' : [...assets.keys()].slice((page - 1) * directoryPageSize, page * directoryPageSize).join(',');
+  const fetched = market ?? (ids ? await directoryPage(category, sourceOrder, 1, ids) : []);
+  const rows = fetched.flatMap((row) => {
+    const asset = assets.get(row.id);
+    return asset ? [{ ...readMarketRow(asset, row), meme: filter === 'meme' || memes.has(row.id) }] : [];
+  });
+  if (order === 'change') rows.sort((a, b) => (b.change ?? -Infinity) - (a.change ?? -Infinity));
+  return { rows, page, hasNext: filtered ? assets.size > page * directoryPageSize : fetched.length === directoryPageSize };
 }
 
 const graveyardCandidates = unstable_cache(async () => {
@@ -899,12 +903,15 @@ const graveyardCandidates = unstable_cache(async () => {
   const excludedIds = new Set(excluded);
   const eligible = new Map(listed.filter(({ id, kind }) => kind === 'tokens' && !excludedIds.has(id)).map((asset) => [asset.id, asset]));
   const candidates = new Map<string, MarketAsset & { cap: number; priority: number }>();
-  for (let page = 1; page <= 12; page++) {
+  const seen = new Set<string>();
+  for (let page = 1; ; page++) {
     const rows = await upstream<MarketRow[]>(
       `/coins/markets?vs_currency=usd&category=solana-ecosystem&order=market_cap_asc&per_page=250&page=${page}`,
     );
     let reachedLimit = false;
+    const before = seen.size;
     for (const row of rows) {
+      seen.add(row.id);
       const cap = numeric(row.market_cap);
       if (cap === null || cap <= 0) continue;
       if (cap >= graveyardCapLimits[0]) {
@@ -921,10 +928,10 @@ const graveyardCandidates = unstable_cache(async () => {
         : 0;
       candidates.set(row.id, { ...market, cap, priority });
     }
-    if (reachedLimit || rows.length < 250) break;
+    if (reachedLimit || rows.length < 250 || seen.size === before) break;
   }
   return [...candidates.values()].sort((a, b) => b.priority - a.priority || a.cap - b.cap);
-}, ['solana-low-cap-candidates-v2'], { revalidate: 3_600 });
+}, ['solana-low-cap-candidates-v3'], { revalidate: 3_600 });
 
 const graveyardHistory = unstable_cache(async (id: string, full: boolean) => {
   const path = `/coins/${encodeURIComponent(id)}/market_chart?vs_currency=usd&interval=daily&days=`;
@@ -970,7 +977,8 @@ export async function getGraveyard(
   const candidates = catalog.filter((row) =>
     row.cap < capLimit && `${row.name} ${row.symbol} ${row.address ?? ''}`.toLowerCase().includes(search),
   );
-  const batch = candidates.slice(0, 14);
+  const batchSize = 14;
+  const batch = candidates.slice((page - 1) * batchSize, page * batchSize);
   const checks = await Promise.allSettled(batch.map(async ({ priority: _, ...row }) => ({
     row, history: await graveyardHistory(row.id, pro()),
   })));
@@ -992,15 +1000,10 @@ export async function getGraveyard(
     if (failure.status === 'rejected') throw failure.reason;
   }
   rows.sort((a, b) => a.cap - b.cap || b.peakCap - a.peakCap || a.id.localeCompare(b.id));
-  const limit = 12;
-  const pages = Math.max(1, Math.ceil(rows.length / limit));
-  const current = Math.min(page, pages);
   return {
-    rows: rows.slice((current - 1) * limit, current * limit),
-    page: current,
-    pages,
-    total: rows.length,
-    universe: candidates.length,
+    rows,
+    page,
+    hasNext: page * batchSize < candidates.length,
     historiesChecked,
   };
 }
@@ -1050,14 +1053,14 @@ export const getLandingTokens = unstable_cache(
 );
 
 export const getRadar = unstable_cache(
-  async (page: number): Promise<PoolSignal[]> => {
+  async (page: number): Promise<RadarPage> => {
     const result = await upstream<{ data: Pool[]; included?: Included[] }>(
       `/onchain/networks/solana/trending_pools?include=base_token,dex&page=${page}`,
     );
     const included = new Map(
       result.included?.map((entry) => [entry.id, entry.attributes]),
     );
-    return result.data.flatMap(({ id, attributes: pool, relationships }) => {
+    const rows = result.data.flatMap(({ id, attributes: pool, relationships }) => {
       const info = included.get(relationships?.base_token?.data?.id ?? '');
       const address =
         info?.address ?? relationships?.base_token?.data?.id.split('_').at(-1);
@@ -1081,7 +1084,8 @@ export const getRadar = unstable_cache(
         },
       ];
     });
+    return { rows, page, hasNext: result.data.length === 20 };
   },
-  ['solana-trending-pools-v1'],
+  ['solana-trending-pools-v2'],
   { revalidate: 240 },
 );

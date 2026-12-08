@@ -100,7 +100,7 @@ function FollowFlows({
         </span>
         <div>
           <h2>Follow the flow</h2>
-          <p>Share of simulated sale proceeds</p>
+          <p>Share of example sale proceeds</p>
         </div>
       </div>
       {destinations.length ? (
@@ -127,12 +127,12 @@ function FollowFlows({
                 >
                   <TokenIcon token={destination} />
                   <strong>{destination.symbol}</strong>
-                  <span title="Share of simulated sale proceeds">
+                  <span>
                     {percent.format(share)}
                   </span>
                 </WorkspaceLink>
                 <meter
-                  aria-label={`${destination.symbol} share of simulated sale proceeds`}
+                  aria-label={`${destination.symbol} share of example sale proceeds`}
                   min={0}
                   max={1}
                   value={share}
@@ -195,7 +195,7 @@ function FollowFlows({
                   {route.fromSymbol} <ArrowRight size={13} aria-hidden="true" />{' '}
                   {route.toSymbol}
                 </WorkspaceLink>
-                <span>Simulated route · {route.exampleDate}</span>
+                <span>Example route · {route.exampleDate}</span>
                 <button
                   type="button"
                   className="subtle-button"
@@ -395,7 +395,7 @@ export function MigrationEvidence({
           {rows.length ? (
             <table className="analytics-table">
               <caption className="sr-only">
-                Simulated data for {views[view].label.toLowerCase()}
+                Example {views[view].label.toLowerCase()} routes
               </caption>
               <thead>
                 <tr>

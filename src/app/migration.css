@@ -32,7 +32,7 @@
   border-radius: 9px;
   background: var(--raised);
 }
-.history-controls button,
+.history-controls > button,
 .map-zoom button {
   display: grid;
   place-items: center;
@@ -48,37 +48,21 @@
     color 0.2s var(--ease),
     scale 0.17s var(--ease);
 }
-.history-controls button:disabled,
+.history-controls > button:disabled,
 .map-zoom button:disabled {
   color: var(--muted);
   opacity: 0.42;
   cursor: default;
 }
-.history-controls button:active:not(:disabled),
+.history-controls > button:active:not(:disabled),
 .map-zoom button:active:not(:disabled) {
   scale: 0.94;
 }
-.history-controls select {
+.history-controls .workspace-select-trigger {
   min-height: 33px;
-  padding: 0 3px;
-  border: 0;
-  border-radius: 5px;
-  background: transparent;
-  color: var(--text);
-  font:
-    620 12px 'Inter Variable',
-    system-ui,
-    sans-serif;
-  cursor: pointer;
-}
-.history-controls select option {
+  padding-inline: 7px;
+  border-color: transparent;
   background: var(--surface-solid);
-}
-.history-controls > span {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  color: var(--muted);
 }
 
 .map-example {
@@ -488,9 +472,6 @@
   grid-template-columns: minmax(0, 1.28fr) minmax(0, 1fr);
   gap: 20px;
   padding: 14px 20px 12px;
-}
-.migration-figures .map-example {
-  margin-bottom: 5px;
 }
 .migration-metrics {
   display: grid;

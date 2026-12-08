@@ -7,25 +7,16 @@ import {
   Route,
 } from 'lucide-react';
 import { defaultToken, workspaceUrl } from '../lib/market-types';
-import { askSuggestions } from './ask-necflow-data';
-import {
-  ConfidenceLabel,
-  DemoBadge,
-  EvidenceChips,
-  EvidenceTag,
-} from './signals';
 import { TokenSearch } from './token-search';
 
 const steps = [
   { Icon: ClipboardPaste, text: 'Paste a token.' },
-  { Icon: Route, text: 'See where holders and sellers went.' },
+  { Icon: Route, text: 'Explore where capital might flow.' },
   {
     Icon: BookmarkPlus,
     text: 'Follow the destination or add it to your watchlist.',
   },
 ];
-
-const sampleReply = askSuggestions['migration-timeline'][0];
 
 export function LandingSections() {
   return (
@@ -53,7 +44,7 @@ export function LandingSections() {
       <section className="landing-section" aria-labelledby="landing-preview-title">
         <header>
           <h2 id="landing-preview-title">See it before you open it</h2>
-          <p>Two sample views show what you can explore in the workspace.</p>
+          <p>Demo previews of the Timeline and Market read.</p>
         </header>
         <div className="landing-previews">
           <Link
@@ -82,7 +73,6 @@ export function LandingSections() {
               </li>
             </ol>
             <div className="landing-preview-note">
-              <DemoBadge />
               <p>Later buys show follow-on activity.</p>
             </div>
           </Link>
@@ -109,7 +99,6 @@ export function LandingSections() {
               </div>
             </dl>
             <div className="landing-preview-note">
-              <span className="signal-pill">Sample data</span>
               <p>The daily bounce came within a weaker week.</p>
             </div>
           </Link>
@@ -123,24 +112,13 @@ export function LandingSections() {
         <header>
           <h2 id="landing-ask-title">Ask NecFlow</h2>
           <p>
-            Ask about the view you’re on and see what evidence supports the
-            reply.
+            Start with a question about the token or research view you’re on.
           </p>
         </header>
         <div className="ask-necflow-turn">
-          <p className="ask-necflow-question">{sampleReply.prompt}</p>
+          <p className="ask-necflow-question">Where did the sellers go?</p>
           <article className="ask-necflow-reply" aria-label="Sample NecFlow reply">
-            <p className="ask-necflow-answer">
-              {sampleReply.answer.map((line) => (
-                <span key={line}>{line}</span>
-              ))}
-            </p>
-            <EvidenceChips sources={sampleReply.sources} />
-            <div className="signal-labels">
-              <span className="signal-pill">Sample reply</span>
-              <ConfidenceLabel level={sampleReply.confidence} />
-              <EvidenceTag status={sampleReply.evidence} />
-            </div>
+            <p className="ask-necflow-answer">The Timeline walks you through an example. To follow a real sale, I’d look for the transaction that received the proceeds.</p>
           </article>
         </div>
       </section>

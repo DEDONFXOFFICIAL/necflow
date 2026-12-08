@@ -1,7 +1,6 @@
 'use client';
 
-import Link from 'next/link';
-import { ArrowUp, ArrowUpRight, MessageCircle, X } from 'lucide-react';
+import { ArrowUp, X } from 'lucide-react';
 import {
   useEffect,
   useRef,
@@ -11,23 +10,18 @@ import {
 } from 'react';
 import { getMediaQuery } from '../lib/browser-media';
 import { ChatLauncher } from './chat-launcher';
-import { workspaceUrl, type Section } from '../lib/market-types';
+import { workspaceUrl, type Section, type TokenProfile } from '../lib/market-types';
 import {
-  askSectionLabels,
   askSuggestions,
   getAskReply,
+  readAskQuestion,
+  type AskTopic,
 } from './ask-necflow-data';
-import {
-  ConfidenceLabel,
-  EvidenceChips,
-  EvidenceTag,
-} from './signals';
-import { TokenIcon, type Token } from './tokens';
-import { scrollToWorkspaceStart } from './workspace-link';
 
 const mobileWidth = 850;
 const mobileQuery = `(max-width: ${mobileWidth}px)`;
-const noQuestions: string[] = [];
+type Turn = { question: string; topic?: AskTopic; reply?: string };
+const noTurns: readonly Turn[] = [];
 
 function subscribeMobile(update: () => void) {
   const query = getMediaQuery(mobileQuery);
@@ -45,30 +39,29 @@ function isMobile() {
 
 function AskConversation({
   section,
-  tokenRef,
-  questions,
+  turns,
   onAsk,
-  onAction,
 }: {
   section: Section;
-  tokenRef: string;
-  questions: readonly string[];
+  turns: readonly Turn[];
   onAsk: (question: string) => void;
-  onAction: (view: Section) => void;
 }) {
   const [draft, setDraft] = useState('');
   const log = useRef<HTMLDivElement>(null);
+  const input = useRef<HTMLInputElement>(null);
+  const pending = turns.length > 0 && turns.at(-1)?.reply === undefined;
 
   useEffect(() => {
     const list = log.current;
     if (list) list.scrollTop = list.scrollHeight;
-  }, [questions]);
+  }, [turns]);
 
   function ask(question: string) {
     const value = question.trim();
-    if (!value) return;
+    if (!value || pending) return;
     onAsk(value);
     setDraft('');
+    input.current?.focus({ preventScroll: true });
   }
 
   function submit(event: FormEvent<HTMLFormElement>) {
@@ -79,62 +72,35 @@ function AskConversation({
   return (
     <>
       <div
-        className="ask-necflow-prompts"
-        aria-label="Suggested prompts"
-        role="group"
-      >
-        {askSuggestions[section].map(({ prompt }) => (
-          <button key={prompt} type="button" onClick={() => ask(prompt)}>
-            {prompt}
-          </button>
-        ))}
-      </div>
-      <div
         className="ask-necflow-log"
         ref={log}
         role="log"
         aria-label="Ask NecFlow conversation"
-        tabIndex={questions.length ? 0 : undefined}
+        tabIndex={turns.length ? 0 : undefined}
       >
-        {questions.map((question, index) => {
-          const reply = getAskReply(section, question);
-          return (
-            <div className="ask-necflow-turn" key={index}>
-              <p className="ask-necflow-question">{question}</p>
-              <article className="ask-necflow-reply" aria-label="NecFlow reply">
-                <p className="ask-necflow-answer">
-                  <span>{reply.answer[0]}</span>
-                  <span>{reply.answer[1]}</span>
-                </p>
-                <EvidenceChips sources={reply.sources} />
-                <div className="signal-labels">
-                  <span className="signal-pill">Preset reply</span>
-                  <ConfidenceLabel level={reply.confidence} />
-                  <EvidenceTag status={reply.evidence} />
-                </div>
-                <div className="ask-necflow-actions">
-                  {reply.actions.map((view) => (
-                    <Link
-                      key={view}
-                      href={workspaceUrl(view, tokenRef)}
-                      prefetch={false}
-                      scroll={false}
-                      onNavigate={() => onAction(view)}
-                      className="subtle-button"
-                    >
-                      Open {askSectionLabels[view]}{' '}
-                      <ArrowUpRight size={13} aria-hidden="true" />
-                    </Link>
-                  ))}
-                </div>
-              </article>
+        {!turns.length && (
+          <div className="ask-necflow-start">
+            <p>What are you looking into?</p>
+            <div className="ask-necflow-prompts" aria-label="Suggested questions" role="group">
+              {askSuggestions[section].map((question) => (
+                <button key={question} type="button" onClick={() => ask(question)}>{question}</button>
+              ))}
             </div>
-          );
-        })}
+          </div>
+        )}
+        {turns.map(({ question, reply }, index) => (
+          <div className="ask-necflow-turn" key={index}>
+            <p className="ask-necflow-question">{question}</p>
+            <article className="ask-necflow-reply" aria-label="NecFlow reply">
+              <p className="ask-necflow-answer">{reply ?? 'Checking that for you…'}</p>
+            </article>
+          </div>
+        ))}
       </div>
       <footer className="ask-necflow-footer">
         <form className="ask-necflow-composer" onSubmit={submit}>
           <input
+            ref={input}
             aria-label="Ask about this view"
             placeholder="Ask about this view…"
             value={draft}
@@ -144,12 +110,11 @@ function AskConversation({
           <button
             type="submit"
             aria-label="Send question"
-            disabled={!draft.trim()}
+            disabled={pending || !draft.trim()}
           >
             <ArrowUp size={17} aria-hidden="true" />
           </button>
         </form>
-        <p>Analysis only. Trades need your wallet confirmation.</p>
       </footer>
     </>
   );
@@ -166,17 +131,19 @@ export function AskNecFlow({
 }: {
   open: boolean;
   section: Section;
-  token?: Token;
+  token?: TokenProfile;
   tokenRef: string;
   launcher: React.RefObject<HTMLButtonElement | null>;
   onOpen: () => void;
   onClose: (restoreDesktopFocus: boolean) => void;
 }) {
   const mobile = useSyncExternalStore(subscribeMobile, isMobile, () => false);
-  const [conversations, setConversations] = useState<Record<string, string[]>>(
+  const [conversations, setConversations] = useState<Record<string, readonly Turn[]>>(
     {},
   );
   const context = workspaceUrl(section, tokenRef);
+  const turns = conversations[context] ?? noTurns;
+  const sending = useRef(new Set<string>());
   const sheet = useRef<HTMLDialogElement>(null);
   const closeButton = useRef<HTMLButtonElement>(null);
 
@@ -195,13 +162,31 @@ export function AskNecFlow({
     else onClose(true);
   }
 
+  async function ask(question: string) {
+    if (sending.current.has(context)) return;
+    sending.current.add(context);
+    const previous = turns.reduce<AskTopic | undefined>((topic, turn) => turn.topic ?? topic, undefined);
+    const { topic, followUp } = readAskQuestion(question, section, previous);
+    const turn = { question, topic };
+    setConversations((current) => ({ ...current, [context]: [...(current[context] ?? noTurns), turn] }));
+    let reply;
+    try {
+      reply = await getAskReply({ section, tokenRef, token, question, topic, followUp });
+    } catch {
+      reply = 'I couldn’t pull those figures right now. Try asking again in a moment.';
+    } finally {
+      sending.current.delete(context);
+    }
+    setConversations((current) => ({
+      ...current,
+      [context]: (current[context] ?? noTurns).map((item) => item === turn ? { ...turn, reply } : item),
+    }));
+  }
+
   const content = (
     <>
       <header className="ask-necflow-heading">
         <div className="ask-necflow-heading-row">
-          <span className="panel-icon">
-            <MessageCircle size={17} aria-hidden="true" />
-          </span>
           <h2 id="ask-necflow-title">Ask NecFlow</h2>
           <button
             ref={closeButton}
@@ -213,31 +198,12 @@ export function AskNecFlow({
             <X size={17} aria-hidden="true" />
           </button>
         </div>
-        <div className="ask-necflow-context" aria-label="Current token and tab">
-          {token && <TokenIcon token={token} />}
-          <strong title={token?.name ?? tokenRef}>
-            {token?.symbol ?? tokenRef}
-          </strong>
-          <span>{askSectionLabels[section]}</span>
-        </div>
       </header>
       <AskConversation
         key={context}
         section={section}
-        tokenRef={tokenRef}
-        questions={conversations[context] ?? noQuestions}
-        onAsk={(question) =>
-          setConversations((previous) => ({
-            ...previous,
-            [context]: [...(previous[context] ?? noQuestions), question],
-          }))
-        }
-        onAction={(view) => {
-          scrollToWorkspaceStart();
-          if (mobile) close();
-          else if (view !== section)
-            closeButton.current?.focus({ preventScroll: true });
-        }}
+        turns={turns}
+        onAsk={(question) => void ask(question)}
       />
     </>
   );

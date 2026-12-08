@@ -21,9 +21,9 @@ const read = (data: unknown, seconds = 180) =>
     },
   });
 
-function pageNumber(value: string | null, max: number) {
+function pageNumber(value: string | null) {
   const number = Number(value ?? '1');
-  if (!Number.isInteger(number) || number < 1 || number > max)
+  if (!Number.isSafeInteger(number) || number < 1)
     throw new MarketProblem(400, 'Invalid page.');
   return number;
 }
@@ -45,7 +45,7 @@ export async function GET(request: Request) {
       const filter = params.get('kind') ?? 'all';
       const order = params.get('sort') ?? 'cap';
       if (
-        !['all', 'sol', 'tokens'].includes(filter) ||
+        !['all', 'sol', 'tokens', 'meme', 'utility'].includes(filter) ||
         !['cap', 'volume', 'change'].includes(order)
       )
         throw new MarketProblem(400, 'Invalid market filter.');
@@ -54,19 +54,21 @@ export async function GET(request: Request) {
           query,
           filter,
           order,
-          pageNumber(params.get('page'), 25),
+          pageNumber(params.get('page')),
         ),
         300,
       );
     }
-    if (operation === 'radar')
-      return read(await getRadar(pageNumber(params.get('page'), 3)), 180);
+    if (operation === 'radar' || operation === 'radar-page') {
+      const radar = await getRadar(pageNumber(params.get('page')));
+      return read(operation === 'radar' ? radar.rows : radar, 180);
+    }
     if (operation === 'graveyard') {
       const requested = Number(params.get('cap') ?? graveyardCapLimits[0]);
       const limit = graveyardCapLimits.find((cap) => cap === requested);
       if (limit === undefined) throw new MarketProblem(400, 'Invalid market cap limit.');
       return read(
-        await getGraveyard(query, pageNumber(params.get('page'), 25), limit),
+        await getGraveyard(query, pageNumber(params.get('page')), limit),
         300,
       );
     }

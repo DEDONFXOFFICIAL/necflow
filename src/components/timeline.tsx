@@ -1,7 +1,6 @@
 'use client';
 
 import {
-  CalendarDays,
   ChevronLeft,
   ChevronRight,
   CircleHelp,
@@ -14,6 +13,9 @@ import { money, percent, snapshots, type Migration } from './migration-data';
 import { MigrationMap, type FlowFilter } from './migration-map';
 import { stages } from './migration-projection';
 import type { Token } from './tokens';
+import { WorkspaceSelect } from './workspace-select';
+
+const snapshotChoices = snapshots.map(({ label }, value) => ({ label, value }));
 
 const filters = [
   { id: 'all', label: 'All flows', short: 'All' },
@@ -95,7 +97,7 @@ export function Timeline({
             <div
               className="history-controls snapshot-controls"
               role="group"
-              aria-label="Simulation snapshots"
+              aria-label="Timeline snapshots"
             >
               <button
                 type="button"
@@ -105,20 +107,7 @@ export function Timeline({
               >
                 <ChevronLeft size={17} />
               </button>
-              <span>
-                <CalendarDays size={14} aria-hidden="true" />
-                <select
-                  aria-label="Historical snapshot"
-                  value={snapshot}
-                  onChange={(event) => setSnapshot(Number(event.target.value))}
-                >
-                  {snapshots.map(({ label }, index) => (
-                    <option value={index} key={label}>
-                      {label}
-                    </option>
-                  ))}
-                </select>
-              </span>
+              <WorkspaceSelect label="Timeline snapshot" value={snapshot} choices={snapshotChoices} onChange={setSnapshot} />
               <button
                 type="button"
                 aria-label="Newer snapshot"
@@ -192,7 +181,6 @@ export function Timeline({
                 Select a token to open its workspace. Groups expand to show
                 their tokens.
               </p>
-              <p>The pathways and amounts in this timeline are simulated.</p>
             </div>
             <button
               ref={fullscreenButton}
@@ -225,7 +213,7 @@ export function Timeline({
         <span>
           <i /> Venue transfers
         </span>
-        <span className="map-example">Simulated data</span>
+        <span className="map-example">Demo</span>
         <span className="map-help">
           <span className="desktop-map-help">
             Select a group to expand · Zoom to pan
@@ -238,10 +226,9 @@ export function Timeline({
 
       <div
         className="migration-summary"
-        aria-label={`Simulated migration for ${token.symbol}`}
+        aria-label={`Example migration for ${token.symbol}`}
       >
         <div className="migration-figures">
-          <p className="map-example">Simulated data</p>
           <dl className="migration-metrics">
             <div>
               <dt>Attributed inflow</dt>
@@ -258,7 +245,7 @@ export function Timeline({
           </dl>
         </div>
         <div className="migration-allocation">
-          <p>Simulated proceeds allocation</p>
+          <p>Where the proceeds went</p>
           <div className="allocation-bar" aria-hidden="true">
             {portions.map(({ label, amount }) => (
               <i key={label} style={{ flexGrow: amount }} />
@@ -281,10 +268,6 @@ export function Timeline({
         <p>{money.format(assigned)} went to named destinations. Sellers kept {money.format(data.retained)} in their balances. The model has no destination for the remaining {money.format(data.unresolved)}.</p>
         <p>The model records another {money.format(data.communityBuys)} in later buys. Linking those buys to the first sale would require matching transactions.</p>
       </div>
-      <p className="migration-note">
-        Amounts and pathways are simulated. Subsequent purchases and venue
-        transfers have an unverified funding source.
-      </p>
       <p className="sr-only" role="status">
         Exploring {token.symbol} on {snapshots[snapshot].label}.{' '}
         {data.origins.length} incoming routes, {data.destinations.length} first

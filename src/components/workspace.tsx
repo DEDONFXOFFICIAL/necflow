@@ -393,7 +393,7 @@ function Workspace({
   const currentDiscovery = discovery.find(({ id }) => id === section);
   const knownToken = knownProfiles.get(tokenRef);
   const profile = useMarket<TokenProfile>(
-    currentDiscovery && (!askOpen || knownToken)
+    currentDiscovery
       ? null
       : { op: 'token', token: tokenRef },
   );
