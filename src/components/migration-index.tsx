@@ -188,7 +188,7 @@ export function MigrationIndex({ token }: { token: TokenProfile }) {
   const [hours, setHours] = useState<MigrationWindow>(1);
   const state = useMarket<MigrationIndexReading | null>(
     token.address ? { op: 'migration-index', token: token.address, hours: String(hours) } : null,
-    migrationRefreshSeconds * 1000,
+    (hours === 12 ? 60 : migrationRefreshSeconds) * 1000,
   );
 
   return (

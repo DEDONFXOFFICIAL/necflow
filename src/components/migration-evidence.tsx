@@ -139,6 +139,8 @@ export function MigrationEvidence({ token, state }: { token: Token; state: Evide
   const buy = view === 'Inflow';
   const routes = (buy ? trace?.origins : trace?.destinations) ?? [];
   const review = reviewRoutes(routes);
+  const leadingSource = groupedRoutes(trace?.origins ?? [])[0];
+  const leadingDestination = groupedRoutes(trace?.destinations ?? [])[0];
   const reason = state.error ?? trace?.reason ?? 'This token has no Solana mint address for tracing.';
   return <>
     <section className="research-panel">
@@ -164,6 +166,11 @@ export function MigrationEvidence({ token, state }: { token: Token; state: Evide
     <section className="research-panel migration-read">
       <div className="research-heading"><div><h2>What this means</h2><p>How the pool sample and wallet review fit together</p></div>
       </div>
+      {leadingSource && leadingDestination && <p className="migration-narrative">
+        {leadingSource.group === leadingDestination.group
+          ? `${leadingSource.label} led the reviewed buy and sell sides by value. The records cover separate trades on each side.`
+          : `${leadingSource.label} led the reviewed buy side. Sell value was most concentrated in ${leadingDestination.label.toLowerCase()}.`}
+      </p>}
       {trace?.pool ? <div className="migration-read-grid">
         {(['buy', 'sell'] as const).map(side => {
           const sample = side === 'buy' ? trace.buys : trace.sells;
@@ -172,7 +179,6 @@ export function MigrationEvidence({ token, state }: { token: Token; state: Evide
           return <div className="migration-read-block" key={side}>
             <h3>{side === 'buy' ? 'Inflow review' : 'Outflow review'}</h3>
             {sample.matched ? <>
-              <p>{describeTrace(trace, side, token.symbol)}</p>
               <details className="analytics-details">
                 <summary>How the dollar amounts add up</summary>
                 <dl className="community-metrics-values">

@@ -934,7 +934,7 @@ const pressurePool = unstable_cache(async (address: string) => {
   return { pool: data, asOf: Date.now() };
 }, ['solana-pressure-pool'], { revalidate: pro() ? 30 : 60 });
 
-export async function getMigrationIndex(address: string, hours: MigrationWindow): Promise<MigrationIndexReading | null> {
+async function readMigrationIndex(address: string, hours: MigrationWindow): Promise<MigrationIndexReading | null> {
   const pools = await getPricePools(address).catch((error: unknown) => {
     if (isMissing(error)) return [];
     throw error;
@@ -972,7 +972,9 @@ export async function getMigrationIndex(address: string, hours: MigrationWindow)
   const coversBoundary = () => [...swaps.values()].some(swap => swap.timestamp <= boundary);
   let last = first;
   const visited = new Set<string>();
-  for (let page = 1; page < 3 && pro(); page++) {
+  const pageLimit = hours === 12 ? 18 : 3;
+  const deadline = Date.now() + 8_000;
+  for (let page = 1; page < pageLimit && pro() && Date.now() < deadline; page++) {
     const cursor = last.cursor;
     if (!cursor || visited.has(cursor) || coversBoundary()) break;
     visited.add(cursor);
@@ -983,7 +985,16 @@ export async function getMigrationIndex(address: string, hours: MigrationWindow)
   }
   const reading = summarizeMigrationSwaps([...swaps.values()], hours, asOf);
   return reading ? { ...reading, ...poolRef, truncated: last.mayHaveMore && !coversBoundary() } : null;
+}
 
+const pressureTwelveHours = unstable_cache(
+  (address: string) => readMigrationIndex(address, 12),
+  ['solana-pressure-twelve-hours'],
+  { revalidate: 120 },
+);
+
+export function getMigrationIndex(address: string, hours: MigrationWindow) {
+  return hours === 12 ? pressureTwelveHours(address) : readMigrationIndex(address, hours);
 }
 
 const getPoolCloses = unstable_cache(

@@ -98,7 +98,7 @@ export async function GET(request: Request) {
         const hours = migrationWindows.find(window => String(window) === requested);
         if (!hours) throw new MarketProblem(400, 'Choose a 1, 6, 12, or 24 hour window.');
         return read(await getMigrationIndex(ref, hours), migrationRefreshSeconds, {
-          'Cache-Control': `public, max-age=0, s-maxage=${migrationRefreshSeconds / 3}`,
+          'Cache-Control': `public, max-age=0, s-maxage=${hours === 12 ? 30 : migrationRefreshSeconds / 3}`,
         });
       }
       return read(await getPoolActivity(ref), 180);
