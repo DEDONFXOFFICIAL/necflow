@@ -16,6 +16,8 @@ This log covers NecFlow work from December 1, 2026, the Long Tail hackathon star
 - Added the NecTrader entry-cohort comparison and optional exit-cost fields for Jupiter quotes.
 - Moved the Nec AI conversation, launcher, reply logic, and styles into `src/agent`.
 - Restored a single 15-minute window on the website’s Migration Index.
+- Added NecTrader main-pool rotation alerts, anonymous portfolio overlap, and historical price-and-volume comparisons against Graveyard tokens and active listings using CoinGecko.
+- Added Jupiter exit-capacity quotes, confirmed output from signed sales, and on-device Decision Replay with seven-day CoinGecko price comparisons.
 
 ## 2026-12-08
 

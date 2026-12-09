@@ -49,6 +49,13 @@ Set `JUPITER_API_KEY` to use a Jupiter API key and `SOLANA_RPC_URL` to use a ded
 
 NecTrader uses a separate `POST /api/trader` position comparison. It compares the connecting address’s earliest buy found in a sample with the first buy seen for other sampled buyers. It returns counts and timestamps without exposing participant addresses. Mobile sell quotes can request Jupiter price impact and compare their size with the main pool’s token balance. The quoted route can use multiple pools. [Jupiter order fields](https://developers.jup.ag/docs/api-reference/swap/order)
 
+### NecTrader research
+
+- Rotation compares the last 15 minutes with the preceding 45 minutes using CoinGecko Onchain USD totals for the same main pool and snapshot. The app records an alert at 60% sell volume and a rise of at least 15 percentage points. Each window needs at least ten swaps. The deeper review separates immediate pool payouts from first later purchases found in sampled wallet histories. It reports the trace coverage and discloses Helius when that fallback contributes. [CoinGecko pool data](https://docs.coingecko.com/reference/pool-address) · [Wallet trades](https://docs.coingecko.com/reference/wallet-trades)
+- Portfolio overlap compares buyers or sellers in aligned portions of up to 300 recent trades per token across the provider’s sampled pools. A request accepts up to five mints and returns only counts and observation windows. [CoinGecko token trades](https://docs.coingecko.com/reference/token-trades-contract-address)
+- Graveyard look-alikes screen up to five Graveyard tokens and five active meme listings. Comparisons use daily price and USD volume over the last 180 days. Each match includes a real price observation 14 days later. Historical holder and Flow Pressure matches still need comparable dated coverage. [CoinGecko historical market data](https://docs.coingecko.com/reference/coins-id-market-chart)
+- Exit capacity quotes 10%, 25%, and 100% of a holding through Jupiter. A triggered alert attempts to save a 25% quote while the app is open. Decision replay stores those snapshots on the device and can show a later CoinGecko price comparison or an explicitly approved swap’s confirmed output. No additional API key is needed for the CoinGecko research routes. [Jupiter execution fields](https://developers.jup.ag/docs/api-reference/swap/execute)
+
 ## License
 
 See [LICENSE](LICENSE) for MIT terms.

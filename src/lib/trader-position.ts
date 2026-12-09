@@ -1,10 +1,10 @@
-import { getPositionBuySample } from './coingecko';
+import { getPositionTradeSample } from './coingecko';
 
 export async function comparePosition(mint: string, owner: string) {
-  const source = await getPositionBuySample(mint);
+  const source = await getPositionTradeSample(mint);
   const now = Date.now();
   const dayAgo = now - 24 * 3_600_000;
-  const rows = source.filter(({ time }) => time >= dayAgo && time <= now);
+  const rows = source.filter(({ time, side }) => side === 'buy' && time >= dayAgo && time <= now);
   const buys = new Map<string, number>();
   for (const { address, time } of rows) {
     buys.set(address, Math.min(time, buys.get(address) ?? time));

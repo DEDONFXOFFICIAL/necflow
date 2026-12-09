@@ -1,7 +1,7 @@
 import 'server-only';
 import { createHash, createHmac, timingSafeEqual } from 'node:crypto';
 import { unstable_cache } from 'next/cache';
-import { getListedMint, getMainPoolInventory, getTokenMetadata, MarketProblem } from './coingecko';
+import { getListedMint, getMainPoolInventory, getProfile, getTokenMetadata, MarketProblem } from './coingecko';
 import { isMint } from './market-types';
 import { decimalAmount, fromAtomic, solMint, type SwapQuote, type WalletHolding } from './swap-types';
 
@@ -132,6 +132,7 @@ type Order = {
   digest: string;
   expiresAt: number;
   lastValidBlockHeight?: string;
+  fill?: { mint: string; decimals: number };
 };
 
 type JupiterOrder = {
@@ -184,11 +185,59 @@ export async function quoteSwap(source: string, destination: string, amount: str
   if (expiresAt <= Date.now()) throw new MarketProblem(400, 'The order expired. Request a new quote.');
   const height = String(order.lastValidBlockHeight ?? '');
   const details: Order = {
-    requestId, digest: messageDigest(order.transaction), expiresAt,
+    requestId, digest: messageDigest(order.transaction), expiresAt, fill: { mint: output, decimals: outputDecimals },
     ...(/^\d{1,20}$/.test(height) && { lastValidBlockHeight: height }),
   };
   const payload = Buffer.from(JSON.stringify(details)).toString('base64url');
   return { ...quote, transaction: order.transaction, order: payload + '.' + proof(payload).toString('base64url'), expiresAt };
+}
+
+const usdc = 'EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v';
+type CapacityQuote = { percent: number; amount: string } & (
+  { asOf: number; estimated: string; minimum: string; impact: number | null } | { reason: string }
+);
+
+export async function quoteExitCapacity(mint: string, balance: string, snapshot: boolean) {
+  if (!decimalAmount.test(balance)) throw new MarketProblem(400, 'Enter a supported balance.');
+  const destination = mint === usdc ? solMint : usdc;
+  const decimals = await decimalsFor(mint);
+  const [whole, fraction = ''] = balance.split('.');
+  if (fraction.replace(/0+$/, '').length > decimals)
+    throw new MarketProblem(400, 'The balance has too many decimal places.');
+  const available = BigInt((whole || '0') + fraction.slice(0, decimals).padEnd(decimals, '0'));
+  if (available <= BigInt(0) || available > maxAmount) throw new MarketProblem(400, 'Enter a supported balance.');
+  const portions = snapshot ? [25] : [10, 25, 100];
+  const inventory = getMainPoolInventory(mint).catch(() => null);
+  const market = getProfile(mint).catch(() => null);
+  const rows: CapacityQuote[] = [];
+  const portion = (percent: number) => available * BigInt(percent) / BigInt(100);
+  for (const percent of portions) {
+    const atomic = portion(percent);
+    const amount = fromAtomic(atomic, decimals);
+    if (!atomic) {
+      rows.push({ percent, amount, reason: 'Below one unit at token precision.' });
+      continue;
+    }
+    try {
+      const quote = await quoteSwap(mint, destination, amount);
+      rows.push({ percent, amount, asOf: Date.now(), estimated: quote.estimated, minimum: quote.minimum,
+        impact: quote.priceImpactPercent ?? null });
+    } catch (error) {
+      rows.push({ percent, amount, reason: error instanceof MarketProblem ? error.message : 'This quote could not load.' });
+      if (error instanceof MarketProblem && error.status === 429) break;
+    }
+  }
+  const [pool, profile] = await Promise.all([inventory, market]);
+  const priceAt = profile?.updated ? Date.parse(profile.updated) : NaN;
+  return {
+    destination,
+    symbol: destination === usdc ? 'USDC' : 'SOL',
+    pool: pool ? { name: pool.name, balance: pool.balance } : null,
+    spot: profile?.price && profile.price > 0 && Number.isFinite(priceAt)
+      ? { price: profile.price, at: priceAt, source: profile.source } : null,
+    rows: portions.map(percent => rows.find(row => row.percent === percent) ??
+      { percent, amount: fromAtomic(portion(percent), decimals), reason: 'Jupiter is busy. Try a fresh quote shortly.' }),
+  };
 }
 
 export async function executeSwap(signedTransaction: string, authorization: string) {
@@ -203,11 +252,15 @@ export async function executeSwap(signedTransaction: string, authorization: stri
   if (order.expiresAt <= Date.now()) throw new MarketProblem(400, 'The quote expired. Request a new quote.');
   if (messageDigest(signedTransaction) !== order.digest)
     throw new MarketProblem(400, 'The authorized swap does not match this transaction.');
-  const result = await jupiter<{ status?: string; signature?: string }>('execute', {
+  const result = await jupiter<{ status?: string; signature?: string; totalOutputAmount?: string }>('execute', {
     signedTransaction, requestId: order.requestId, lastValidBlockHeight: order.lastValidBlockHeight,
   });
   const tx = result.signature && signaturePattern.test(result.signature) ? result.signature : undefined;
-  if (result.status === 'Success' && tx) return { signature: tx };
+  if (result.status === 'Success' && tx) {
+    const fill = order.fill && result.totalOutputAmount && rawAmount.test(result.totalOutputAmount)
+      ? { mint: order.fill.mint, amount: fromAtomic(BigInt(result.totalOutputAmount), order.fill.decimals) } : undefined;
+    return { signature: tx, fill };
+  }
   if (result.status === 'Failed') return { failed: true as const, signature: tx };
   throw new MarketProblem(502, 'The swap status is unknown. Check your wallet history before retrying.');
 }

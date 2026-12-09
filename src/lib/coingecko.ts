@@ -833,19 +833,21 @@ type OnchainTrade = { pool_address: string; tx_hash: string; tx_from_address: st
 type OnchainTransfer = { tx_hash: string; token_address: string; amount: string | null; amount_raw: string; decimals: number;
   block_timestamp: string; from_address: string; to_address: string };
 
-export const getPositionBuySample = unstable_cache(async (mint: string) => {
+export const getPositionTradeSample = unstable_cache(async (mint: string) => {
   const { data } = await upstream<{ data: { id: string; attributes: OnchainTrade }[] }>(
     `/onchain/networks/solana/tokens/${mint}/trades`,
   );
   const seen = new Set<string>();
   return data.slice(0, 300).flatMap(({ id, attributes }) => {
     const time = Date.parse(attributes.block_timestamp);
-    if (seen.has(id) || attributes.to_token_address !== mint || attributes.from_token_address === mint
+    const buy = attributes.to_token_address === mint;
+    const sell = attributes.from_token_address === mint;
+    if (seen.has(id) || buy === sell
       || !isMint(attributes.tx_from_address) || !Number.isFinite(time)) return [];
     seen.add(id);
-    return [{ address: attributes.tx_from_address, time }];
+    return [{ address: attributes.tx_from_address, time, side: buy ? 'buy' as const : 'sell' as const }];
   });
-}, ['solana-position-buys'], { revalidate: 180 });
+}, ['solana-position-trades'], { revalidate: 180 });
 
 export async function getTraceWalletActivity(wallet: string, from: number, to: number, paymentMint: string) {
   const params = new URLSearchParams({ from: String(Math.floor(from / 1000)), to: String(Math.floor(to / 1000)), per_page: '50' });
@@ -1181,6 +1183,17 @@ export async function getDirectory(
   });
   if (order === 'change') rows.sort((a, b) => (b.change ?? -Infinity) - (a.change ?? -Infinity));
   return { rows, page, hasNext: filtered ? assets.size > page * directoryPageSize : fetched.length === directoryPageSize };
+}
+
+export const getDailyMarketProfile = unstable_cache(async (id: string) => {
+  const data = await upstream<{ prices?: [number, number][]; total_volumes?: [number, number][] }>(
+    `/coins/${encodeURIComponent(id)}/market_chart?vs_currency=usd&interval=daily&days=180`,
+  );
+  return { prices: sortedPoints(data.prices ?? []), volumes: sortedPoints(data.total_volumes ?? []) };
+}, ['solana-market-profile-daily'], { revalidate: 21_600 });
+
+export async function getMarketProfileId(mint: string) {
+  return (await findListed(mint))?.id ?? null;
 }
 
 const graveyardCandidates = unstable_cache(async () => {
