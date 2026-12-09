@@ -1,21 +1,19 @@
 'use client';
 
 import {
-  ChevronLeft,
-  ChevronRight,
   CircleHelp,
   Maximize2,
   Minimize2,
   X,
 } from 'lucide-react';
 import { useId, useRef, useState } from 'react';
-import { money, percent, snapshots, type Migration } from './migration-data';
+import type { MigrationTrace } from '../lib/trace-types';
+import { flowTime, money, percent, projectTrace } from './migration-data';
+import { Coverage, TraceCredit } from './migration-evidence';
 import { MigrationMap, type FlowFilter } from './migration-map';
 import { stages } from './migration-projection';
+import { EvidenceTag } from './signals';
 import type { Token } from './tokens';
-import { WorkspaceSelect } from './workspace-select';
-
-const snapshotChoices = snapshots.map(({ label }, value) => ({ label, value }));
 
 const filters = [
   { id: 'all', label: 'All flows', short: 'All' },
@@ -25,24 +23,20 @@ const filters = [
 ] as const;
 
 const stageDescriptions = [
-  'Possible sources of funds before the selected token was bought.',
+  'Funding evidence before matched buys.',
   'The asset at the center of the map. Choose another token to refocus.',
-  'Possible destinations such as SOL, stablecoins, venues or retained balances.',
-  'What the community might buy next. A later buy alone cannot trace sale proceeds.',
+  'Assets received or identifiable transfers after matched sells.',
+  'Priced later buys from matched wallets. Values use the sale-time rate.',
 ];
 
 export function Timeline({
   token,
-  snapshot,
-  setSnapshot,
   onToken,
-  data,
+  trace,
 }: {
   token: Token;
-  snapshot: number;
-  setSnapshot: (index: number) => void;
   onToken: (token: Token, keyboard: boolean) => void;
-  data: Migration;
+  trace: MigrationTrace;
 }) {
   const [filter, setFilter] = useState<FlowFilter>('all');
   const [fullscreen, setFullscreen] = useState(false);
@@ -60,18 +54,16 @@ export function Timeline({
     fullscreenButton.current?.focus({ preventScroll: true });
   }
 
-  const assigned = data.attributed;
+  const data = projectTrace(token, trace);
+  const sumGroup = (group: string) => trace.destinations.reduce((sum, row) => sum + (row.asset.group === group ? row.usd : 0), 0);
+  const retained = sumGroup('retained');
+  const unresolved = sumGroup('unresolved');
+  const sale = trace.sells.matchedUsd;
+  const assigned = Math.max(0, sale - retained - unresolved);
   const portions = [
-    { label: 'Attributed', amount: assigned },
-    { label: 'Retained', amount: data.retained },
-    { label: 'Unresolved', amount: data.unresolved },
-  ];
-  const attributedPercent = Math.round((assigned / data.proceeds) * 100);
-  const retainedPercent = Math.round((data.retained / data.proceeds) * 100);
-  const portionLabels = [
-    attributedPercent,
-    retainedPercent,
-    100 - attributedPercent - retainedPercent,
+    { label: 'Named destinations', amount: assigned },
+    { label: 'Retained in window', amount: retained },
+    { label: 'Unresolved', amount: unresolved },
   ];
 
   return (
@@ -87,36 +79,14 @@ export function Timeline({
     >
       <MigrationMap
         token={token}
-        snapshot={snapshot}
+        asOf={trace.asOf}
         data={data}
         filter={filter}
         fullscreen={fullscreen}
         onToken={onToken}
         controls={
           <>
-            <div
-              className="history-controls snapshot-controls"
-              role="group"
-              aria-label="Timeline snapshots"
-            >
-              <button
-                type="button"
-                aria-label="Older snapshot"
-                disabled={snapshot === 0}
-                onClick={() => setSnapshot(snapshot - 1)}
-              >
-                <ChevronLeft size={17} />
-              </button>
-              <WorkspaceSelect label="Timeline snapshot" value={snapshot} choices={snapshotChoices} onChange={setSnapshot} />
-              <button
-                type="button"
-                aria-label="Newer snapshot"
-                disabled={snapshot === snapshots.length - 1}
-                onClick={() => setSnapshot(snapshot + 1)}
-              >
-                <ChevronRight size={17} />
-              </button>
-            </div>
+            <div className="history-controls snapshot-controls"><span className="technical-label">Sample as of {flowTime.format(trace.asOf)} UTC</span></div>
             <div
               className="flow-filters"
               role="group"
@@ -202,7 +172,7 @@ export function Timeline({
 
       <div className="map-legend">
         <span>
-          <i /> Attributable capital
+          <i /> Matched flow
         </span>
         <span>
           <i /> Community activity
@@ -213,7 +183,7 @@ export function Timeline({
         <span>
           <i /> Venue transfers
         </span>
-        <span className="map-example">Demo</span>
+        <EvidenceTag status="Derived" />
         <span className="map-help">
           <span className="desktop-map-help">
             Select a group to expand · Zoom to pan
@@ -226,50 +196,52 @@ export function Timeline({
 
       <div
         className="migration-summary"
-        aria-label={`Example migration for ${token.symbol}`}
+        aria-label={`Sampled migration for ${token.symbol}`}
       >
         <div className="migration-figures">
           <dl className="migration-metrics">
             <div>
-              <dt>Attributed inflow</dt>
-              <dd>{money.format(data.inflow)}</dd>
+              <dt>Matched buy volume</dt>
+              <dd>{trace.buys.matched ? money.format(trace.buys.matchedUsd) : 'Unavailable'}</dd>
             </div>
             <div>
-              <dt>Community buys</dt>
-              <dd>{money.format(data.communityBuys)}</dd>
+              <dt>Matched later buys</dt>
+              <dd>{trace.laterBuys.length || 'Unavailable'}</dd>
             </div>
             <div>
-              <dt>Sale proceeds</dt>
-              <dd>{money.format(data.proceeds)}</dd>
+              <dt>Matched sell volume</dt>
+              <dd>{trace.sells.matched ? money.format(sale) : 'Unavailable'}</dd>
             </div>
           </dl>
         </div>
-        <div className="migration-allocation">
-          <p>Where the proceeds went</p>
+        {sale > 0 && <div className="migration-allocation">
+          <p>Allocation of matched sells</p>
           <div className="allocation-bar" aria-hidden="true">
             {portions.map(({ label, amount }) => (
               <i key={label} style={{ flexGrow: amount }} />
             ))}
           </div>
           <ul>
-            {portions.map(({ label, amount }, index) => (
+            {portions.map(({ label, amount }) => (
               <li key={label} title={money.format(amount)}>
                 <i />
                 {label}{' '}
-                <strong>{percent.format(portionLabels[index] / 100)}</strong>
+                <strong>{percent.format(amount / sale)}</strong>
               </li>
             ))}
           </ul>
-        </div>
+        </div>}
       </div>
       <div className="migration-note">
-        <strong>What happened in this example</strong>
-        <p>{money.format(data.inflow)} of attributable funding entered {token.symbol} before the modeled sale. The sale produced {money.format(data.proceeds)}.</p>
-        <p>{money.format(assigned)} went to named destinations. Sellers kept {money.format(data.retained)} in their balances. The model has no destination for the remaining {money.format(data.unresolved)}.</p>
-        <p>The model records another {money.format(data.communityBuys)} in later buys. Linking those buys to the first sale would require matching transactions.</p>
+        <strong>Wallet coverage</strong>
+        <Coverage trace={trace} side="buy" />
+        <Coverage trace={trace} side="sell" />
+        <TraceCredit trace={trace} />
+        <p>Wallet histories cover up to {trace.historyHours} hours before or after each matched trade. Same-wallet links show a possible flow of funds.</p>
+        {trace.limitReason && <p>{trace.limitReason}</p>}
       </div>
       <p className="sr-only" role="status">
-        Exploring {token.symbol} on {snapshots[snapshot].label}.{' '}
+        Exploring sampled trades for {token.symbol}.{' '}
         {data.origins.length} incoming routes, {data.destinations.length} first
         destinations and {data.nextWave.length} subsequent routes.
       </p>

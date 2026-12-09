@@ -1,13 +1,5 @@
 export type Confidence = 'low' | 'medium' | 'high';
-export type EvidenceStatus = 'Observed' | 'Inferred';
-
-export function DemoBadge({ detail }: { detail?: string }) {
-  return (
-    <span className="signal-pill" data-signal="demo">
-      Demo{detail && ` · ${detail}`}
-    </span>
-  );
-}
+export type EvidenceStatus = 'Observed' | 'Derived' | 'Unavailable' | 'Inferred';
 
 export function ConfidenceLabel({ level }: { level: Confidence }) {
   return (
@@ -46,7 +38,6 @@ export function InsightCard({
   trigger,
   observation,
   whatWouldChange,
-  demo,
   link,
 }: {
   title: string;
@@ -56,7 +47,6 @@ export function InsightCard({
   trigger?: string;
   observation?: string;
   whatWouldChange?: string;
-  demo?: boolean;
   link?: { href: string; label: string };
 }) {
   return (
@@ -65,7 +55,6 @@ export function InsightCard({
       <div className="signal-labels">
         <ConfidenceLabel level={confidence} />
         <EvidenceTag status={evidence} />
-        {demo && <DemoBadge />}
       </div>
       {observation && (
         <p>

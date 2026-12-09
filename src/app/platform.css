@@ -149,6 +149,13 @@
   height: 100%;
   overflow: visible;
 }
+.landing-art-caption {
+  position: absolute;
+  right: 6%;
+  bottom: 0;
+  color: var(--muted);
+  font-size: 11px;
+}
 .landing-filaments {
   fill: none;
   stroke: url(#landing-trail);
@@ -1644,7 +1651,7 @@
   font-variant-numeric: tabular-nums;
   overflow-wrap: anywhere;
 }
-.graveyard-drawer-demo-heading {
+.graveyard-drawer-evidence-heading {
   display: flex;
   flex-wrap: wrap;
   align-items: center;

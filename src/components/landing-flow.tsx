@@ -280,6 +280,7 @@ export function LandingFlow() {
           />
         </g>
       </svg>
+      <span className="landing-art-caption">Animated artwork</span>
     </div>
   );
 }

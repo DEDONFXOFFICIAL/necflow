@@ -17,8 +17,9 @@ import {
   Users,
 } from 'lucide-react';
 import { useParams, useRouter, useSearchParams } from 'next/navigation';
-import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { Fragment, useEffect, useRef, useState, type ReactNode } from 'react';
 import { readLocalData, sidebarData, writeLocalData } from '../lib/local-data';
+import type { MigrationTrace } from '../lib/trace-types';
 import {
   defaultToken,
   isMint,
@@ -32,8 +33,7 @@ import { AskNecFlow } from './ask-necflow';
 import { Attribution, ThemeToggle, Wordmark } from './brand';
 import { Graveyard, MigrationRadar, TokenExplorer } from './live-discovery';
 import { CommunityAnalysis, DataStatus, Overview } from './market-analysis';
-import { getTimelineExample, snapshots } from './migration-data';
-import { MigrationEvidence } from './migration-evidence';
+import { Coverage, EvidenceState, MigrationEvidence } from './migration-evidence';
 import { MigrationIndex } from './migration-index';
 import { Timeline } from './timeline';
 import { TokenSearch } from './token-search';
@@ -340,7 +340,6 @@ function Workspace({
   const router = useRouter();
   const [collapsed, setCollapsed] = useState(false);
   const [askOpen, setAskOpen] = useState(false);
-  const [timeline, setTimeline] = useState<{ tokenRef: string; snapshot: number }>();
   const [trail, setTrail] = useState([tokenRef]);
   const [knownProfiles, setKnownProfiles] = useState(
     () => new Map<string, TokenProfile>(),
@@ -358,15 +357,9 @@ function Workspace({
       : { op: 'token', token: tokenRef },
   );
   const token = profile.data ?? (profile.loading ? knownToken : undefined);
-  const snapshot = timeline?.tokenRef === tokenRef ? timeline.snapshot : snapshots.length - 1;
-  const example = useMemo(
-    () => section === 'migration-timeline' && token ? getTimelineExample(token, snapshot) : undefined,
-    [section, token, snapshot],
-  );
-
-  useEffect(() => {
-    setTimeline(undefined);
-  }, [section, tokenRef]);
+  const traceState = useMarket<MigrationTrace>(token?.address && (section === 'migration-timeline' || section === 'community-intelligence')
+    ? { op: 'migration-evidence', token: token.address } : null);
+  const trace = traceState.data;
 
   useEffect(() => {
     const loaded = profile.data;
@@ -459,7 +452,7 @@ function Workspace({
                 next={tokenIndex >= 0 ? trail[tokenIndex + 1] : undefined}
               />
               <TokenNavigation section={section} token={tokenRef} />
-              {token && <TokenTrade key={tokenRef} token={token} migration={example?.migration} />}
+              {token && <TokenTrade key={tokenRef} token={token} trace={trace} />}
             </header>
           )}
           <div className="research-content" key={section}>
@@ -468,13 +461,11 @@ function Workspace({
             {section === 'overview' && token && (
               <Overview key={token.id} token={token} />
             )}
-            {example && token && (
+            {section === 'migration-timeline' && token && (
               <Fragment key={tokenRef}>
-                <Timeline
+                {trace && (trace.buys.matched > 0 || trace.sells.matched > 0) ? <Timeline
                   token={token}
-                  snapshot={snapshot}
-                  setSnapshot={(index) => setTimeline({ tokenRef, snapshot: index })}
-                  data={example.migration}
+                  trace={trace}
                   onToken={(next, keyboard) => {
                     if (next.id === token.id) return;
                     focusAfterRefocus.current = keyboard ? next.id : null;
@@ -483,12 +474,16 @@ function Workspace({
                       scroll: false,
                     });
                   }}
-                />
-                <MigrationEvidence token={token} tokenRef={tokenRef} snapshot={snapshot} data={example.migration} />
+                /> : <section className="timeline glass-panel timeline-shell research-panel">
+                  <div className="research-heading"><h2>Migration flow map</h2></div>
+                  <EvidenceState loading={traceState.loading} reason={traceState.error ?? trace?.reason ?? 'No Solana mint is available for this token.'} retry={traceState.error ? traceState.retry : undefined} />
+                  {trace?.pool && <><Coverage trace={trace} side="buy" /><Coverage trace={trace} side="sell" /></>}
+                </section>}
+                <MigrationEvidence token={token} state={traceState} />
               </Fragment>
             )}
             {section === 'community-intelligence' && token && (
-              <CommunityAnalysis token={token} tokenRef={tokenRef} />
+              <CommunityAnalysis token={token} tokenRef={tokenRef} traceState={traceState} />
             )}
             {section === 'token-explorer' && <TokenExplorer />}
             {section === 'migration-radar' && <MigrationRadar />}
@@ -501,7 +496,6 @@ function Workspace({
         open={askOpen}
         section={section}
         token={token ?? knownToken}
-        example={example}
         tokenRef={tokenRef}
         launcher={askTrigger}
         onOpen={() => setAskOpen(true)}

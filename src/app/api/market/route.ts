@@ -9,11 +9,14 @@ import {
   getPoolSwaps,
   getProfile,
   getRadar,
+  getTokenSecurity,
   MarketProblem,
   searchTokens,
 } from '../../../lib/coingecko';
 import { graveyardCapLimits, historyRanges, isMint, isTokenRef } from '../../../lib/market-types';
 import { migrationRefreshSeconds } from '../../../lib/migration-index';
+import { getHolderSnapshot, getMigrationTrace, getWalletPnlSignal } from '../../../lib/migration-trace';
+import { traceCacheSeconds } from '../../../lib/trace-types';
 
 const radarCors = { 'Access-Control-Allow-Origin': '*' };
 
@@ -80,6 +83,13 @@ export async function GET(request: Request) {
     }
     if (operation === 'landing-tokens')
       return read(await getLandingTokens(), 21_600);
+    if (operation === 'migration-evidence' || operation === 'holder-balances' || operation === 'wallet-pnl-signal' || operation === 'token-security') {
+      if (!isMint(ref)) throw new MarketProblem(400, 'A Solana mint address is required.');
+      const data = operation === 'migration-evidence' ? await getMigrationTrace(ref)
+        : operation === 'holder-balances' ? await getHolderSnapshot(ref)
+        : operation === 'wallet-pnl-signal' ? await getWalletPnlSignal(ref) : await getTokenSecurity(ref);
+      return read(data, traceCacheSeconds, { 'Cache-Control': `public, max-age=0, s-maxage=${traceCacheSeconds}` });
+    }
     if (operation === 'pool-activity' || operation === 'migration-index') {
       if (!isMint(ref))
         throw new MarketProblem(400, 'A Solana mint address is required.');

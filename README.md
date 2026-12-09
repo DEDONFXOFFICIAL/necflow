@@ -2,6 +2,8 @@
 
 NecFlow is an open-source Solana research workspace for token markets, holder coverage, pool activity, and migration evidence. The landing page opens a token by its Solana mint address. Inside the workspace, users can also search by name or symbol. Each result opens a shareable URL that can be refreshed directly.
 
+NecFlow is entered in the CoinGecko API × Superteam Long Tail hackathon. CoinGecko powers token discovery, price and market-cap history, the GeckoTerminal pool and trade feeds, and supported wallet and holder analytics. The app uses Solana mint addresses to identify assets and matches public on-chain activity on the server. The research views publish aggregate findings and anonymous ranks, with no wallet connection required. See the [Long Tail listing](https://superteam.fun/earn/hackathon/long-tail) and the [changelog since December 1, 2026](CHANGELOG.md).
+
 ## Local setup
 
 Use Node.js 22 or later.
@@ -11,24 +13,26 @@ npm ci
 cp .env.example .env.local
 ```
 
-Set `COINGECKO_API_KEY` in `.env.local` with an existing CoinGecko key. Use `COINGECKO_PLAN=demo` for the Demo API or `COINGECKO_PLAN=pro` for an existing Pro API key. Keep these variables server-side. Run `npm run dev` and open `http://localhost:3000`. Use `npm run typecheck` and `npm run build` to verify changes, then `npm run start` to serve the production build locally.
+Set `COINGECKO_API_KEY` in `.env.local`. Use `COINGECKO_PLAN=demo` for the Demo API or `COINGECKO_PLAN=pro` for a paid API key, including an Analyst key. The paid API family is separate from the subscription tier. CoinGecko wallet history, wallet PnL, and top-holder rows require Analyst access or higher. Set `HELIUS_API_KEY` to enable the named Solana coverage fallbacks. Keep the keys server-side. Run `npm run dev` and open `http://localhost:3000`. Use `npm run typecheck` and `npm run build` to verify changes, then `npm run start` to serve the production build locally.
 
 ## Vercel production
 
-Use the standard **Next.js** framework preset with automatic output detection. Next.js route handlers require a server runtime, so the project uses neither static export nor a custom `out/` directory. In the Vercel project, set `COINGECKO_API_KEY` as a **Sensitive** Production environment variable and set `COINGECKO_PLAN` to the corresponding API family. Deploy the production branch to a publicly accessible domain.
+Use the standard **Next.js** framework preset with automatic output detection and a server runtime. In the Vercel project, set `COINGECKO_API_KEY` and, when available, `HELIUS_API_KEY` as **Sensitive** Production environment variables. Set `COINGECKO_PLAN` to the corresponding API family and redeploy. The server route handlers own both credentials.
 
 ## Data and evidence
 
-- `/api/market` exposes an allowlisted same-origin interface for search, token metadata, prices, holders, a paginated market directory, and trending pools. Next.js caches normalized responses and Vercel can serve cached public data. The proxy returns a `429` with `Retry-After` when CoinGecko limits requests.
+- `/api/market` serves search, market data, and aggregates. Migration and balance results are cached for three minutes. Request caps, bounded parallelism, and timeouts preserve partial evidence during upstream failures.
 - Explorer requests each market page from CoinGecko. It starts with CoinGecko's Solana Meme category. The Utility & other view shows Solana listings outside that category. Token search checks the full CoinGecko Solana listing index and [CoinGecko Onchain](https://docs.coingecko.com/reference/search-pools) for names and tickers. A Solana mint address lets CoinGecko look up an exact token directly.
 - Explorer and Graveyard filter out known Solana stablecoins and assets CoinGecko classifies as stablecoins or tokenized financial products. The Graveyard checks low-cap candidates for a recorded market-cap peak of at least $1 million. Its current cap filters are below $5,000, $1,000, or $500. It shows the dates covered by the provider's historical market-cap series. Demo access covers up to 365 days. Eligible paid plans can return older data.
 - Price history uses CoinGecko aggregate prices where available. For Solana mints, it can show [GeckoTerminal pool candles](https://docs.coingecko.com/reference/pool-ohlcv-contract-address) at a finer interval and try alternate pools. Sparse coverage is displayed as measured.
-- The landing animation rotates through up to 50 CoinGecko listings, drawn mainly from its Solana meme coin category. The paths are illustrative.
+- The landing artwork rotates through CoinGecko listings. The adjacent Timeline and Market read previews use observed token figures and classified main-pool trades.
 - Holder counts are holding addresses. Coverage varies by mint. Historical holder data is shown only when CoinGecko supplies it. Access to the historical holder API depends on the configured plan.
-- Radar ranks observed GeckoTerminal pools and reports trading activity. These signals do not identify migrating funds or wallet cohorts. The separate Timeline sandbox contains labeled illustrative routes, amounts, and shares. There is currently no verified transaction-linked migration or retention dataset.
-- The Overview migration preview is illustrative. Its observed 24-hour buyer and seller counts come from a named CoinGecko Onchain pool. All-time participation and migration percentages require separate evidence.
+- Radar ranks observed GeckoTerminal pools. The Timeline starts with up to 300 trades from the main pool in the last 24 hours. It selects up to eight buyers and eight sellers ranked by sampled volume, then checks the largest priced trade per selected wallet. It shows the percentage of sampled volume classified and the separate share covered by wallet histories. No wallet addresses or transaction signatures are included in the migration API response. [Pool trades](https://docs.coingecko.com/reference/pool-trades-contract-address)
+- CoinGecko wallet trades and SPL transfers cover activity on either side of a sampled trade. Helius Enhanced Transactions supplements native SOL transfers and wallet-history gaps. Same-wallet links show possible movement of funds. A small labelled deposit-address list and a verified bridge-program list cover exact matches only. Later buys use CoinGecko’s observed USD values where a priced trade can be matched. [Wallet trades](https://docs.coingecko.com/reference/wallet-trades) · [Wallet transfers](https://docs.coingecko.com/reference/wallet-token-transfers) · [Helius history](https://www.helius.dev/docs/enhanced-transactions/transaction-history)
+- CoinGecko top holders supplies up to 40 Solana holder balance entries. The panel shows concentration within those retrieved balances. When the endpoint cannot supply usable entries, Helius DAS can supply up to 400 token accounts, grouped by owner. Identified program and pool accounts are excluded where the data allows. Mint and freeze authority flags come from CoinGecko token info. [Top holders](https://docs.coingecko.com/reference/top-token-holders-token-address) · [Token info](https://docs.coingecko.com/reference/token-info-contract-address) · [Helius DAS](https://www.helius.dev/docs/api-reference/das/gettokenaccounts)
+- Community shows a realized-PnL panel only when CoinGecko returns usable, token-specific buy and sell history for at least two selected wallets. Historical holder churn, average hold time, and wallet destinations at a Graveyard token’s historical peak require additional dated records. The app labels those findings Unavailable. [Wallet PnL](https://docs.coingecko.com/reference/wallet-pnl)
 
-Data sources: [CoinGecko API](https://docs.coingecko.com/) and [GeckoTerminal](https://www.geckoterminal.com/solana/pools).
+Data provided by [CoinGecko](https://www.coingecko.com/en/api). On-chain data provided by [GeckoTerminal](https://www.geckoterminal.com). Attribution follows the [CoinGecko guide](https://brand.coingecko.com/resources/attribution-guide).
 
 ## Wallet swaps
 

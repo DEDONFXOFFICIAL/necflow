@@ -2,31 +2,28 @@
 
 import { useState } from 'react';
 import { FollowTradeSheet, type TradeSide } from './follow-trade-sheet';
-import { getTimelineExample, type Migration } from './migration-data';
-import { illustrativeTokens, type Token } from './tokens';
+import type { MigrationTrace } from '../lib/trace-types';
+import { destinationToken, rankRoutes } from './migration-data';
+import type { Token } from './tokens';
 
-const sol = illustrativeTokens.find(({ id }) => id === 'solana')!;
-const usdc = illustrativeTokens.find(({ id }) => id === 'usd-coin')!;
+const sol: Token = { id: 'solana', symbol: 'SOL', name: 'Solana', kind: 'sol', logo: '/tokens/sol.webp' };
+const usdc: Token = { id: 'usd-coin', symbol: 'USDC', name: 'USD Coin', kind: 'stablecoins', logo: '/tokens/usdc.webp' };
 
-export function TokenTrade({ token, migration }: { token: Token; migration?: Migration }) {
-  const [side, setSide] = useState<TradeSide>();
-  const data = side ? migration ?? getTimelineExample(token).migration : undefined;
-  const route = data?.destinations
-    .filter(({ evidence, to }) => evidence === 'capital' && to.token)
-    .sort((a, b) => b.amount - a.amount)[0];
-  const destination = route?.to.token ?? (token.id === sol.id ? usdc : sol);
+export function TokenTrade({ token, trace }: { token: Token; trace?: MigrationTrace }) {
+  const [trade, setTrade] = useState<{ side: TradeSide; destination: Token }>();
+  function open(side: TradeSide) {
+    const destination = rankRoutes(trace?.destinations ?? []).map(({ asset }) => destinationToken(asset))
+      .find(item => item && item.id !== token.id);
+    setTrade({ side, destination: destination ?? (token.kind === 'sol' ? usdc : sol) });
+  }
 
   return (
     <div className="token-trade-actions" role="group" aria-label={`Trade ${token.symbol}`}>
-      <button className="follow-primary" type="button" aria-haspopup="dialog" onClick={() => setSide('buy')}>Buy</button>
-      <button className="subtle-button" type="button" aria-haspopup="dialog" onClick={() => setSide('sell')}>Sell</button>
-      {side && (
-        <FollowTradeSheet source={token} destination={destination} initialSide={side}
-          modeledRoute={route && data?.proceeds ? {
-            proceedsShare: route.amount / data.proceeds,
-            hoursAfterSale: route.hour,
-          } : undefined}
-          onClose={() => setSide(undefined)}
+      <button className="follow-primary" type="button" aria-haspopup="dialog" onClick={() => open('buy')}>Buy</button>
+      <button className="subtle-button" type="button" aria-haspopup="dialog" onClick={() => open('sell')}>Sell</button>
+      {trade && (
+        <FollowTradeSheet source={token} destination={trade.destination} initialSide={trade.side}
+          onClose={() => setTrade(undefined)}
         />
       )}
     </div>

@@ -13,6 +13,8 @@ import {
   type PoolSignal,
 } from '../lib/market-types';
 import { DataStatus } from './market-analysis';
+import { DataCredit } from './data-credit';
+import { EvidenceTag } from './signals';
 import { TokenIcon } from './tokens';
 import { useMarket } from './use-market';
 
@@ -39,6 +41,9 @@ function LiveProofGroup({
     <div className="research-panel live-proof-group">
       <h3>{title}</h3>
       <p className="live-proof-description">{description}</p>
+      <p className="research-note"><DataCredit onchain={title.toLowerCase().includes('radar')} />{' '}
+        {!state.loading && <EvidenceTag status={!rows?.length || state.error ? 'Unavailable' : title.toLowerCase().includes('graveyard') ? 'Derived' : 'Observed'} />}
+      </p>
       {state.loading ? (
         <>
           <p className="sr-only" role="status">

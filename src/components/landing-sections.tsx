@@ -1,3 +1,5 @@
+'use client';
+
 import Link from 'next/link';
 import {
   ArrowUpRight,
@@ -5,9 +7,16 @@ import {
   ClipboardPaste,
   Route,
 } from 'lucide-react';
-import { defaultToken, workspaceUrl } from '../lib/market-types';
+import { useEffect, useRef, useState } from 'react';
+import { defaultToken, usd, workspaceUrl, type TokenProfile } from '../lib/market-types';
+import type { MigrationTrace } from '../lib/trace-types';
+import { DataCredit } from './data-credit';
+import { destinationToken, rankRoutes } from './migration-data';
+import { Coverage, EvidenceState } from './migration-evidence';
+import { EvidenceTag } from './signals';
 import { TokenSearch } from './token-search';
-import { illustrativeTokens, TokenIcon } from './tokens';
+import { TokenIcon } from './tokens';
+import { useMarket } from './use-market';
 
 const steps = [
   { Icon: ClipboardPaste, text: 'Paste a token.' },
@@ -18,13 +27,27 @@ const steps = [
   },
 ];
 
-const flow = [
-  { id: 'bonk', label: 'Sale' },
-  { id: 'solana', label: 'First destination' },
-  { id: 'jupiter-exchange-solana', label: 'Later buying' },
-].map(({ id, label }) => ({ token: illustrativeTokens.find((token) => token.id === id)!, label }));
-
 export function LandingSections() {
+  const preview = useRef<HTMLElement>(null);
+  const [visible, setVisible] = useState(false);
+  useEffect(() => {
+    if (!preview.current || typeof IntersectionObserver !== 'function') { setVisible(true); return; }
+    const observer = new IntersectionObserver(entries => {
+      if (!entries.some(entry => entry.isIntersecting)) return;
+      setVisible(true);
+      observer.disconnect();
+    }, { rootMargin: '200px' });
+    observer.observe(preview.current);
+    return () => observer.disconnect();
+  }, []);
+  const profile = useMarket<TokenProfile>(visible ? { op: 'token', token: defaultToken } : null);
+  const token = profile.data;
+  const traceState = useMarket<MigrationTrace>(token?.address ? { op: 'migration-evidence', token: token.address } : null);
+  const trace = traceState.data;
+  const destinations = rankRoutes(trace?.destinations ?? []).flatMap(({ asset }) => {
+    const item = destinationToken(asset);
+    return item ? [item] : [];
+  }).slice(0, 3);
   return (
     <>
       <section className="landing-section" aria-labelledby="landing-steps-title" data-landing-reveal="">
@@ -47,7 +70,7 @@ export function LandingSections() {
         </ol>
       </section>
 
-      <section className="landing-section" aria-labelledby="landing-preview-title" data-landing-reveal="">
+      <section ref={preview} className="landing-section" aria-labelledby="landing-preview-title" data-landing-reveal="">
         <header>
           <h2 id="landing-preview-title">See it before you open it</h2>
           <p>Preview of the Timeline and Market read.</p>
@@ -64,15 +87,13 @@ export function LandingSections() {
               <h3 id="landing-timeline-title">Migration Timeline</h3>
               <ArrowUpRight size={16} aria-hidden="true" />
             </div>
-            <ol className="landing-preview-flow" role="list" data-landing-reveal="">
-              {flow.map(({ token, label }) => (
-                <li key={token.id}>
-                  <TokenIcon token={token} />
-                  <strong>{token.symbol}</strong>
-                  <span className="landing-preview-caption">{label}</span>
-                </li>
-              ))}
-            </ol>
+            {destinations.length ? <><EvidenceTag status="Derived" />
+              <ol className="landing-preview-flow" role="list" data-landing-reveal="">{destinations.map(item => <li key={item.id}>
+                <TokenIcon token={item} /><strong>{item.symbol}</strong><span className="landing-preview-caption">Matched destination</span>
+              </li>)}</ol>
+            </> : <EvidenceState loading={!visible || profile.loading || traceState.loading}
+              reason={profile.error ?? traceState.error ?? trace?.reason ?? 'The sampled sells returned no token destinations.'} />}
+            {trace?.pool && <Coverage trace={trace} side="sell" />}
             <div className="landing-preview-note">
               <p>Follow sale proceeds and compare what traders bought later.</p>
             </div>
@@ -85,25 +106,27 @@ export function LandingSections() {
             aria-labelledby="landing-market-title"
           >
             <div className="landing-preview-heading">
-              <TokenIcon token={flow[0].token} />
+              {token && <TokenIcon token={token} />}
               <h3 id="landing-market-title">Market read</h3>
               <ArrowUpRight size={16} aria-hidden="true" />
             </div>
-            <dl className="landing-preview-metrics">
+            {token && (token.price !== null || token.volume !== null) ? <><EvidenceTag status="Observed" /><dl className="landing-preview-metrics">
               <div>
-                <dt>Price history</dt>
-                <dd>Compare recent moves</dd>
+                <dt>{token.symbol} price</dt>
+                <dd>{token.price === null ? 'Unavailable' : usd(token.price)}</dd>
               </div>
               <div>
-                <dt>Trading volume</dt>
-                <dd>See how much traded</dd>
+                <dt>24-hour trading volume</dt>
+                <dd>{token.volume === null ? 'Unavailable' : usd(token.volume, true)}</dd>
               </div>
-            </dl>
+            </dl><p className="research-note">{token.source}</p></> : <EvidenceState loading={!visible || profile.loading} reason={profile.error ?? 'The market feed returned no price or volume.'} />}
             <div className="landing-preview-note">
-              <p>See how BONK’s recent movement fits into its wider price trend.</p>
+              <p>Open the token’s market read to compare its price and trading activity.</p>
             </div>
           </Link>
         </div>
+        <p className="research-note"><DataCredit onchain />{' · '}<DataCredit />
+          {trace?.historySources.includes('Helius') && ' · Helius fills coverage gaps in wallet history.'}</p>
       </section>
 
       <section
@@ -120,7 +143,7 @@ export function LandingSections() {
             price moves, pool trades, and changes in holder counts.
           </p>
           <p>
-            Ask it to walk you through a Migration Timeline example, or ask a follow-up about what a figure means. Tracing real sellers requires linked wallet transactions.
+            Ask it where sampled sellers traded next, how much volume the trace covers, or what a figure means.
           </p>
         </div>
       </section>

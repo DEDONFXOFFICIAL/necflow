@@ -6,67 +6,6 @@ export type Token = {
   logo?: string;
 };
 
-const examples: Token[] = [
-  {
-    id: 'bonk',
-    symbol: 'BONK',
-    name: 'Bonk',
-    kind: 'tokens',
-    logo: '/tokens/bonk.webp',
-  },
-  {
-    id: 'solana',
-    symbol: 'SOL',
-    name: 'Solana',
-    kind: 'sol',
-    logo: '/tokens/sol.webp',
-  },
-  {
-    id: 'usd-coin',
-    symbol: 'USDC',
-    name: 'USD Coin',
-    kind: 'stablecoins',
-    logo: '/tokens/usdc.webp',
-  },
-  {
-    id: 'tether',
-    symbol: 'USDT',
-    name: 'Tether',
-    kind: 'stablecoins',
-    logo: '/tokens/usdt.webp',
-  },
-  {
-    id: 'global-dollar',
-    symbol: 'USDG',
-    name: 'Global Dollar',
-    kind: 'stablecoins',
-    logo: '/tokens/usdg.webp',
-  },
-  {
-    id: 'jupiter-exchange-solana',
-    symbol: 'JUP',
-    name: 'Jupiter',
-    kind: 'tokens',
-    logo: '/tokens/jup.webp',
-  },
-  {
-    id: 'dogwifcoin',
-    symbol: 'WIF',
-    name: 'dogwifhat',
-    kind: 'tokens',
-    logo: '/tokens/wif.webp',
-  },
-  {
-    id: 'jito-governance-token',
-    symbol: 'JTO',
-    name: 'Jito',
-    kind: 'tokens',
-    logo: '/tokens/jto.webp',
-  },
-];
-
-export const illustrativeTokens: readonly Token[] = examples;
-
 export function SolanaMark() {
   return (
     <svg width="16" height="15" viewBox="0 0 18 16" aria-hidden="true">

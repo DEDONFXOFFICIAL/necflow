@@ -17,7 +17,6 @@ import {
   readAskQuestion,
   type AskTopic,
 } from './ask-necflow-data';
-import type { getTimelineExample } from './migration-data';
 
 const mobileWidth = 850;
 const mobileQuery = `(max-width: ${mobileWidth}px)`;
@@ -127,7 +126,6 @@ export function AskNecFlow({
   open,
   section,
   token,
-  example,
   tokenRef,
   launcher,
   onOpen,
@@ -136,7 +134,6 @@ export function AskNecFlow({
   open: boolean;
   section: Section;
   token?: TokenProfile;
-  example?: ReturnType<typeof getTimelineExample>;
   tokenRef: string;
   launcher: React.RefObject<HTMLButtonElement | null>;
   onOpen: () => void;
@@ -176,7 +173,7 @@ export function AskNecFlow({
     setConversations((current) => ({ ...current, [context]: [...(current[context] ?? noTurns), turn] }));
     let reply;
     try {
-      reply = await getAskReply({ section, tokenRef, token, example, question, topic, followUp });
+      reply = await getAskReply({ section, tokenRef, token, question, topic, followUp });
     } catch {
       reply = 'I couldn’t pull those figures right now. Try asking again in a moment.';
     } finally {

@@ -17,7 +17,6 @@ import {
   flowTime,
   money,
   percent,
-  snapshots,
   totalAmount,
   type Evidence,
   type Flow,
@@ -67,7 +66,7 @@ function MapGlyph({ node }: { node: Node }) {
 
 export function MigrationMap({
   token,
-  snapshot,
+  asOf,
   data,
   filter,
   fullscreen,
@@ -76,7 +75,7 @@ export function MigrationMap({
   actions,
 }: {
   token: Token;
-  snapshot: number;
+  asOf: number;
   data: Migration;
   filter: FlowFilter;
   fullscreen: boolean;
@@ -110,7 +109,7 @@ export function MigrationMap({
     id: string;
     scene: string;
   } | null>(null);
-  const scene = `${token.id}-${snapshot}-${filter}`;
+  const scene = `${token.id}-${asOf}-${filter}`;
   const expanded =
     category?.scene === scene
       ? nodes.find(({ id }) => id === category.id)
@@ -375,7 +374,7 @@ export function MigrationMap({
     setTip((currentTip) => (currentTip?.mode === 'pinned' ? currentTip : null));
   }
 
-  const date = snapshots[snapshot].day;
+  const date = asOf;
   const tipAmount = tip ? totalAmount(tip.lines) : 0;
   const tipHours = tip?.lines.map(({ hour }) => hour) ?? [];
 
@@ -444,7 +443,7 @@ export function MigrationMap({
             className="map-world"
             style={{ width: worldWidth, height: worldHeight }}
           >
-            <div className="map-scene" key={`${token.id}-${snapshot}`}>
+            <div className="map-scene" key={`${token.id}-${asOf}`}>
               <div className="map-hub-light" aria-hidden="true" />
               {stages.map((stage, index) => (
                 <div
@@ -463,7 +462,7 @@ export function MigrationMap({
                 className="map-art"
                 viewBox={`0 0 ${sceneWidth} ${sceneHeight}`}
                 preserveAspectRatio="none"
-                aria-label="Example migration connections"
+                aria-label="Matched migration connections within the sample"
               >
                 {links.map((link) => {
                   const { evidence, flows, amount, share, start, end } = link;
@@ -684,11 +683,11 @@ export function MigrationMap({
               UTC
             </small>
             {tip.lines.some(({ from }) => from.group === 'fresh') && (
-              <small>Hypothetical funding entering the selected token.</small>
+              <small>An incoming transfer was found in the reviewed funding window.</small>
             )}
             {tip.lines[0].evidence === 'community' && (
               <small>
-                Subsequent purchases with an unconfirmed funding source.
+                Same-wallet later purchase. USD uses the sale-time rate.
               </small>
             )}
             {tip.evidence === 'transfer' && (
@@ -698,7 +697,7 @@ export function MigrationMap({
             )}
             {tip.lines.some(({ to }) => to.group === 'unresolved') && (
               <small>
-                Illustrative sale proceeds with an unknown destination.
+                The wallet history did not establish a destination for these proceeds.
               </small>
             )}
           </div>

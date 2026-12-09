@@ -8,8 +8,6 @@ import type { SolanaSignTransactionFeature } from '@solana/wallet-standard-featu
 import { useEffect, useId, useRef, useState } from 'react';
 import { isMint } from '../lib/market-types';
 import { decimalAmount, shareAmount, solanaMainnet, solMint, type SwapQuote, type WalletHolding } from '../lib/swap-types';
-import { percent } from './migration-data';
-import { DemoBadge } from './signals';
 import { TokenSearch } from './token-search';
 import { TokenIcon, type Token } from './tokens';
 
@@ -24,7 +22,6 @@ type PairSide = 'base' | 'counter';
 export type FollowTradeSheetProps = {
   source: FollowToken;
   destination: FollowToken;
-  modeledRoute?: { proceedsShare: number; hoursAfterSale: number };
   initialSide?: TradeSide;
   onWatch?: () => boolean;
   onClose: () => void;
@@ -55,7 +52,7 @@ async function swapRequest<T>(body: object, signal?: AbortSignal): Promise<T> {
   return data;
 }
 
-export function FollowTradeSheet({ source, destination, modeledRoute, initialSide = 'sell', onWatch, onClose }: FollowTradeSheetProps) {
+export function FollowTradeSheet({ source, destination, initialSide = 'sell', onWatch, onClose }: FollowTradeSheetProps) {
   const id = useId();
   const dialog = useRef<HTMLDialogElement>(null);
   const request = useRef<AbortController | null>(null);
@@ -372,12 +369,6 @@ export function FollowTradeSheet({ source, destination, modeledRoute, initialSid
       )}
       {error && <p className="research-note" role="alert">{error}</p>}
       {receipt?.signature && <a className="text-link" href={'https://solscan.io/tx/' + receipt.signature} target="_blank" rel="noreferrer">{receipt.failed ? 'View failed transaction' : 'View confirmed swap'}</a>}
-      {modeledRoute && (
-        <div className="follow-sheet-risk">
-          <DemoBadge />
-          <p>The Timeline example sends {percent.format(modeledRoute.proceedsShare)} of sale proceeds to {destination.symbol} by hour {modeledRoute.hoursAfterSale}. Quotes use Jupiter’s live market.</p>
-        </div>
-      )}
     </dialog>
   );
 }

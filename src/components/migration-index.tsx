@@ -174,7 +174,7 @@ function IndexReading({ reading, symbol }: { reading: MigrationIndexReading; sym
         {latestTrade && <p>Latest swap at <time dateTime={latestTrade.toISOString()}>{tradeTime.format(latestTrade)}</time>. Checks every {migrationRefreshSeconds}s.</p>}
         <p>The dial shows the buy share of {basis === 'usd' ? 'sampled trading volume' : 'sampled swaps'}.</p>
         <a className="text-link" href={'https://www.geckoterminal.com/solana/pools/' + encodeURIComponent(poolAddress)}>
-          View pool on GeckoTerminal
+          On-chain data provided by GeckoTerminal
         </a>
       </div>
     </>

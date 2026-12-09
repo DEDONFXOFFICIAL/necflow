@@ -1,0 +1,47 @@
+# Changelog
+
+This log covers NecFlow work from December 1, 2026, the Long Tail hackathon start date. Entries use the Africa/Lagos calendar. Feature work and subsequent reversions are both recorded.
+
+## 2026-12-09
+
+- Replaced example-ledger data in the Timeline, migration evidence, concentration explanations, destination watchlist, Community, Graveyard drawer, landing previews, and Nec AI.
+- Added CoinGecko main-pool sampling, CoinGecko-first wallet activity, later-buy USD matching, bounded wallet and holder lookups, three-minute caching, and reasoned Unavailable states.
+- Added anonymous seller ranks, holder concentration from CoinGecko top balances, and conditional token-specific realized PnL coverage. Helius fills wallet-history and holder-balance gaps.
+- Added CoinGecko token control flags and linked source attributions. Documented the hackathon data layer, calculation scope, and environment setup.
+
+## 2026-12-08
+
+- Improved discovery filters, wallet swapping, the movable Nec AI launcher, and the writing that explains migration and market activity (`06f2a2a`).
+- Expanded Graveyard searches for low caps after million-dollar peaks and switched to the longest market-cap history available (`a3d67c1`, `dee785d`).
+- Made Nec AI replies conversational, added live market pagination and meme/utility views, and expanded migration explanations (`3748873`, `cf65389`).
+- Refined the landing animation, added token icons to the preview, and introduced the Nec AI name and description (`f38a288`).
+- Added Buy and Sell actions and editable wallet swap pairs (`17f054a`).
+- Made Migration Radar the workspace entry and exposed the public Radar feed for wallet browsers (`3fc9399`, `f276caf`).
+- Added the Migration Index and reordered the workspace tabs to Index, Timeline, Community, and Overview. Sorted Graveyard current caps across pages (`9a76497`).
+- Replaced the linear Migration Index display with the Flow Pressure dial and recent pool swap sampling (`c136f29`).
+
+## 2026-12-07
+
+- Added live landing previews and expanded the landing sections. Clarified which timeline figures were illustrative at that point (`2733231`, `ca8bba1`, `d04cde5`).
+- Added startup recovery, safe local-data reads, error screens, and a media-query fallback (`237bfd7`, `5e1440e`).
+- Built an experimental ledger redesign, shared design tokens, copy changes, and a motion toolkit (`63f0976`, `ad2aad3`).
+- Added experimental WebGL particles, a scroll-driven landing sequence, and interactive landing previews (`837c830`, `5736d5c`).
+- Added experimental workbench navigation, chart interactions, loading states, a Graveyard obituary ledger, and a responsive Nec AI orb with alerts (`517dd07`, `1d0a60a`, `58d061c`).
+- Restored the earlier NecFlow design at the user's request. The experimental redesign and its presentation components were reverted (`a4d0d92`).
+
+## 2026-12-06
+
+- Focused Timeline on the selected Solana token, kept pathway labels in view, and added the mobile stage guide (`ab49ab8`, `bbadc2a`, `1df77c1`).
+- Unified desktop and mobile token navigation and focused Overview on live prices and fundamentals (`cbbd9e4`, `609a6b7`).
+- Added the Graveyard, connected Timeline tokens to their workspaces, and added the landing Graveyard action (`7bfcdde`, `105f240`).
+- Added the destination watchlist and research panels, streamlined Timeline, and added Graveyard detail drawers (`6a46b20`, `5e0e01c`, `2a50962`).
+- Added the context-aware workspace assistant (`b6ae31d`).
+
+## 2026-12-05
+
+- Initialized the repository, established the interface, and refined layout and search on smaller screens (`c5d1a62`, `35cb2c2`, `e602bb1`).
+- Built the interactive migration map, scalable pathways, and Community Intelligence (`73abf8d`, `5782025`).
+- Launched the workspace with live CoinGecko markets (`3cea223`).
+- Fit and animated the landing artwork on phone and landscape screens, then refined the lane paths, cadence, and logo crossings (`9f69c51`, `c4528d8`, `2a77889`, `a4d6ed6`, `55eea46`).
+- Added the live CoinGecko token roster for the landing artwork and Solana on-chain search beyond the market directory (`e24ddc3`, `66f85fa`).
+- Added adaptive Solana pool price history, focused landing search on mint addresses, and paired the early migration preview with live prices (`7acde02`, `a489dc5`, `f506f56`).

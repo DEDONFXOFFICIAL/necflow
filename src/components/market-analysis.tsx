@@ -23,6 +23,9 @@ import {
   type TokenProfile,
 } from '../lib/market-types';
 import { CommunityPreviews } from './community-previews';
+import type { MigrationTrace, TokenSecurity } from '../lib/trace-types';
+import { DataCredit } from './data-credit';
+import { Coverage, EvidenceState, LaterBuyRows, TraceCredit, type EvidenceLoad } from './migration-evidence';
 import { percent, roundedShares } from './migration-data';
 import { computeHealthRead, healthRules } from './overview-insights';
 import {
@@ -307,7 +310,9 @@ function TradingActivity({ token }: { token: TokenProfile }) {
               : '24h pool coverage'}
           </p>
         </div>
+        {!activity.loading && <EvidenceTag status={pool && !activity.error ? 'Observed' : 'Unavailable'} />}
       </div>
+      <DataCredit onchain />
       {activity.loading || activity.error ? (
         <DataStatus {...activity} />
       ) : pool ? (
@@ -498,7 +503,9 @@ function MarketRead({
               : 'Price interpretation'}
           </p>
         </div>
+        {!history.loading && <EvidenceTag status={change === null ? 'Unavailable' : 'Derived'} />}
       </div>
+      <DataCredit onchain={history.data?.source.includes('GeckoTerminal')} />
       {change === null || !last ? (
         <DataStatus
           {...history}
@@ -674,6 +681,7 @@ function HealthRead({
 }
 
 export function Overview({ token }: { token: TokenProfile }) {
+  const security = useMarket<TokenSecurity>(token.address ? { op: 'token-security', token: token.address } : null);
   const [days, setDays] = useState<HistoryRange>(
     token.source === 'GeckoTerminal' ? 1 : 30,
   );
@@ -750,6 +758,8 @@ export function Overview({ token }: { token: TokenProfile }) {
           <Metric title="24h volume">{usd(token.volume, true)}</Metric>
         </dl>
         <p className="research-note">Market cap estimates the dollar value of tokens in circulation. The 24-hour volume adds up the value traded during the latest day. Those two figures describe different things, so a small market can still have a busy trading day.</p>
+        <DataCredit onchain={history.data?.source.includes('GeckoTerminal')} />
+        {history.data?.source.includes('GeckoTerminal') && token.source === 'CoinGecko' && <p className="research-note"><DataCredit /></p>}
       </section>
       <MarketRead token={token} history={history} days={days} />
       <HealthRead token={token} history={history} days={days} />
@@ -762,6 +772,7 @@ export function Overview({ token }: { token: TokenProfile }) {
             <h2>Technical brief</h2>
             <p>{token.source} market coverage</p>
           </div>
+          <EvidenceTag status="Observed" />
         </div>
         <p>
           {token.description ||
@@ -785,6 +796,18 @@ export function Overview({ token }: { token: TokenProfile }) {
             </dd>
           </div>
         </dl>
+        <div className="migration-read-block">
+          <h3>Token controls</h3>
+          {security.data && Object.values(security.data).some(value => value !== null) ? <>
+            <EvidenceTag status="Observed" />
+            <dl className="brief-facts">
+              <Metric title="Mint authority">{security.data.mintAuthority === null ? 'Unavailable' : security.data.mintAuthority ? 'Enabled' : 'Disabled'}</Metric>
+              <Metric title="Freeze authority">{security.data.freezeAuthority === null ? 'Unavailable' : security.data.freezeAuthority ? 'Enabled' : 'Disabled'}</Metric>
+              <Metric title="Honeypot flag">{security.data.honeypot === null ? 'Unavailable' : security.data.honeypot ? 'Flagged' : 'No flag reported'}</Metric>
+            </dl>
+            <DataCredit onchain />
+          </> : <EvidenceState loading={security.loading} reason={security.error ?? 'CoinGecko returned no token control fields.'} />}
+        </div>
         <a
           className="text-link"
           href={token.sourceUrl}
@@ -801,9 +824,11 @@ export function Overview({ token }: { token: TokenProfile }) {
 export function CommunityAnalysis({
   token,
   tokenRef,
+  traceState,
 }: {
   token: TokenProfile;
   tokenRef: string;
+  traceState: EvidenceLoad<MigrationTrace>;
 }) {
   const state = useMarket<HolderCoverage>({ op: 'holders', token: token.id });
   const holding = state.data;
@@ -826,7 +851,9 @@ export function CommunityAnalysis({
             <h2>Holder coverage</h2>
             <p>CoinGecko Onchain · addresses with a token balance</p>
           </div>
+          {!state.loading && <EvidenceTag status={holding?.count != null || points.length || holding?.top10 != null ? 'Observed' : 'Unavailable'} />}
         </div>
+        <DataCredit onchain />
         {state.loading || state.error ? (
           <DataStatus {...state} />
         ) : (
@@ -894,6 +921,8 @@ export function CommunityAnalysis({
             : `Reported holding addresses changed ${changePercent(growth)} across the available observations.`}{' '}
           Retention asks how many of the original addresses still held the token later. To measure that, we would need to compare the same addresses on both dates. This panel measures the total at each observation.
         </p>
+        <EvidenceTag status={growth === null ? 'Unavailable' : 'Derived'} />
+        <DataCredit onchain />
       </section>
       <section className="research-panel evidence-summary">
         <div className="research-heading">
@@ -905,20 +934,20 @@ export function CommunityAnalysis({
             <p>Address-level coverage</p>
           </div>
         </div>
-        <p>
-          Destination activity requires matching selling addresses to later
-          swaps across pools. Address-linked destinations for {token.symbol} are
-          currently unavailable.
-        </p>
+        {traceState.data?.pool && <Coverage trace={traceState.data} side="sell" />}
+        {traceState.data?.pool && <TraceCredit trace={traceState.data} />}
+        {traceState.data ? <LaterBuyRows trace={traceState.data} /> :
+          <EvidenceState loading={traceState.loading} reason={traceState.error ?? 'No Solana mint address is available for tracing.'}
+            retry={traceState.error ? traceState.retry : undefined} />}
         <WorkspaceLink
           view="migration-timeline"
           token={tokenRef}
           className="text-link"
         >
-          Explore example pathways <ArrowUpRight size={15} aria-hidden="true" />
+          Open Migration Timeline <ArrowUpRight size={15} aria-hidden="true" />
         </WorkspaceLink>
       </section>
-      <CommunityPreviews tokenId={token.id} />
+      <CommunityPreviews mint={token.address} traceState={traceState} />
     </>
   );
 }

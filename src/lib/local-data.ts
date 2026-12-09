@@ -12,7 +12,7 @@ export type WatchRoute = {
   fromSymbol: string;
   to: string;
   toSymbol: string;
-  exampleDate: string;
+  savedAt?: string;
 };
 
 function versioned<T>(
@@ -63,25 +63,24 @@ function isWatchRoute(value: unknown): value is WatchRoute {
     !!route.fromSymbol.trim() &&
     typeof route.toSymbol === 'string' &&
     !!route.toSymbol.trim() &&
-    typeof route.exampleDate === 'string' &&
-    !!route.exampleDate.trim()
+    (route.savedAt === undefined || (typeof route.savedAt === 'string' && Number.isFinite(Date.parse(route.savedAt))))
   );
 }
 
-export const watchlistData = versioned(
-  'necflow-demo-route-watchlist',
+export const watchlistData = { ...versioned(
+  'necflow-route-watchlist',
   (raw): WatchRoute[] | undefined => {
     try {
       const value: unknown = JSON.parse(raw);
       if (!Array.isArray(value)) return undefined;
-      const routes = value.filter(isWatchRoute);
+      const routes = value.filter(isWatchRoute).map(({ from, fromSymbol, to, toSymbol, savedAt }) => ({ from, fromSymbol, to, toSymbol, savedAt }));
       return value.length === 0 || routes.length > 0 ? routes : undefined;
     } catch {
       return undefined;
     }
   },
   JSON.stringify,
-);
+), legacyKey: 'necflow-demo-route-watchlist:v1' };
 
 // Keep this reader self-contained so the layout can also use it before first paint.
 function readVersionedValue<T>(

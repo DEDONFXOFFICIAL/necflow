@@ -1,14 +1,31 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { traceTimeoutMs } from '../lib/trace-types';
 
 export async function marketRequest<T>(
   query: Record<string, string>,
   signal?: AbortSignal,
 ) {
-  const response = await fetch(`/api/market?${new URLSearchParams(query)}`, {
-    signal,
-  });
+  const evidence = ['migration-evidence', 'holder-balances', 'wallet-pnl-signal', 'token-security'].includes(query.op);
+  const timeout = evidence ? new AbortController() : undefined;
+  const abort = () => timeout?.abort();
+  if (signal?.aborted) abort();
+  signal?.addEventListener('abort', abort, { once: true });
+  const timer = timeout ? setTimeout(abort, traceTimeoutMs) : undefined;
+  try {
+    return await fetchMarket<T>(query, timeout?.signal ?? signal);
+  } catch (error) {
+    if (timeout?.signal.aborted && !signal?.aborted) throw new Error('The evidence lookup timed out. Try again.');
+    throw error;
+  } finally {
+    clearTimeout(timer);
+    signal?.removeEventListener('abort', abort);
+  }
+}
+
+async function fetchMarket<T>(query: Record<string, string>, signal?: AbortSignal) {
+  const response = await fetch(`/api/market?${new URLSearchParams(query)}`, { signal });
   const body = await response.json();
   if (!response.ok) {
     const retryAfter = response.headers.get('Retry-After');

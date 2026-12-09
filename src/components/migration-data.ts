@@ -1,259 +1,65 @@
-import { illustrativeTokens, type Token } from './tokens';
+import type { MigrationTrace, TraceAsset, TraceGroup, TraceRoute } from '../lib/trace-types';
+import type { Token } from './tokens';
 
 export const groups = [
-  { id: 'stablecoins', label: 'Stablecoins' },
-  { id: 'sol', label: 'SOL' },
-  { id: 'tokens', label: 'Other Tokens' },
-  { id: 'bridges', label: 'Bridges' },
-  { id: 'exchanges', label: 'Exchanges' },
-  { id: 'fresh', label: 'Fresh Capital' },
-  { id: 'retained', label: 'Retained' },
-  { id: 'unresolved', label: 'Unresolved' },
+  { id: 'stablecoins', label: 'Stablecoins' }, { id: 'sol', label: 'SOL' }, { id: 'tokens', label: 'Other tokens' },
+  { id: 'bridges', label: 'Bridges' }, { id: 'exchanges', label: 'Exchanges' }, { id: 'fresh', label: 'New funding' },
+  { id: 'retained', label: 'Retained' }, { id: 'unresolved', label: 'Unresolved' },
 ] as const;
 
-export type Group = (typeof groups)[number]['id'];
+export type Group = TraceGroup;
 export type Evidence = 'capital' | 'community' | 'transfer';
-export type Asset = { id: string; label: string; group: Group; token?: Token };
-export type Flow = {
-  from: Asset;
-  to: Asset;
-  evidence: Evidence;
-  amount: number;
-  hour: number;
-};
-
+export type Asset = TraceAsset & { token?: Token };
+export type Flow = { from: Asset; to: Asset; evidence: Evidence; amount: number; hour: number };
+export type Migration = { focal: Asset; origins: Flow[]; destinations: Flow[]; nextWave: Flow[]; inflow: number };
 export const evidenceTypes: Evidence[] = ['capital', 'community', 'transfer'];
-export const evidenceName: Record<Evidence, string> = {
-  capital: 'Attributable capital',
-  community: 'Community activity',
-  transfer: 'Venue transfers',
-};
+export const evidenceName: Record<Evidence, string> = { capital: 'Matched flow', community: 'Later buying', transfer: 'Venue transfer' };
+export const groupName = (group: Group) => groups.find(({ id }) => id === group)!.label;
+export const totalAmount = (flows: readonly Flow[]) => flows.reduce((sum, { amount }) => sum + amount, 0);
 
-export const snapshots = [
-  { label: 'Oct 13, 2026', day: Date.UTC(2026, 9, 13, 12), seed: 17 },
-  { label: 'Nov 3, 2026', day: Date.UTC(2026, 10, 3, 12), seed: 41 },
-  { label: 'Nov 24, 2026', day: Date.UTC(2026, 10, 24, 12), seed: 63 },
-] as const;
-
-const bridges: Asset[] = [
-  { id: 'bridge-wormhole', label: 'Wormhole', group: 'bridges' },
-  { id: 'bridge-debridge', label: 'deBridge', group: 'bridges' },
-];
-const exchanges: Asset[] = [
-  { id: 'exchange-coinbase', label: 'Coinbase', group: 'exchanges' },
-  { id: 'exchange-kraken', label: 'Kraken', group: 'exchanges' },
-  { id: 'exchange-binance', label: 'Binance', group: 'exchanges' },
-];
-const fresh: Asset = {
-  id: 'source-fresh',
-  label: 'Hypothetical external funding',
-  group: 'fresh',
-};
-const retained: Asset = {
-  id: 'destination-retained',
-  label: 'Retained balance',
-  group: 'retained',
-};
-const unresolved: Asset = {
-  id: 'destination-unresolved',
-  label: 'Unknown destination',
-  group: 'unresolved',
-};
-
-export const groupName = (group: Group) =>
-  groups.find(({ id }) => id === group)!.label;
-export const totalAmount = (flows: readonly Flow[]) =>
-  flows.reduce((sum, { amount }) => sum + amount, 0);
-
-function hash(key: string) {
-  let value = 2166136261;
-  for (const char of key)
-    value = Math.imul(value ^ char.charCodeAt(0), 16777619);
-  return value >>> 0;
+export function destinationToken(asset: TraceAsset): Token | undefined {
+  if (!asset.mint || !['sol', 'stablecoins', 'tokens'].includes(asset.group)) return;
+  return { id: asset.group === 'sol' ? 'solana' : asset.mint, symbol: asset.label, name: asset.name ?? asset.label, logo: asset.logo,
+    kind: asset.group as Token['kind'] };
 }
 
-export function buildScenario(catalog: readonly Token[], snapshot: number) {
-  const { seed, day } = snapshots[snapshot];
-  const assets: Asset[] = catalog.map((token) => ({
-    id: token.id,
-    label: token.symbol,
-    group: token.kind,
-    token,
-  }));
-  const byId = new Map(assets.map((asset) => [asset.id, asset]));
-  const other = assets.filter(({ group }) => group === 'tokens');
-  const liquid = assets.filter(({ group }) => group !== 'tokens');
-  const indexes = new Map(other.map(({ id }, index) => [id, index]));
-  const fromIndex = new Map<string, Flow[]>();
-  const toIndex = new Map<string, Flow[]>();
-
-  for (const from of assets) {
-    const offset = indexes.get(from.id);
-    const targets = new Set<Asset>(liquid);
-    if (offset !== undefined) targets.add(other[(offset + 1) % other.length]);
-    for (let pick = 0; pick < Math.min(11, other.length); pick++) {
-      targets.add(other[hash(`${from.id}:${seed}:${pick}`) % other.length]);
-    }
-    targets.delete(from);
-    const flows = [...targets].map((to, index): Flow => {
-      const signal = hash(`${from.id}:${to.id}:${seed}`);
-      return {
-        from,
-        to,
-        evidence:
-          index % 3 === 2 && to.group === 'tokens' ? 'community' : 'capital',
-        amount: 1_450 + (signal % 29_600),
-        hour: 1 + (signal % 21),
-      };
-    });
-    fromIndex.set(from.id, flows);
-    for (const flow of flows) {
-      const incoming = toIndex.get(flow.to.id);
-      if (incoming) incoming.push(flow);
-      else toIndex.set(flow.to.id, [flow]);
-    }
-  }
-  return { byId, fromIndex, toIndex, seed, day };
-}
-
-export type Scenario = ReturnType<typeof buildScenario>;
-
-export type Migration = {
-  focal: Asset;
-  origins: Flow[];
-  destinations: Flow[];
-  nextWave: Flow[];
-  proceeds: number;
-  attributed: number;
-  inflow: number;
-  communityBuys: number;
-  retained: number;
-  unresolved: number;
-};
-
-export function getTimelineExample(token: Token, snapshot = snapshots.length - 1) {
-  const catalog = [token, ...illustrativeTokens.filter(({ id }) => id !== token.id)];
-  return { date: snapshots[snapshot].label, migration: getMigration(token, buildScenario(catalog, snapshot)) };
-}
-
-export function getMigration(token: Token, scenario: Scenario): Migration {
-  const { byId, fromIndex, toIndex, seed } = scenario;
-  const focal = byId.get(token.id)!;
-  const seedKey = hash(`${token.id}:${seed}`);
-  const amount = (key: string) => 4_300 + (hash(`${seedKey}:${key}`) % 42_600);
-  const tracked = fromIndex.get(token.id) ?? [];
-  const venues = [...bridges, ...exchanges];
-  const origins: Flow[] = [
-    ...(toIndex.get(token.id) ?? []).map((flow) => ({
-      ...flow,
-      hour: -flow.hour,
-    })),
-    {
-      from: fresh,
-      to: focal,
-      evidence: 'capital',
-      amount: amount('fresh'),
-      hour: -1,
-    },
-    ...venues.slice(0, 4).map((from, index): Flow => ({
-      from,
-      to: focal,
-      evidence: 'transfer',
-      amount: amount(`${from.id}-in`),
-      hour: -5 - index * 3,
-    })),
-  ];
-  const destinations: Flow[] = [
-    ...tracked,
-    ...venues.map((to, index): Flow => ({
-      from: focal,
-      to,
-      evidence: 'transfer',
-      amount: amount(to.id),
-      hour: 6 + index * 3,
-    })),
-    {
-      from: focal,
-      to: retained,
-      evidence: 'capital',
-      amount: amount('retained'),
-      hour: 24,
-    },
-    {
-      from: focal,
-      to: unresolved,
-      evidence: 'capital',
-      amount: amount('unresolved'),
-      hour: 24,
-    },
-  ];
-  const nextWave = tracked.flatMap(({ to }, index) => {
-    const next = (fromIndex.get(to.id) ?? []).filter(
-      (flow) => flow.to.id !== token.id,
-    );
-    if (!next.length) return [];
-    const start = (seedKey + index * 7) % next.length;
-    return [next[start], next[(start + 1) % next.length]]
-      .filter((flow, i) => i === 0 || flow !== next[start])
-      .map((flow): Flow => ({
-        ...flow,
-        evidence: 'community',
-        amount: Math.round(flow.amount * 0.48),
-        hour: 25 + ((flow.hour + index) % 24),
-      }));
+export function projectTrace(token: Token, data: MigrationTrace): Migration {
+  const focal = { id: token.id, label: token.symbol, group: token.kind, token };
+  const asset = (item: TraceAsset) => ({ ...item, token: destinationToken(item) });
+  const flow = (row: TraceRoute, before: boolean): Flow => ({
+    from: before ? asset(row.asset) : focal, to: before ? focal : asset(row.asset),
+    evidence: row.asset.group === 'bridges' || row.asset.group === 'exchanges' ? 'transfer' : 'capital',
+    amount: row.usd, hour: (row.at - data.asOf) / 3_600_000,
   });
-  const allocation = destinations.filter(
-    ({ evidence }) => evidence === 'capital',
-  );
-  const proceeds = totalAmount(allocation);
-  const attributed = totalAmount(allocation.filter(({ to }) => !!to.token));
-  return {
-    focal,
-    origins,
-    destinations,
-    nextWave,
-    proceeds,
-    attributed,
-    inflow: totalAmount(
-      origins.filter(({ evidence }) => evidence === 'capital'),
-    ),
-    communityBuys: totalAmount(nextWave),
-    retained: destinations.find(({ to }) => to === retained)!.amount,
-    unresolved: destinations.find(({ to }) => to === unresolved)!.amount,
-  };
+  const origins = data.origins.map(row => flow(row, true));
+  const destinations = data.destinations.map(row => flow(row, false));
+  const nextWave = data.laterBuys.flatMap((row): Flow[] => row.saleEquivalentUsd && destinations.some(item => item.to.id === row.paidWith.id) ? [{
+    from: asset(row.paidWith), to: asset(row.asset), evidence: 'community', amount: row.saleEquivalentUsd, hour: (row.at - data.asOf) / 3_600_000,
+  }] : []);
+  return { focal, origins, destinations, nextWave, inflow: totalAmount(origins) };
+}
+
+export function rankRoutes(routes: TraceRoute[]) {
+  const totals = new Map<string, { asset: TraceAsset; usd: number }>();
+  for (const { asset, usd } of routes) {
+    const previous = totals.get(asset.id);
+    totals.set(asset.id, { asset, usd: (previous?.usd ?? 0) + usd });
+  }
+  return [...totals.values()].sort((a, b) => b.usd - a.usd);
 }
 
 export function roundedShares(amounts: number[]) {
   const total = amounts.reduce((sum, amount) => sum + amount, 0);
   if (!total) return amounts.map(() => 0);
-  const units = amounts.map((amount) => (amount / total) * 1_000);
+  const units = amounts.map((amount) => amount / total * 1_000);
   const rounded = units.map(Math.floor);
   const remainder = 1_000 - rounded.reduce((sum, unit) => sum + unit, 0);
-  units
-    .map((unit, index) => ({ index, fraction: unit - rounded[index] }))
-    .sort((a, b) => b.fraction - a.fraction)
-    .slice(0, remainder)
-    .forEach(({ index }) => {
-      rounded[index]++;
-    });
+  units.map((unit, index) => ({ index, fraction: unit - rounded[index] }))
+    .sort((a, b) => b.fraction - a.fraction).slice(0, remainder).forEach(({ index }) => { rounded[index]++; });
   return rounded.map((unit) => unit / 1_000);
 }
 
+export const money = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 2 });
 export const count = new Intl.NumberFormat('en-US');
-export const money = new Intl.NumberFormat('en-US', {
-  style: 'currency',
-  currency: 'USD',
-  maximumFractionDigits: 0,
-});
-export const percent = new Intl.NumberFormat('en-US', {
-  style: 'percent',
-  maximumFractionDigits: 1,
-});
-export const flowTime = new Intl.DateTimeFormat('en-US', {
-  month: 'short',
-  day: 'numeric',
-  hour: '2-digit',
-  minute: '2-digit',
-  hourCycle: 'h23',
-  timeZone: 'UTC',
-});
+export const percent = new Intl.NumberFormat('en-US', { style: 'percent', maximumFractionDigits: 1 });
+export const flowTime = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit', hourCycle: 'h23', timeZone: 'UTC' });

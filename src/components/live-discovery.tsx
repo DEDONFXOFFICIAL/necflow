@@ -23,11 +23,14 @@ import {
   type GraveyardPage,
   type RadarPage,
 } from '../lib/market-types';
+import type { MigrationTrace } from '../lib/trace-types';
 import { DataStatus } from './market-analysis';
-import { buildScenario, getMigration, snapshots } from './migration-data';
-import { DemoBadge } from './signals';
+import { DataCredit } from './data-credit';
+import { destinationToken, percent, rankRoutes } from './migration-data';
+import { Coverage, EvidenceState, TraceCredit } from './migration-evidence';
+import { EvidenceTag } from './signals';
 import { TokenSearch } from './token-search';
-import { illustrativeTokens, TokenIcon } from './tokens';
+import { TokenIcon } from './tokens';
 import { useMarket } from './use-market';
 import { WorkspaceLink } from './workspace-link';
 import { WorkspaceSelect } from './workspace-select';
@@ -108,7 +111,9 @@ export function TokenExplorer() {
           <h2>Solana market directory</h2>
           <p>CoinGecko USD markets</p>
         </div>
+        {!state.loading && <EvidenceTag status={data?.rows.length ? 'Observed' : 'Unavailable'} />}
       </div>
+      <DataCredit />
       <div className="discovery-controls">
         <TokenSearch scope="discovery" />
         <WorkspaceSelect
@@ -212,14 +217,9 @@ function GraveyardDrawer({
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const title = useId();
-  const scenario = buildScenario(
-    [token, ...illustrativeTokens.filter(({ id }) => id !== token.id)],
-    snapshots.length - 1,
-  );
-  const destinations = getMigration(token, scenario)
-    .destinations.filter(({ evidence }) => evidence === 'community')
-    .sort((a, b) => b.amount - a.amount)
-    .slice(0, 3);
+  const state = useMarket<MigrationTrace>(token.address ? { op: 'migration-evidence', token: token.address } : null);
+  const trace = state.data;
+  const destinations = rankRoutes(trace?.destinations ?? []).filter(({ asset }) => asset.group !== 'retained' && asset.group !== 'unresolved').slice(0, 3);
 
   useEffect(() => {
     const drawer = dialog.current;
@@ -250,6 +250,7 @@ function GraveyardDrawer({
       </header>
       <div className="graveyard-drawer-section">
         <h3>What happened to its market cap</h3>
+        <EvidenceTag status="Observed" />
         <p>{token.symbol} reached a recorded market cap of {usd(token.peakCap)} on {formatPeakDate(token.peakDate)}.</p>
         <p>Its latest reported cap is {usd(token.cap)}, {changePercent(-token.fromPeak).replace(/^\+/, '')} below that peak.</p>
         <p>CoinGecko USD market caps from {formatPeakDate(token.historyStart)} through {formatPeakDate(token.historyEnd)}.</p>
@@ -275,8 +276,9 @@ function GraveyardDrawer({
         </dl>
       </div>
       <div className="graveyard-drawer-section">
-        <div className="graveyard-drawer-demo-heading">
+        <div className="graveyard-drawer-evidence-heading">
           <h3>What the figures tell us</h3>
+          <EvidenceTag status="Derived" />
         </div>
         <p>
           Market cap estimates the value of circulating tokens. This decline shows how much that estimate fell.
@@ -284,19 +286,21 @@ function GraveyardDrawer({
         </p>
       </div>
       <div className="graveyard-drawer-section">
-        <div className="graveyard-drawer-demo-heading">
+        <div className="graveyard-drawer-evidence-heading">
           <h3>Where the community went</h3>
-          <DemoBadge />
+          {destinations.length > 0 && <EvidenceTag status="Derived" />}
         </div>
-        <ul className="graveyard-drawer-destinations">
-          {destinations.map(({ to }) => (
-            <li key={to.id}>
-              {to.token && <TokenIcon token={to.token} />}
-              <strong>{to.label}</strong>
-              {to.token && <span>{to.token.name}</span>}
-            </li>
-          ))}
-        </ul>
+        <p><EvidenceTag status="Unavailable" /> Historical wallet destinations at the recorded peak require trade and wallet coverage from that period.</p>
+        {trace?.pool && <Coverage trace={trace} side="sell" />}
+        {trace?.pool && <TraceCredit trace={trace} />}
+        {destinations.length && trace ? <>
+          <p>These destinations come from recent pool trades. Tracing the historical market-cap decline requires historical trades and wallet histories.</p>
+          <ul className="graveyard-drawer-destinations">{destinations.map(({ asset, usd }) => {
+            const destination = destinationToken(asset);
+            return <li key={asset.id}>{destination && <TokenIcon token={destination} />}<strong>{asset.label}</strong>
+              <span>{percent.format(usd / trace.sells.matchedUsd)} of matched sales</span></li>;
+          })}</ul>
+        </> : <EvidenceState loading={state.loading} reason={state.error ?? trace?.reason ?? (token.address ? 'No named destination was established for recent sampled sells.' : 'No Solana mint address is available for tracing.')} retry={state.error ? state.retry : undefined} />}
       </div>
       <WorkspaceLink
         prefetch={false}
@@ -337,7 +341,9 @@ export function Graveyard() {
             Sorted by current market cap, lowest first.
           </p>
         </div>
+        {!state.loading && <EvidenceTag status={data?.rows.length ? 'Derived' : 'Unavailable'} />}
       </div>
+      <DataCredit />
       <form
         className="discovery-controls graveyard-controls"
         onSubmit={(event) => {
@@ -466,7 +472,7 @@ export function MigrationRadar() {
           </p>
         </div>
         <span className="data-badge">
-          <span className="status-dot" /> Live pool feed
+          <span className="status-dot" /> {state.loading ? 'Loading' : cards.length ? 'Observed' : 'Unavailable'}
         </span>
       </div>
       <section className="research-panel radar-panel">
@@ -480,6 +486,8 @@ export function MigrationRadar() {
           </div>
           <WorkspaceSelect label="Sort trending pools" prefix="Sort" value={order} choices={radarSorts} onChange={setOrder} />
         </div>
+        <DataCredit onchain />
+        {!state.loading && <EvidenceTag status={cards.length ? 'Observed' : 'Unavailable'} />}
         {state.loading || state.error ? (
           <DataStatus {...state} />
         ) : cards.length ? (

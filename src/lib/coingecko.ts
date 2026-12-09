@@ -1,6 +1,7 @@
 import 'server-only';
 import { unstable_cache } from 'next/cache';
 import { migrationRefreshSeconds, summarizeMigrationSwaps, type MigrationIndexReading } from './migration-index';
+import type { PoolSample, SampleTrade, TokenSecurity } from './trace-types';
 import {
   graveyardCapLimits,
   graveyardPeakCap,
@@ -210,6 +211,10 @@ type OnchainAsset = {
   description?: string;
   categories?: string[];
   holders?: { count?: number; distribution_percentage?: { top_10?: number } };
+  mint_authority?: string | null;
+  freeze_authority?: string | null;
+  is_honeypot?: boolean | string;
+  gt_verified?: boolean;
 };
 type Pool = {
   id: string;
@@ -702,6 +707,124 @@ const getRecentPoolSwaps = unstable_cache(
 export async function getPoolSwaps(pool: string, address: string) {
   return (await getRecentPoolSwaps(pool, address)).slice(0, 8);
 }
+
+export const getMigrationPoolSample = unstable_cache(async (mint: string): Promise<PoolSample | null> => {
+  const [pool] = await getPricePools(mint).catch((error: unknown) => {
+    if (isMissing(error)) return [];
+    throw error;
+  });
+  if (!pool) return null;
+  const { address, name } = pool.attributes;
+  const result = await upstream<{ data: { id: string; attributes: {
+    tx_hash: string; tx_from_address?: string; block_timestamp: string;
+    from_token_address?: string; to_token_address?: string; volume_in_usd?: string;
+    from_token_amount?: string; to_token_amount?: string;
+  } }[] }>(`/onchain/networks/solana/pools/${address}/trades?token=${mint}`);
+  const seen = new Set<string>();
+  const trades: SampleTrade[] = [];
+  for (const { id, attributes } of result.data.slice(0, 300)) {
+    const at = Date.parse(attributes.block_timestamp);
+    const sell = attributes.from_token_address === mint;
+    const buy = attributes.to_token_address === mint;
+    if (seen.has(id) || !Number.isFinite(at) || sell === buy || !/^[1-9A-HJ-NP-Za-km-z]{64,88}$/.test(attributes.tx_hash)) continue;
+    seen.add(id);
+    const wallet = attributes.tx_from_address;
+    const volume = numeric(attributes.volume_in_usd);
+    const { from_token_address: from, to_token_address: to } = attributes;
+    trades.push({ signature: attributes.tx_hash, at, side: sell ? 'sell' : 'buy', wallet: wallet && isMint(wallet) ? wallet : null,
+      usd: volume !== null && volume > 0 ? volume : null, fromMint: from && isMint(from) ? from : null, toMint: to && isMint(to) ? to : null,
+      fromAmount: numeric(attributes.from_token_amount), toAmount: numeric(attributes.to_token_amount) });
+  }
+  return { address, name, trades };
+}, ['solana-trace-main-pool-v1'], { revalidate: 180 });
+
+const unsupportedTrace = new Map<string, number>();
+async function paidTrace<T>(endpoint: string, slug: string): Promise<T | null> {
+  if (!pro() || (unsupportedTrace.get(slug) ?? 0) > Date.now()) return null;
+  try { return await upstream<T>(endpoint); }
+  catch (error) {
+    if (error instanceof MarketProblem && error.status === 403) { unsupportedTrace.set(slug, Date.now() + 300_000); return null; }
+    if (isMissing(error)) return null;
+    throw error;
+  }
+}
+
+type OnchainTrade = { pool_address: string; tx_hash: string; tx_from_address: string; block_timestamp: string;
+  from_token_address: string; to_token_address: string; from_token_amount: string; to_token_amount: string; volume_in_usd: string };
+type OnchainTransfer = { tx_hash: string; token_address: string; amount: string | null; amount_raw: string; decimals: number;
+  block_timestamp: string; from_address: string; to_address: string };
+
+export async function getTraceWalletActivity(wallet: string, from: number, to: number, paymentMint: string) {
+  const params = new URLSearchParams({ from: String(Math.floor(from / 1000)), to: String(Math.floor(to / 1000)), per_page: '50' });
+  const root = `/onchain/networks/solana/wallets/${wallet}`;
+  const [trades, transfers] = await Promise.allSettled([
+    paidTrace<{ data: { id: string; attributes: OnchainTrade }[]; meta: { next_cursor: string | null } }>(`${root}/trades?${params}`, 'wallet-trades'),
+    paidTrace<{ data: { id: string; attributes: OnchainTransfer }[]; meta: { next_cursor: string | null } }>(`${root}/transfers?${params}`, 'wallet-transfers'),
+  ]);
+  const tradePage = trades.status === 'fulfilled' ? trades.value : null;
+  const transferPage = transfers.status === 'fulfilled' ? transfers.value : null;
+  if (!tradePage && !transferPage) return null;
+  return {
+    trades: tradePage?.data.map(({ id, attributes }) => ({ ...attributes, id })) ?? [],
+    transfers: transferPage?.data.map(({ id, attributes }) => ({ ...attributes, id })) ?? [],
+    complete: Boolean(tradePage?.meta?.next_cursor === null && transferPage?.meta?.next_cursor === null &&
+      paymentMint !== 'So11111111111111111111111111111111111111112'),
+    capped: Boolean(tradePage?.meta?.next_cursor || transferPage?.meta?.next_cursor),
+  };
+}
+
+export async function getTraceTopHolders(mint: string) {
+  const response = await paidTrace<{ data: { attributes: { last_updated_at?: string; holders: {
+    address: string; amount: string; label: string | null;
+  }[] } } }>(`/onchain/networks/solana/tokens/${mint}/top_holders?holders=40`, 'top-holders');
+  return response?.data.attributes ?? null;
+}
+
+export async function getTraceWalletPnl(wallet: string, mint: string) {
+  const response = await paidTrace<{ data: { attributes: { wallet_address: string; token_stats: {
+    network: string; address: string; realized_pnl_usd?: string; total_buy_count?: number; total_sell_count?: number;
+  }[] } } }>(`/onchain/wallets/${wallet}/pnl?networks=solana&per_page=50`, 'wallet-pnl');
+  if (response?.data.attributes.wallet_address !== wallet) return null;
+  const stats = response.data.attributes.token_stats.find(row => row.network === 'solana' && row.address === mint);
+  return stats && (stats.total_sell_count ?? 0) > 0 && (stats.total_buy_count ?? 0) > 0 ? numeric(stats.realized_pnl_usd) : null;
+}
+
+export async function getTokenSecurity(mint: string): Promise<TokenSecurity> {
+  const detail = await onchainInfo(mint);
+  const enabled = (authority?: string | null) => authority === 'yes' ? true : authority === 'no' ? false : null;
+  return {
+    mintAuthority: enabled(detail.mint_authority),
+    freezeAuthority: enabled(detail.freeze_authority),
+    honeypot: typeof detail.is_honeypot === 'boolean' ? detail.is_honeypot : null,
+    verified: typeof detail.gt_verified === 'boolean' ? detail.gt_verified : null,
+  };
+}
+
+export async function getTraceTokenMetadata(mints: ReadonlySet<string>) {
+  const result = new Map<string, Asset>();
+  if (!mints.size) return result;
+  for (const asset of await index()) {
+    if (asset.address && mints.has(asset.address)) result.set(asset.address, asset);
+  }
+  return result;
+}
+
+export const getTracePurchasePrices = unstable_cache(async (mint: string) => {
+  const { data } = await upstream<{ data: { id: string; attributes: {
+    tx_hash: string; tx_from_address: string; to_token_address: string; to_token_amount: string; volume_in_usd: string;
+  } }[] }>(`/onchain/networks/solana/tokens/${mint}/trades`);
+  const seen = new Set<string>();
+  const buys: { signature: string; wallet: string; amount: number; usd: number }[] = [];
+  for (const { id, attributes } of data.slice(0, 300)) {
+    if (seen.has(id) || attributes.to_token_address !== mint) continue;
+    seen.add(id);
+    const amount = numeric(attributes.to_token_amount);
+    const usd = numeric(attributes.volume_in_usd);
+    if (amount !== null && amount > 0 && usd !== null && usd > 0) buys.push({ signature: attributes.tx_hash,
+      wallet: attributes.tx_from_address, amount, usd });
+  }
+  return buys;
+}, ['solana-trace-purchase-prices-v1'], { revalidate: 180 });
 
 export async function getMigrationIndex(address: string): Promise<MigrationIndexReading | null> {
   const pools = await getPricePools(address).catch((error: unknown) => {
