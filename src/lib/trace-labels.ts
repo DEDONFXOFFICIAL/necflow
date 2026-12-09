@@ -29,4 +29,6 @@ export const bridgeLabels = new Map<string, TraceAsset>([
 
 export const unresolved: TraceAsset = { id: 'unresolved', label: 'Unresolved', group: 'unresolved' };
 export const retained: TraceAsset = { id: 'retained', label: 'Retained in reviewed window', group: 'retained' };
-export const fresh: TraceAsset = { id: 'fresh', label: 'New funding in window', group: 'fresh' };
+export const walletTransfer: TraceAsset = { id: 'wallet-transfer', label: 'Other address transfer', group: 'wallets' };
+export const wrapSol: TraceAsset = { id: 'wrap-sol', label: 'Wrapped SOL', group: 'wraps' };
+export const unwrapSol: TraceAsset = { id: 'unwrap-sol', label: 'Unwrapped SOL', group: 'wraps' };

@@ -1,6 +1,6 @@
 import 'server-only';
 import { unstable_cache } from 'next/cache';
-import { migrationRefreshSeconds, summarizeMigrationSwaps, type MigrationIndexReading } from './migration-index';
+import { migrationRefreshSeconds, migrationScore, summarizeMigrationSwaps, type MigrationIndexReading, type MigrationWindow } from './migration-index';
 import { traceTradeLimit, type PoolSample, type SampleTrade, type TokenSecurity } from './trace-types';
 import { bundledTokenLogo, coinGeckoLogo as logo } from './token-logos';
 import {
@@ -174,6 +174,7 @@ type Coin = Listed & {
   market_data?: {
     current_price?: { usd?: number };
     market_cap?: { usd?: number };
+    fully_diluted_valuation?: { usd?: number };
     total_volume?: { usd?: number };
     price_change_percentage_24h?: number;
     circulating_supply?: number;
@@ -189,6 +190,7 @@ type OnchainAsset = {
   coingecko_coin_id?: string | null;
   price_usd?: string;
   market_cap_usd?: string;
+  fdv_usd?: string;
   volume_usd?: { h24?: string };
   total_supply?: string;
   description?: string;
@@ -199,28 +201,32 @@ type OnchainAsset = {
   is_honeypot?: boolean | string;
   gt_verified?: boolean;
 };
+type PoolWindow = 'h1' | 'h6' | 'h24';
 type Pool = {
   id: string;
   attributes: {
     name: string;
     address: string;
+    base_token_price_usd?: string;
+    quote_token_price_usd?: string;
+    base_token_balance?: string;
+    quote_token_balance?: string;
     reserve_in_usd?: string;
     volume_usd?: { h24?: string };
-    buy_volume_usd?: { h24?: string };
-    sell_volume_usd?: { h24?: string };
+    buy_volume_usd?: Partial<Record<PoolWindow, string>>;
+    sell_volume_usd?: Partial<Record<PoolWindow, string>>;
     price_change_percentage?: { h24?: string };
-    transactions?: {
-      h24?: {
+    transactions?: Partial<Record<PoolWindow, {
         buys?: number;
         sells?: number;
         buyers?: number;
         sellers?: number;
-      };
-    };
+    }>>;
     pool_created_at?: string;
   };
   relationships?: {
     base_token?: { data?: { id: string } };
+    quote_token?: { data?: { id: string } };
     dex?: { data?: { id: string } };
   };
 };
@@ -322,14 +328,50 @@ async function lookupOnchain(address: string) {
   return { token, prices, details };
 }
 
+const onchainQuote = unstable_cache(async (address: string) => {
+  const { data } = await upstream<{ data: { attributes: {
+    token_prices?: Record<string, string | null>;
+    market_cap_usd?: Record<string, string | null>;
+    h24_price_change_percentage?: Record<string, string | null>;
+    h24_volume_usd?: Record<string, string | null>;
+  } } }>(`/onchain/simple/networks/solana/token_price/${address}?include_24hr_price_change=true&include_24hr_vol=true&include_market_cap=true&include_inactive_source=true`);
+  const quality = data.attributes;
+  return {
+    price: numeric(quality.token_prices?.[address]),
+    cap: numeric(quality.market_cap_usd?.[address]),
+    change: numeric(quality.h24_price_change_percentage?.[address]),
+    volume: numeric(quality.h24_volume_usd?.[address]),
+  };
+}, ['solana-onchain-price-change'], { revalidate: 90 });
+
+function poolTokenSide(pool: Pool, address: string) {
+  const id = 'solana_' + address;
+  if (pool.relationships?.base_token?.data?.id === id) return 'base';
+  if (pool.relationships?.quote_token?.data?.id === id) return 'quote';
+  return null;
+}
+
 async function getOnchainProfile(address: string): Promise<TokenProfile> {
-  const { token, prices, details } = await lookupOnchain(address);
+  const [{ token, prices, details }, quote] = await Promise.all([
+    lookupOnchain(address),
+    onchainQuote(address).catch(() => null),
+  ]);
+  const price = numeric(prices?.price_usd) ?? quote?.price ?? null;
+  const change = quote?.change ?? null;
+  const pools = price === null || change === null ? await getPricePools(address).catch(() => []) : [];
+  const main = pools.find(pool => poolTokenSide(pool, address));
+  const poolChange = main && poolTokenSide(main, address) === 'base'
+    ? numeric(main.attributes.price_change_percentage?.h24) : null;
+  const poolPrice = main && numeric(poolTokenSide(main, address) === 'base'
+    ? main.attributes.base_token_price_usd : main.attributes.quote_token_price_usd);
   return {
     ...token,
-    price: numeric(prices?.price_usd),
-    cap: numeric(prices?.market_cap_usd),
-    volume: numeric(prices?.volume_usd?.h24),
-    change: null,
+    price: price ?? poolPrice ?? null,
+    cap: numeric(prices?.market_cap_usd) ?? quote?.cap ?? null,
+    fdv: numeric(prices?.fdv_usd),
+    volume: numeric(prices?.volume_usd?.h24) ?? quote?.volume ?? null,
+    change: change ?? poolChange,
+    changeScope: change === null && poolChange !== null ? 'pool' : undefined,
     updated: null,
     rank: null,
     supply: null,
@@ -572,15 +614,22 @@ export const getProfile = unstable_cache(
       throw error;
     }
     const data = row.market_data;
+    const listedChange = numeric(data?.price_change_percentage_24h);
+    const listedCap = numeric(data?.market_cap?.usd);
+    const listedPrice = numeric(data?.current_price?.usd);
+    const fallback = listed.address && (listedChange === null || listedCap === null || listedPrice === null)
+      ? await getOnchainProfile(listed.address).catch(() => null) : null;
     return {
       ...listed,
       kind: kind(listed.id, row.categories),
       logo: logo(row.image?.small) ?? logo(row.image?.large),
       description: description(row.description?.en),
-      price: numeric(data?.current_price?.usd),
-      cap: numeric(data?.market_cap?.usd),
+      price: listedPrice ?? fallback?.price ?? null,
+      cap: listedCap ?? fallback?.cap ?? null,
+      fdv: numeric(data?.fully_diluted_valuation?.usd) ?? fallback?.fdv,
       volume: numeric(data?.total_volume?.usd),
-      change: numeric(data?.price_change_percentage_24h),
+      change: listedChange ?? fallback?.change ?? null,
+      changeScope: listedChange === null ? fallback?.changeScope : undefined,
       updated: data?.last_updated ?? null,
       rank: numeric(row.market_cap_rank),
       supply: numeric(data?.circulating_supply),
@@ -588,7 +637,7 @@ export const getProfile = unstable_cache(
       sourceUrl: `https://www.coingecko.com/en/coins/${encodeURIComponent(listed.id)}`,
     };
   },
-  ['solana-profile-v2'],
+  ['solana-profile-v3'],
   { revalidate: 300 },
 );
 
@@ -626,6 +675,23 @@ const getPricePools = unstable_cache(
   ['solana-price-pools-v1'],
   { revalidate: 300 },
 );
+
+const poolComposition = unstable_cache(async (address: string) => {
+  const { data } = await upstream<{ data: Pool }>(
+    `/onchain/networks/solana/pools/${address}?include_composition=true`,
+  );
+  return data;
+}, ['solana-pool-inventory'], { revalidate: 60 });
+
+export async function getMainPoolInventory(mint: string) {
+  const [pool] = await getPricePools(mint);
+  if (!pool) return null;
+  const composition = await poolComposition(pool.attributes.address);
+  const side = poolTokenSide(composition, mint);
+  if (!side) return null;
+  const balance = numeric(side === 'base' ? composition.attributes.base_token_balance : composition.attributes.quote_token_balance);
+  return balance !== null && balance > 0 ? { name: composition.attributes.name, balance } : null;
+}
 
 export async function getPoolActivity(
   address: string,
@@ -668,9 +734,12 @@ export async function getPoolActivity(
   return null;
 }
 
-const getRecentPoolSwaps = unstable_cache(
-  async (pool: string, token: string): Promise<PoolSwap[]> => {
+const getPoolSwapPage = unstable_cache(
+  async (pool: string, token: string, cursor = '') => {
+    const params = new URLSearchParams({ token });
+    if (cursor) params.set('cursor', cursor);
     const result = await upstream<{
+      meta?: { next_cursor?: string | null };
       data: {
         id: string;
         attributes: {
@@ -683,7 +752,7 @@ const getRecentPoolSwaps = unstable_cache(
           volume_in_usd?: string;
         };
       }[];
-    }>(`/onchain/networks/solana/pools/${pool}/trades?token=${token}`);
+    }>(`/onchain/networks/solana/pools/${pool}/trades?${params}`);
     const swaps: PoolSwap[] = [];
     const seen = new Set<string>();
     for (const { id, attributes } of result.data) {
@@ -705,14 +774,17 @@ const getRecentPoolSwaps = unstable_cache(
         volume: numeric(attributes.volume_in_usd),
       });
     }
-    return swaps.sort((a, b) => b.timestamp - a.timestamp);
+    return { swaps: swaps.sort((a, b) => b.timestamp - a.timestamp),
+      cursor: result.meta?.next_cursor,
+      mayHaveMore: Boolean(result.meta?.next_cursor || (result.meta?.next_cursor === undefined && result.data.length >= 300)),
+    };
   },
-  ['solana-recent-pool-swaps-v2'],
+  ['solana-recent-pool-swap-page'],
   { revalidate: pro() ? migrationRefreshSeconds : 60 },
 );
 
 export async function getPoolSwaps(pool: string, address: string) {
-  return (await getRecentPoolSwaps(pool, address)).slice(0, 8);
+  return (await getPoolSwapPage(pool, address)).swaps.slice(0, 8);
 }
 
 export const getMigrationPoolSample = unstable_cache(async (mint: string): Promise<PoolSample | null> => {
@@ -760,6 +832,20 @@ type OnchainTrade = { pool_address: string; tx_hash: string; tx_from_address: st
   from_token_address: string; to_token_address: string; from_token_amount: string; to_token_amount: string; volume_in_usd: string };
 type OnchainTransfer = { tx_hash: string; token_address: string; amount: string | null; amount_raw: string; decimals: number;
   block_timestamp: string; from_address: string; to_address: string };
+
+export const getPositionBuySample = unstable_cache(async (mint: string) => {
+  const { data } = await upstream<{ data: { id: string; attributes: OnchainTrade }[] }>(
+    `/onchain/networks/solana/tokens/${mint}/trades`,
+  );
+  const seen = new Set<string>();
+  return data.slice(0, 300).flatMap(({ id, attributes }) => {
+    const time = Date.parse(attributes.block_timestamp);
+    if (seen.has(id) || attributes.to_token_address !== mint || attributes.from_token_address === mint
+      || !isMint(attributes.tx_from_address) || !Number.isFinite(time)) return [];
+    seen.add(id);
+    return [{ address: attributes.tx_from_address, time }];
+  });
+}, ['solana-position-buys'], { revalidate: 180 });
 
 export async function getTraceWalletActivity(wallet: string, from: number, to: number, paymentMint: string) {
   const params = new URLSearchParams({ from: String(Math.floor(from / 1000)), to: String(Math.floor(to / 1000)), per_page: '50' });
@@ -841,19 +927,63 @@ export const getTracePurchasePrices = unstable_cache(async (mint: string) => {
   return buys;
 }, ['solana-trace-purchase-prices-v1'], { revalidate: 180 });
 
-export async function getMigrationIndex(address: string): Promise<MigrationIndexReading | null> {
+const pressurePool = unstable_cache(async (address: string) => {
+  const { data } = await upstream<{ data: Pool }>(
+    `/onchain/networks/solana/pools/${address}?include_volume_breakdown=true`,
+  );
+  return { pool: data, asOf: Date.now() };
+}, ['solana-pressure-pool'], { revalidate: pro() ? 30 : 60 });
+
+export async function getMigrationIndex(address: string, hours: MigrationWindow): Promise<MigrationIndexReading | null> {
   const pools = await getPricePools(address).catch((error: unknown) => {
     if (isMissing(error)) return [];
     throw error;
   });
   const pool = pools[0]?.attributes;
   if (!pool) return null;
-  const swaps = await getRecentPoolSwaps(pool.address, address).catch((error: unknown) => {
-    if (isMissing(error)) return [];
+  const poolRef = { poolAddress: pool.address, poolName: pool.name };
+  if (hours !== 12) {
+    const snapshot = await pressurePool(pool.address).catch(() => null);
+    const stats = snapshot?.pool;
+    const side = stats && poolTokenSide(stats, address);
+    const window: PoolWindow = `h${hours}`;
+    const counts = stats?.attributes.transactions?.[window];
+    if (snapshot && stats && side && counts && Number.isSafeInteger(counts.buys) && Number.isSafeInteger(counts.sells)
+      && counts.buys! >= 0 && counts.sells! >= 0) {
+      let buys = counts.buys!;
+      let sells = counts.sells!;
+      let buyUsd = numeric(stats.attributes.buy_volume_usd?.[window]);
+      let sellUsd = numeric(stats.attributes.sell_volume_usd?.[window]);
+      if (side === 'quote') {
+        [buys, sells] = [sells, buys];
+        [buyUsd, sellUsd] = [sellUsd, buyUsd];
+      }
+      return { ...poolRef, ...migrationScore(buys, sells, buyUsd, sellUsd), windowHours: hours, coverage: 'pool', asOf: snapshot.asOf };
+    }
+  }
+  const first = await getPoolSwapPage(pool.address, address).catch((error: unknown) => {
+    if (isMissing(error)) return null;
     throw error;
   });
-  const reading = summarizeMigrationSwaps(swaps);
-  return reading ? { ...reading, poolAddress: pool.address, poolName: pool.name } : null;
+  if (!first) return null;
+  const asOf = Date.now();
+  const boundary = asOf - hours * 3_600_000;
+  const swaps = new Map(first.swaps.map(swap => [swap.id, swap]));
+  const coversBoundary = () => [...swaps.values()].some(swap => swap.timestamp <= boundary);
+  let last = first;
+  const visited = new Set<string>();
+  for (let page = 1; page < 3 && pro(); page++) {
+    const cursor = last.cursor;
+    if (!cursor || visited.has(cursor) || coversBoundary()) break;
+    visited.add(cursor);
+    const next = await getPoolSwapPage(pool.address, address, cursor).catch(() => null);
+    if (!next) break;
+    for (const swap of next.swaps) swaps.set(swap.id, swap);
+    last = next;
+  }
+  const reading = summarizeMigrationSwaps([...swaps.values()], hours, asOf);
+  return reading ? { ...reading, ...poolRef, truncated: last.mayHaveMore && !coversBoundary() } : null;
+
 }
 
 const getPoolCloses = unstable_cache(

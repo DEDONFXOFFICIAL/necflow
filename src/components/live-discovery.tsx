@@ -26,9 +26,8 @@ import {
 } from '../lib/market-types';
 import type { MigrationTrace } from '../lib/trace-types';
 import { DataStatus } from './market-analysis';
-import { DataCredit } from './data-credit';
 import { destinationToken, percent, rankRoutes } from './migration-data';
-import { Coverage, EvidenceState, TraceCredit } from './migration-evidence';
+import { Coverage, EvidenceState } from './migration-evidence';
 import { EvidenceTag } from './signals';
 import { TokenSearch } from './token-search';
 import { TokenIcon } from './tokens';
@@ -110,11 +109,10 @@ export function TokenExplorer() {
         </span>
         <div>
           <h2>Solana market directory</h2>
-          <p>CoinGecko USD markets</p>
+          <p>Solana token markets in USD</p>
         </div>
         {!state.loading && <EvidenceTag status={data?.rows.length ? 'Observed' : 'Unavailable'} />}
       </div>
-      <DataCredit />
       <div className="discovery-controls">
         <TokenSearch scope="discovery" />
         <WorkspaceSelect
@@ -254,7 +252,7 @@ function GraveyardDrawer({
         <EvidenceTag status="Observed" />
         <p>{token.symbol} reached a recorded market cap of {usd(token.peakCap)} on {formatPeakDate(token.peakDate)}.</p>
         <p>Its latest reported cap is {usd(token.cap)}, {changePercent(-token.fromPeak).replace(/^\+/, '')} below that peak.</p>
-        <p>CoinGecko USD market caps from {formatPeakDate(token.historyStart)} through {formatPeakDate(token.historyEnd)}.</p>
+        <p>Recorded market caps from {formatPeakDate(token.historyStart)} through {formatPeakDate(token.historyEnd)}.</p>
         <dl className="graveyard-drawer-metrics">
           <div>
             <dt>Peak market cap</dt>
@@ -279,7 +277,6 @@ function GraveyardDrawer({
       <div className="graveyard-drawer-section">
         <div className="graveyard-drawer-evidence-heading">
           <h3>What the figures tell us</h3>
-          <EvidenceTag status="Derived" />
         </div>
         <p>
           Market cap estimates the value of circulating tokens. This decline shows how much that estimate fell.
@@ -289,11 +286,9 @@ function GraveyardDrawer({
       <div className="graveyard-drawer-section">
         <div className="graveyard-drawer-evidence-heading">
           <h3>Where the community went</h3>
-          {destinations.length > 0 && <EvidenceTag status="Derived" />}
         </div>
         <p><EvidenceTag status="Unavailable" /> Historical wallet destinations at the recorded peak require trade and wallet coverage from that period.</p>
         {trace?.pool && <Coverage trace={trace} side="sell" />}
-        {trace?.pool && <TraceCredit trace={trace} />}
         {destinations.length && trace ? <>
           <p>These destinations come from recent pool trades. Tracing the historical market-cap decline requires historical trades and wallet histories.</p>
           <ul className="graveyard-drawer-destinations">{destinations.map(({ asset, usd }) => {
@@ -357,9 +352,7 @@ export function Graveyard() {
             Sorted by current market cap, lowest first.
           </p>
         </div>
-        {!state.loading && <EvidenceTag status={data?.rows.length ? 'Derived' : 'Unavailable'} />}
       </div>
-      <DataCredit />
       <form
         className="discovery-controls graveyard-controls"
         onSubmit={(event) => {
@@ -455,14 +448,14 @@ export function Graveyard() {
       )}
       {data?.pending && (
         <p className="research-note" role="status">
-          {data.warning ?? 'Checking more CoinGecko histories for this page.'}
+          {data.warning ?? 'Checking more histories for this page.'}
           {data.warning && !data.retryAfter && (
             <> <button className="subtle-button" type="button" onClick={state.retry}>Retry histories</button></>
           )}
         </p>
       )}
       <p className="research-note">
-        CoinGecko supplies the USD market caps. Open a record to see the period its history covers.
+        Open a record to see the dates its market cap history covers.
       </p>
       {selection && (
         <GraveyardDrawer token={selection} onClose={() => setSelection(null)} />
@@ -490,7 +483,7 @@ export function MigrationRadar() {
         <div>
           <h2>Solana pool activity</h2>
           <p>
-            Trending pools from GeckoTerminal. Trading and liquidity can surface
+            Trading and liquidity in trending pools can surface
             destinations to investigate. They do not identify migrating capital,
             whales, or the source of incoming funds.
           </p>
@@ -506,11 +499,10 @@ export function MigrationRadar() {
           </span>
           <div>
             <h2>Trending destinations</h2>
-            <p>Rankings from GeckoTerminal · 24h trading window</p>
+            <p>24-hour trading window</p>
           </div>
           <WorkspaceSelect label="Sort trending pools" prefix="Sort" value={order} choices={radarSorts} onChange={setOrder} />
         </div>
-        <DataCredit onchain />
         {!state.loading && <EvidenceTag status={cards.length ? 'Observed' : 'Unavailable'} />}
         {state.loading || state.error ? (
           <DataStatus {...state} />
@@ -563,7 +555,7 @@ export function MigrationRadar() {
             ))}
           </div>
         ) : (
-          <DataStatus empty="GeckoTerminal has no trending pools on this page." />
+          <DataStatus empty="No trending pools are available on this page." />
         )}
         {state.data && (
           <div className="workbench-footer">

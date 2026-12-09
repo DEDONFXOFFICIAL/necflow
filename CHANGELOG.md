@@ -11,6 +11,9 @@ This log covers NecFlow work from December 1, 2026, the Long Tail hackathon star
 - Reconciled the Timeline tables and review by splitting sample volume, reviewed trades, pool payouts, and history-linked transfers. Later-buy values now use the same observed USD basis across the map and table.
 - Refreshed bundled token images from CoinGecko and reused the provider logos across discovery, timelines, search, and swaps. Removed hand-drawn and ticker substitutes.
 - Updated Graveyard eligibility to a recorded peak of at least $800,000. Paginated qualifying tokens 10 at a time by ascending current market cap and kept peak dates and history coverage on each record.
+- Added on-chain 24-hour price change, separately labelled fully diluted value, and selectable 1-, 6-, 12-, and 24-hour Flow Pressure windows.
+- Made migration shares visible on the map and added group breakdowns. Lead Community with the first later purchases found. Moved provider credits to the footer.
+- Added the NecTrader entry-cohort comparison and optional exit-cost fields for Jupiter quotes.
 
 ## 2026-12-08
 

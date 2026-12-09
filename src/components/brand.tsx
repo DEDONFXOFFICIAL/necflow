@@ -46,10 +46,10 @@ export function Attribution({ showSource = true }: { showSource?: boolean }) {
   return (
     <footer className="product-footer">
       <a href="https://www.coingecko.com/en/api" target="_blank" rel="noreferrer">
-        Data provided by CoinGecko <ArrowUpRight size={13} />
+        CoinGecko <ArrowUpRight size={13} />
       </a>
       <a href="https://www.geckoterminal.com" target="_blank" rel="noreferrer">
-        On-chain data provided by GeckoTerminal <ArrowUpRight size={13} />
+        GeckoTerminal <ArrowUpRight size={13} />
       </a>
       {showSource && (
         <a

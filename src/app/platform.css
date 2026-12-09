@@ -917,6 +917,13 @@
   white-space: nowrap;
   text-overflow: ellipsis;
 }
+.token-context-quote {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: 7px;
+  margin-top: 4px;
+  font: 600 11px/1.3 var(--mono);
+}
 .token-copy {
   width: 34px;
   height: 34px;

@@ -14,7 +14,7 @@ import {
   searchTokens,
 } from '../../../lib/coingecko';
 import { graveyardCapLimits, historyRanges, isMint, isTokenRef } from '../../../lib/market-types';
-import { migrationRefreshSeconds } from '../../../lib/migration-index';
+import { migrationRefreshSeconds, migrationWindows } from '../../../lib/migration-index';
 import { getHolderSnapshot, getMigrationTrace, getWalletPnlSignal } from '../../../lib/migration-trace';
 import { traceCacheSeconds } from '../../../lib/trace-types';
 
@@ -93,10 +93,14 @@ export async function GET(request: Request) {
     if (operation === 'pool-activity' || operation === 'migration-index') {
       if (!isMint(ref))
         throw new MarketProblem(400, 'A Solana mint address is required.');
-      if (operation === 'migration-index')
-        return read(await getMigrationIndex(ref), migrationRefreshSeconds, {
+      if (operation === 'migration-index') {
+        const requested = params.get('hours') ?? '1';
+        const hours = migrationWindows.find(window => String(window) === requested);
+        if (!hours) throw new MarketProblem(400, 'Choose a 1, 6, 12, or 24 hour window.');
+        return read(await getMigrationIndex(ref, hours), migrationRefreshSeconds, {
           'Cache-Control': `public, max-age=0, s-maxage=${migrationRefreshSeconds / 3}`,
         });
+      }
       return read(await getPoolActivity(ref), 180);
     }
     if (operation === 'pool-swaps') {

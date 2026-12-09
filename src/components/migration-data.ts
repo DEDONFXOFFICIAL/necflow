@@ -3,7 +3,8 @@ import type { Token } from './tokens';
 
 export const groups = [
   { id: 'stablecoins', label: 'Stablecoins' }, { id: 'sol', label: 'SOL' }, { id: 'tokens', label: 'Other tokens' },
-  { id: 'bridges', label: 'Bridges' }, { id: 'exchanges', label: 'Exchanges' }, { id: 'fresh', label: 'New funding' },
+  { id: 'swaps', label: 'DEX swaps' }, { id: 'exchanges', label: 'Centralized exchanges' },
+  { id: 'bridges', label: 'Bridges' }, { id: 'wraps', label: 'SOL wrap or unwrap' }, { id: 'wallets', label: 'Other address transfers' },
   { id: 'retained', label: 'Retained' }, { id: 'unresolved', label: 'Unresolved' },
 ] as const;
 
@@ -12,8 +13,7 @@ export type Evidence = 'capital' | 'community' | 'transfer';
 export type Asset = TraceAsset & { token?: Token };
 export type Flow = { from: Asset; to: Asset; evidence: Evidence; amount: number; hour: number };
 export type Migration = { focal: Asset; origins: Flow[]; destinations: Flow[]; nextWave: Flow[]; inflow: number };
-export const evidenceTypes: Evidence[] = ['capital', 'community', 'transfer'];
-export const evidenceName: Record<Evidence, string> = { capital: 'Reviewed flow', community: 'Priced later buy', transfer: 'Venue transfer' };
+export const evidenceName: Record<Evidence, string> = { capital: 'Pool legs and swaps', community: 'Priced later buy', transfer: 'Linked transfer' };
 export const groupName = (group: Group) => groups.find(({ id }) => id === group)!.label;
 export const totalAmount = (flows: readonly Flow[]) => flows.reduce((sum, { amount }) => sum + amount, 0);
 
@@ -25,18 +25,37 @@ export function destinationToken(asset: TraceAsset): Token | undefined {
 
 export function projectTrace(token: Token, data: MigrationTrace): Migration {
   const focal = { id: token.id, label: token.symbol, group: token.kind, token };
-  const asset = (item: TraceAsset) => ({ ...item, token: destinationToken(item) });
-  const flow = (row: TraceRoute, before: boolean): Flow => ({
-    from: before ? asset(row.asset) : focal, to: before ? focal : asset(row.asset),
-    evidence: row.asset.group === 'bridges' || row.asset.group === 'exchanges' ? 'transfer' : 'capital',
-    amount: row.usd, hour: (row.at - data.asOf) / 3_600_000,
-  });
+  const asset = (item: TraceAsset, group = item.group) => ({ ...item, group, token: destinationToken(item) });
+  const flow = (row: TraceRoute, before: boolean): Flow => {
+    const group = routeGroup(row);
+    const endpoint = asset(row.asset, group);
+    return {
+      from: before ? endpoint : focal, to: before ? focal : endpoint,
+      evidence: ['bridges', 'exchanges', 'wallets', 'wraps'].includes(group) ? 'transfer' : 'capital',
+      amount: row.usd, hour: (row.at - data.asOf) / 3_600_000,
+    };
+  };
   const origins = data.origins.map(row => flow(row, true));
   const destinations = data.destinations.map(row => flow(row, false));
-  const nextWave = data.laterBuys.flatMap((row): Flow[] => row.observedUsd !== null && destinations.some(item => item.to.id === row.paidWith.id) ? [{
+  const nextWave = data.laterBuys.flatMap((row): Flow[] => row.matchesPayoutAsset && row.observedUsd !== null && destinations.some(item => item.to.id === row.paidWith.id) ? [{
     from: asset(row.paidWith), to: asset(row.asset), evidence: 'community', amount: row.observedUsd, hour: (row.at - data.asOf) / 3_600_000,
   }] : []);
   return { focal, origins, destinations, nextWave, inflow: totalAmount(origins) };
+}
+
+export function routeGroup(route: TraceRoute): Group {
+  return route.via === 'swap' ? 'swaps' : route.asset.group;
+}
+
+export function groupedRoutes(routes: TraceRoute[]) {
+  const amounts = new Map<Group, number>();
+  for (const route of routes) {
+    const group = routeGroup(route);
+    amounts.set(group, (amounts.get(group) ?? 0) + route.usd);
+  }
+  const rows = [...amounts].sort((a, b) => b[1] - a[1]);
+  const shares = roundedShares(rows.map(([, usd]) => usd));
+  return rows.map(([group, usd], index) => ({ group, label: groupName(group), usd, share: shares[index] }));
 }
 
 export function rankRoutes(routes: TraceRoute[]) {
@@ -52,7 +71,7 @@ const reviewPhases = ['pool', 'history', 'retained', 'unresolved'] as const;
 
 export function phaseLabel(phase: TracePhase, side: 'buy' | 'sell') {
   if (phase === 'pool') return side === 'buy' ? 'Pool payment only' : 'Pool payout only';
-  if (phase === 'history') return side === 'buy' ? 'Earlier funding linked' : 'Later transfer linked';
+  if (phase === 'history') return side === 'buy' ? 'Earlier movement linked' : 'Later movement linked';
   if (phase === 'retained') return 'Retained in window';
   return 'Unresolved';
 }
@@ -83,17 +102,58 @@ export function reviewRoutes(routes: TraceRoute[]) {
   };
 }
 
-export function describeTrace(trace: MigrationTrace, side: 'buy' | 'sell') {
+const sentenceList = new Intl.ListFormat('en-US');
+
+export function describeTrace(trace: MigrationTrace, side: 'buy' | 'sell', symbol?: string) {
   const buying = side === 'buy';
-  const review = reviewRoutes(buying ? trace.origins : trace.destinations);
+  const routes = buying ? trace.origins : trace.destinations;
+  const review = reviewRoutes(routes);
   if (!review.rows.length) return trace.reason ?? 'The pool sample did not include a usable trade for this review.';
-  const link = review.rows.find(row => row.phase === 'history');
-  const pool = review.rows.find(row => row.phase === 'pool');
-  if (link) return `${link.asset.label} was the largest ${buying ? 'earlier funding link' : 'later transfer link'}. ` +
-    `It accounted for ${money.format(link.displayedUsd)} of the ${money.format(review.totalUsd)} reviewed.`;
-  if (pool) return `${pool.asset.label} was the largest ${buying ? 'pool payment' : 'pool payout'}. ` +
-    `Wallet records did not establish ${buying ? 'earlier funding for those payments' : 'where those proceeds moved afterward'}.`;
-  return 'These reviewed trades show retained balances, unresolved activity, or both.';
+  const coverage = buying ? trace.buys : trace.sells;
+  const groups = sentenceList.format(groupedRoutes(routes).slice(0, 3).map(row => `${row.label} (${percent.format(row.share)})`));
+  const poolOnly = review.phases.find(row => row.phase === 'pool')?.share ?? 0;
+  const subject = symbol ? `${symbol} ` : '';
+  const opening = `We reviewed one trade each from ${coverage.matched} of ${coverage.wallets} sampled ${buying ? 'buyer' : 'seller'} addresses.`;
+  const scope = coverage.sampleUsd > 0
+    ? ` Those trades covered ${percent.format(coverage.matchedUsd / coverage.sampleUsd)} of the priced ${side} volume in the sample.` : '';
+  const shares = ` The largest categories of reviewed ${subject}${side} value were ${groups}.`;
+  const direct = poolOnly > 0 ? ` For ${percent.format(poolOnly)}, the evidence ends at the pool ${buying ? 'payment' : 'payout'}.` : '';
+  return opening + scope + shares + direct;
+}
+
+export function laterPurchases(trace: MigrationTrace) {
+  const groups = new Map<string, { asset: TraceAsset; count: number; amount: number; priced: number; usd: number }>();
+  const links = new Map<string, { paidWith: TraceAsset; asset: TraceAsset; count: number; matched: number }>();
+  for (const row of trace.laterBuys) {
+    const item = groups.get(row.asset.id) ?? { asset: row.asset, count: 0, amount: 0, priced: 0, usd: 0 };
+    item.count++;
+    item.amount += row.amount;
+    if (row.observedUsd !== null) { item.usd += row.observedUsd; item.priced++; }
+    groups.set(row.asset.id, item);
+    const key = row.paidWith.id + ':' + row.asset.id;
+    const link = links.get(key) ?? { paidWith: row.paidWith, asset: row.asset, count: 0, matched: 0 };
+    link.count++;
+    if (row.matchesPayoutAsset) link.matched++;
+    links.set(key, link);
+  }
+  const ordered = [...groups.values()].sort((a, b) => b.count - a.count || b.usd - a.usd);
+  const shares = roundedShares(ordered.map(row => row.count));
+  const orderedPaths = [...links.values()].sort((a, b) => b.count - a.count);
+  const pathShares = roundedShares(orderedPaths.map(row => row.count));
+  return {
+    rows: ordered.map((row, i) => ({ ...row, share: shares[i] })),
+    paths: orderedPaths.map((row, i) => ({ ...row, share: pathShares[i] })),
+  };
+}
+
+export function describeLaterPurchases(trace: MigrationTrace, symbol: string) {
+  const { rows: [leading], paths: [path] } = laterPurchases(trace);
+  if (!leading) return `The review found no later purchase of a different token among the sampled ${symbol} sellers.`;
+  const sellers = trace.laterBuys.length;
+  const overview = `Of ${trace.sells.matched} reviewed ${symbol} seller addresses, ${sellers} later bought another token.`;
+  const destination = ` ${leading.asset.label} drew ${percent.format(leading.share)} of those addresses based on their first later purchase.`;
+  const funding = path ? ` The most common route used ${path.paidWith.label} to buy ${path.asset.label}.` : '';
+  return overview + destination + funding;
 }
 
 export function roundedShares(amounts: number[]) {

@@ -24,13 +24,11 @@ import {
 } from '../lib/market-types';
 import { CommunityPreviews } from './community-previews';
 import type { MigrationTrace, TokenSecurity } from '../lib/trace-types';
-import { DataCredit } from './data-credit';
-import { Coverage, EvidenceState, LaterBuyRows, TraceCredit, type EvidenceLoad } from './migration-evidence';
+import { EvidenceState, LaterBuyRows, type EvidenceLoad } from './migration-evidence';
 import { percent, roundedShares } from './migration-data';
 import { computeHealthRead, healthRules } from './overview-insights';
 import {
   ConfidenceLabel,
-  EvidenceChips,
   EvidenceTag,
   InsightCard,
 } from './signals';
@@ -53,7 +51,7 @@ export function DataStatus({
       <Info size={19} aria-hidden="true" />
       <p>
         {loading
-          ? 'Loading CoinGecko data…'
+          ? 'Loading market data…'
           : (error ?? empty ?? 'No data is available for this selection.')}
       </p>
       {error && retry && (
@@ -306,13 +304,12 @@ function TradingActivity({ token }: { token: TokenProfile }) {
           <h2>Trading activity</h2>
           <p>
             {pool
-              ? `24h · ${pool.poolName} · GeckoTerminal`
+              ? `24h · ${pool.poolName}`
               : '24h pool coverage'}
           </p>
         </div>
         {!activity.loading && <EvidenceTag status={pool && !activity.error ? 'Observed' : 'Unavailable'} />}
       </div>
-      <DataCredit onchain />
       {activity.loading || activity.error ? (
         <DataStatus {...activity} />
       ) : pool ? (
@@ -381,7 +378,7 @@ function TradingActivity({ token }: { token: TokenProfile }) {
             target="_blank"
             rel="noreferrer"
           >
-            {pool.poolName} on GeckoTerminal <ArrowUpRight size={15} />
+            Open pool <ArrowUpRight size={15} />
           </a>
           <details
             className="analytics-details"
@@ -503,9 +500,7 @@ function MarketRead({
               : 'Price interpretation'}
           </p>
         </div>
-        {!history.loading && <EvidenceTag status={change === null ? 'Unavailable' : 'Derived'} />}
       </div>
-      <DataCredit onchain={history.data?.source.includes('GeckoTerminal')} />
       {change === null || !last ? (
         <DataStatus
           {...history}
@@ -610,7 +605,6 @@ function HealthRead({
               <p>{read.reason}</p>
             </div>
           </div>
-          <EvidenceChips sources={read.factors.map(({ source }) => source)} />
           <p className="research-note">
             NecFlow combines the available price, holder, and trading signals into a score out of 100. A lower score means those measurements meet fewer of NecFlow’s health rules. Missing inputs affect how much confidence to put in the score.
           </p>
@@ -702,7 +696,7 @@ export function Overview({ token }: { token: TokenProfile }) {
           </span>
           <div>
             <h2 id="overview-price-title">Price history</h2>
-            <p>{history.data?.source ?? `${token.source} · USD`}</p>
+            <p>Recorded prices in USD</p>
           </div>
           <div
             className="flow-filters"
@@ -740,7 +734,7 @@ export function Overview({ token }: { token: TokenProfile }) {
           aria-label="Latest market statistics"
         >
           <Metric title="Price">{usd(token.price)}</Metric>
-          <Metric title="24h change">
+          <Metric title={token.changeScope === 'pool' ? 'Pool 24h change' : '24h change'}>
             <span
               className="market-change"
               data-negative={(token.change ?? 0) < 0}
@@ -751,15 +745,16 @@ export function Overview({ token }: { token: TokenProfile }) {
                 ) : (
                   <ArrowUpRight size={17} />
                 ))}
-              {changePercent(token.change)}
+              {token.change === null ? 'Unavailable' : changePercent(token.change)}
             </span>
           </Metric>
-          <Metric title="Market cap">{usd(token.cap, true)}</Metric>
+          {token.cap === null && token.fdv != null
+            ? <Metric title="Fully diluted value">{usd(token.fdv, true)}</Metric>
+            : <Metric title="Market cap">{token.cap === null ? 'Unavailable' : usd(token.cap, true)}</Metric>}
           <Metric title="24h volume">{usd(token.volume, true)}</Metric>
         </dl>
-        <p className="research-note">Market cap estimates the dollar value of tokens in circulation. The 24-hour volume adds up the value traded during the latest day. Those two figures describe different things, so a small market can still have a busy trading day.</p>
-        <DataCredit onchain={history.data?.source.includes('GeckoTerminal')} />
-        {history.data?.source.includes('GeckoTerminal') && token.source === 'CoinGecko' && <p className="research-note"><DataCredit /></p>}
+        {token.cap === null && token.fdv != null && <p className="research-note">Verified circulating market cap is unavailable. Fully diluted value uses the full token supply.</p>}
+        {token.changeScope === 'pool' && <p className="research-note">The 24-hour change comes from this token’s main pool.</p>}
       </section>
       <MarketRead token={token} history={history} days={days} />
       <HealthRead token={token} history={history} days={days} />
@@ -770,13 +765,13 @@ export function Overview({ token }: { token: TokenProfile }) {
           </span>
           <div>
             <h2>Technical brief</h2>
-            <p>{token.source} market coverage</p>
+            <p>Supply, listing and token controls</p>
           </div>
           <EvidenceTag status="Observed" />
         </div>
         <p>
           {token.description ||
-            `${token.name} is a Solana asset covered by ${token.source}. An issuer description is unavailable for this listing.`}
+            'An issuer description is unavailable for this listing.'}
         </p>
         <dl className="brief-facts">
           <div>
@@ -805,7 +800,6 @@ export function Overview({ token }: { token: TokenProfile }) {
               <Metric title="Freeze authority">{security.data.freezeAuthority === null ? 'Unavailable' : security.data.freezeAuthority ? 'Enabled' : 'Disabled'}</Metric>
               <Metric title="Honeypot flag">{security.data.honeypot === null ? 'Unavailable' : security.data.honeypot ? 'Flagged' : 'No flag reported'}</Metric>
             </dl>
-            <DataCredit onchain />
           </> : <EvidenceState loading={security.loading} reason={security.error ?? 'CoinGecko returned no token control fields.'} />}
         </div>
         <a
@@ -814,7 +808,7 @@ export function Overview({ token }: { token: TokenProfile }) {
           target="_blank"
           rel="noreferrer"
         >
-          Open token source <ArrowUpRight size={15} />
+          Open market listing <ArrowUpRight size={15} />
         </a>
       </section>
     </>
@@ -830,7 +824,8 @@ export function CommunityAnalysis({
   tokenRef: string;
   traceState: EvidenceLoad<MigrationTrace>;
 }) {
-  const state = useMarket<HolderCoverage>({ op: 'holders', token: token.id });
+  const [recordsOpen, setRecordsOpen] = useState(false);
+  const state = useMarket<HolderCoverage>(recordsOpen ? { op: 'holders', token: token.id } : null);
   const holding = state.data;
   const points = holding?.points ?? [];
   const earliest = points[0]?.[1];
@@ -842,6 +837,27 @@ export function CommunityAnalysis({
     : null;
   return (
     <>
+      <section className="research-panel evidence-summary">
+        <div className="research-heading">
+          <span className="panel-icon"><Users size={18} aria-hidden="true" /></span>
+          <div>
+            <h2>Community migration</h2>
+            <p>What reviewed sellers bought after selling {token.symbol}</p>
+          </div>
+        </div>
+        {traceState.data ? <LaterBuyRows trace={traceState.data} symbol={token.symbol} /> :
+          <EvidenceState loading={traceState.loading} reason={traceState.error ?? 'No Solana mint address is available for this token.'}
+            retry={traceState.error ? traceState.retry : undefined} />}
+        {Boolean(traceState.data?.laterBuys.length) && <p className="research-note">
+          Buying the same destination token suggests some overlap between the two communities. The review covers a sample of seller addresses.
+        </p>}
+        <WorkspaceLink view="migration-timeline" token={tokenRef} className="text-link">
+          Open Migration Timeline <ArrowUpRight size={15} aria-hidden="true" />
+        </WorkspaceLink>
+      </section>
+      <details className="analytics-details community-supporting-data" onToggle={event => setRecordsOpen(event.currentTarget.open)}>
+        <summary>Explore holder and trading records</summary>
+        {recordsOpen && <>
       <section className="research-panel community-panel">
         <div className="research-heading">
           <span className="panel-icon">
@@ -849,11 +865,10 @@ export function CommunityAnalysis({
           </span>
           <div>
             <h2>Holder coverage</h2>
-            <p>CoinGecko Onchain · addresses with a token balance</p>
+            <p>Addresses with a token balance</p>
           </div>
           {!state.loading && <EvidenceTag status={holding?.count != null || points.length || holding?.top10 != null ? 'Observed' : 'Unavailable'} />}
         </div>
-        <DataCredit onchain />
         {state.loading || state.error ? (
           <DataStatus {...state} />
         ) : (
@@ -887,7 +902,7 @@ export function CommunityAnalysis({
             </dl>
             <p className="research-note">
               {growth !== null && points.length > 1 && `Addresses with a balance went from ${number.format(earliest!)} on ${dateLabel.format(points[0][0])} to ${number.format(latest!)} on ${dateLabel.format(points[points.length - 1][0])}. `}
-              {holding?.top10 != null && `The ten largest addresses hold ${holding.top10.toFixed(1)}% of the supply reported by CoinGecko. That shows how much of the balance sits in the largest addresses. `}
+              {holding?.top10 != null && `The ten largest addresses hold ${holding.top10.toFixed(1)}% of the reported supply. `}
               Changes in address counts can come from buyers, sellers, transfers, or wallets splitting balances.
             </p>
             <p className="research-note">
@@ -921,33 +936,10 @@ export function CommunityAnalysis({
             : `Reported holding addresses changed ${changePercent(growth)} across the available observations.`}{' '}
           Retention asks how many of the original addresses still held the token later. To measure that, we would need to compare the same addresses on both dates. This panel measures the total at each observation.
         </p>
-        <EvidenceTag status={growth === null ? 'Unavailable' : 'Derived'} />
-        <DataCredit onchain />
-      </section>
-      <section className="research-panel evidence-summary">
-        <div className="research-heading">
-          <span className="panel-icon">
-            <Users size={18} aria-hidden="true" />
-          </span>
-          <div>
-            <h2>Where sellers traded next</h2>
-            <p>Address-level coverage</p>
-          </div>
-        </div>
-        {traceState.data?.pool && <Coverage trace={traceState.data} side="sell" />}
-        {traceState.data?.pool && <TraceCredit trace={traceState.data} />}
-        {traceState.data ? <LaterBuyRows trace={traceState.data} /> :
-          <EvidenceState loading={traceState.loading} reason={traceState.error ?? 'No Solana mint address is available for tracing.'}
-            retry={traceState.error ? traceState.retry : undefined} />}
-        <WorkspaceLink
-          view="migration-timeline"
-          token={tokenRef}
-          className="text-link"
-        >
-          Open Migration Timeline <ArrowUpRight size={15} aria-hidden="true" />
-        </WorkspaceLink>
       </section>
       <CommunityPreviews mint={token.address} traceState={traceState} />
+        </>}
+      </details>
     </>
   );
 }

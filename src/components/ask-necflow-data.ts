@@ -12,7 +12,7 @@
   type TokenProfile,
 } from '../lib/market-types';
 import { coverageText, type MigrationTrace } from '../lib/trace-types';
-import { describeTrace, flowTime, money } from './migration-data';
+import { describeLaterPurchases, describeTrace, flowTime } from './migration-data';
 import { marketRequest } from './use-market';
 
 export const askSuggestions: Record<Section, readonly string[]> = {
@@ -140,13 +140,9 @@ async function migrationReply({ section, tokenRef, token, trace: pageTrace, ques
   const definition = /concentration/i.test(question)
     ? 'Concentration is how much of the reviewed volume falls under one route. ' : '';
   const sample = `For ${profile.symbol}, I’m using the ${trace.pool?.name ?? 'pool'} sample as of ${flowTime.format(trace.asOf)} UTC.`;
-  const lead = `${sample} ${describeTrace(trace, side)}`;
-  if (buying) return `${definition}${lead} ${details}`;
-  const later = [...trace.laterBuys].sort((a, b) => (b.observedUsd ?? 0) - (a.observedUsd ?? 0))[0];
-  const next = later
-    ? `I also found ${number.format(trace.laterBuys.length)} reviewed sellers buying a different token later. One bought ${later.asset.label} using ${later.paidWith.label}.${later.observedUsd === null ? '' : ` That later trade was worth ${money.format(later.observedUsd)}.`}`
-    : 'The reviewed sell histories returned no later purchase of a different token.';
-  return `${definition}${lead} ${details}\n\n${next} The activity shows where these wallets traded. Profit depends on execution prices and costs.`;
+  const lead = `${sample} ${describeTrace(trace, side, profile.symbol)}`;
+  if (buying) return `${definition}${lead}`;
+  return `${definition}${lead}\n\n${describeLaterPurchases(trace, profile.symbol)} Any profit depends on execution prices and costs.`;
 }
 
 export async function getAskReply(context: AskContext) {

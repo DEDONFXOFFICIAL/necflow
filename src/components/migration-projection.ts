@@ -1,5 +1,6 @@
 import {
   groups,
+  roundedShares,
   totalAmount,
   type Asset,
   type Evidence,
@@ -28,6 +29,7 @@ export type Node = {
   y: number;
   members: { asset: Asset; amount: number }[];
   flows: Flow[];
+  share: number;
 };
 
 export type Link = {
@@ -52,6 +54,8 @@ function place(flows: Flow[], stage: 0 | 2 | 3) {
   const occupied = groups.filter(({ id }) =>
     flows.some((flow) => flow[endpoint].group === id),
   );
+  const flowsByGroup = occupied.map(({ id }) => flows.filter(flow => flow[endpoint].group === id));
+  const shares = roundedShares(flowsByGroup.map(totalAmount));
   return occupied.map(({ id, label }, index): Node => ({
     id: `${stage}-${id}`,
     label,
@@ -62,7 +66,8 @@ function place(flows: Flow[], stage: 0 | 2 | 3) {
     members: [...members.values()]
       .filter(({ asset }) => asset.group === id)
       .sort((a, b) => b.amount - a.amount),
-    flows: flows.filter((flow) => flow[endpoint].group === id),
+    flows: flowsByGroup[index],
+    share: shares[index],
   }));
 }
 
@@ -76,6 +81,7 @@ export function projectMigration(data: Migration) {
     y: 219,
     members: [{ asset: data.focal, amount: data.inflow }],
     flows: data.origins,
+    share: 1,
   };
   const columnsByStage = [
     place(data.origins, 0),
@@ -86,7 +92,6 @@ export function projectMigration(data: Migration) {
   const bundles = [data.origins, data.destinations, data.nextWave].flatMap(
     (flows, stage) => {
       const byPair = new Map<string, Omit<Link, 'amount' | 'share'>>();
-      const totals = { capital: 0, community: 0, transfer: 0 };
       for (const flow of flows) {
         const start =
           stage === 1
@@ -101,7 +106,6 @@ export function projectMigration(data: Migration) {
                 (node) => node.group === flow.to.group,
               );
         if (!start || !end) continue;
-        totals[flow.evidence] += flow.amount;
         const id = `${start.id}:${end.id}:${flow.evidence}`;
         const bundle = byPair.get(id);
         if (bundle) bundle.flows.push(flow);
@@ -114,10 +118,10 @@ export function projectMigration(data: Migration) {
             flows: [flow],
           });
       }
-      return [...byPair.values()].map((bundle): Link => {
-        const amount = totalAmount(bundle.flows);
-        return { ...bundle, amount, share: amount / totals[bundle.evidence] };
-      });
+      const bundles = [...byPair.values()];
+      const amounts = bundles.map(bundle => totalAmount(bundle.flows));
+      const shares = roundedShares(amounts);
+      return bundles.map((bundle, index): Link => ({ ...bundle, amount: amounts[index], share: shares[index] }));
     },
   );
   return { nodes: columnsByStage.flat(), links: bundles };

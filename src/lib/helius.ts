@@ -74,6 +74,8 @@ type SwapLeg = { mint?: string; userAccount?: string; rawTokenAmount?: { tokenAm
 export type EnhancedTransaction = {
   signature: string; timestamp: number; type?: string; transactionError?: unknown;
   provider?: 'CoinGecko';
+  pricedLegs?: { from: string; to: string; amount: number; usd: number }[];
+  solConversion?: { type: 'wrap' | 'unwrap'; amount: number };
   tokenTransfers?: TokenTransfer[]; nativeTransfers?: NativeTransfer[];
   instructions?: { programId?: string; innerInstructions?: { programId?: string }[] }[];
   events?: { swap?: { tokenInputs?: SwapLeg[]; tokenOutputs?: SwapLeg[];
@@ -91,6 +93,22 @@ export async function walletHistory(wallet: string, from: number, to: number, fo
 }
 
 const wrappedSol = 'So11111111111111111111111111111111111111112';
+const nativeSol = 'So11111111111111111111111111111111111111111';
+
+export async function walletSolConversions(wallet: string, from: number, to: number, forward: boolean, signal: AbortSignal) {
+  const page = await heliusRpc<{ data: { signature: string; blockTime: number; type: string; mint: string; uiAmount: string }[] }>(
+    'getTransfersByAddress',
+    [wallet, { solMode: 'separate', sortOrder: forward ? 'asc' : 'desc', limit: 50,
+      filters: { blockTime: { gte: Math.floor(from / 1000), lte: Math.floor(to / 1000) } } }],
+    signal,
+  );
+  return page.data.flatMap((row): EnhancedTransaction[] => {
+    const amount = Number(row.uiAmount);
+    if ((row.type !== 'wrap' && row.type !== 'unwrap') || (row.mint !== nativeSol && row.mint !== wrappedSol)
+      || !row.signature || !Number.isFinite(row.blockTime) || !Number.isFinite(amount) || amount <= 0) return [];
+    return [{ signature: row.signature, timestamp: row.blockTime, solConversion: { type: row.type, amount } }];
+  });
+}
 export type Movement = { mint: string; amount: number; from: string; to: string };
 
 export function transfers(tx: EnhancedTransaction, wallet: string): Movement[] {

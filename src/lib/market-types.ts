@@ -19,6 +19,8 @@ export type MarketAsset = Asset & {
 };
 
 export type TokenProfile = MarketAsset & {
+  fdv?: number | null;
+  changeScope?: 'pool';
   description: string;
   rank: number | null;
   supply: number | null;

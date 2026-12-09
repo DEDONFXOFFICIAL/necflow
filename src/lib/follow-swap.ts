@@ -1,7 +1,7 @@
 import 'server-only';
 import { createHash, createHmac, timingSafeEqual } from 'node:crypto';
 import { unstable_cache } from 'next/cache';
-import { getListedMint, getTokenMetadata, MarketProblem } from './coingecko';
+import { getListedMint, getMainPoolInventory, getTokenMetadata, MarketProblem } from './coingecko';
 import { isMint } from './market-types';
 import { decimalAmount, fromAtomic, solMint, type SwapQuote, type WalletHolding } from './swap-types';
 
@@ -139,9 +139,10 @@ type JupiterOrder = {
   otherAmountThreshold?: string; slippageBps?: number; transaction?: string | null;
   requestId?: string; expireAt?: string; lastValidBlockHeight?: string | number;
   errorCode?: number;
+  priceImpact?: number;
 };
 
-export async function quoteSwap(source: string, destination: string, amount: string, owner?: string): Promise<SwapQuote> {
+export async function quoteSwap(source: string, destination: string, amount: string, owner?: string, includeExitCost = false): Promise<SwapQuote> {
   if (!decimalAmount.test(amount) || (owner && !isMint(owner)))
     throw new MarketProblem(400, 'Enter a valid amount and Solana wallet address.');
   const [input, output] = await Promise.all([resolveMint(source), resolveMint(destination)]);
@@ -155,7 +156,10 @@ export async function quoteSwap(source: string, destination: string, amount: str
     throw new MarketProblem(400, 'Enter an amount within the token’s supported range.');
   const query = new URLSearchParams({ inputMint: input, outputMint: output, amount: atomic.toString() });
   if (owner) query.set('taker', owner);
-  const order = await jupiter<JupiterOrder>('order?' + query);
+  const [order, inventory] = await Promise.all([
+    jupiter<JupiterOrder>('order?' + query),
+    includeExitCost ? getMainPoolInventory(input).catch(() => null) : null,
+  ]);
   const { outAmount, otherAmountThreshold, slippageBps, requestId } = order;
   if (order.inputMint !== input || order.outputMint !== output || order.inAmount !== atomic.toString() ||
     !outAmount || !rawAmount.test(outAmount) || BigInt(outAmount) <= BigInt(0) ||
@@ -163,10 +167,14 @@ export async function quoteSwap(source: string, destination: string, amount: str
     typeof slippageBps !== 'number' || !Number.isFinite(slippageBps) || slippageBps < 0 || slippageBps > 10_000) {
     throw new MarketProblem(422, 'Jupiter did not return a usable quote for this pair and amount.');
   }
-  const quote = {
+  const poolShare = inventory ? Number(amount) / inventory.balance * 100 : undefined;
+  const quote: SwapQuote = {
     minimum: fromAtomic(BigInt(otherAmountThreshold), outputDecimals),
     estimated: fromAtomic(BigInt(outAmount), outputDecimals),
     slippageBps,
+    priceImpactPercent: typeof order.priceImpact === 'number' && Number.isFinite(order.priceImpact) ? order.priceImpact : undefined,
+    exitPool: inventory && poolShare !== undefined && Number.isFinite(poolShare)
+      ? { name: inventory.name, sharePercent: poolShare } : undefined,
   };
   if (!owner) return quote;
   if (!order.transaction || !requestId || requestId.length > 256 || order.errorCode)

@@ -10,10 +10,8 @@ import {
 import { useEffect, useRef, useState } from 'react';
 import { defaultToken, usd, workspaceUrl, type TokenProfile } from '../lib/market-types';
 import type { MigrationTrace } from '../lib/trace-types';
-import { DataCredit } from './data-credit';
 import { destinationToken, rankRoutes } from './migration-data';
 import { Coverage, EvidenceState } from './migration-evidence';
-import { EvidenceTag } from './signals';
 import { TokenSearch } from './token-search';
 import { TokenIcon } from './tokens';
 import { useMarket } from './use-market';
@@ -87,11 +85,11 @@ export function LandingSections() {
               <h3 id="landing-timeline-title">Migration Timeline</h3>
               <ArrowUpRight size={16} aria-hidden="true" />
             </div>
-            {destinations.length ? <><EvidenceTag status="Derived" />
+            {destinations.length ?
               <ol className="landing-preview-flow" role="list" data-landing-reveal="">{destinations.map(item => <li key={item.id}>
                 <TokenIcon token={item} /><strong>{item.symbol}</strong><span className="landing-preview-caption">Reviewed payout</span>
               </li>)}</ol>
-            </> : <EvidenceState loading={!visible || profile.loading || traceState.loading}
+            : <EvidenceState loading={!visible || profile.loading || traceState.loading}
               reason={profile.error ?? traceState.error ?? trace?.reason ?? 'The sampled sells returned no token destinations.'} />}
             {trace?.pool && <Coverage trace={trace} side="sell" />}
             <div className="landing-preview-note">
@@ -110,7 +108,7 @@ export function LandingSections() {
               <h3 id="landing-market-title">Market read</h3>
               <ArrowUpRight size={16} aria-hidden="true" />
             </div>
-            {token && (token.price !== null || token.volume !== null) ? <><EvidenceTag status="Observed" /><dl className="landing-preview-metrics">
+            {token && (token.price !== null || token.volume !== null) ? <dl className="landing-preview-metrics">
               <div>
                 <dt>{token.symbol} price</dt>
                 <dd>{token.price === null ? 'Unavailable' : usd(token.price)}</dd>
@@ -119,14 +117,12 @@ export function LandingSections() {
                 <dt>24-hour trading volume</dt>
                 <dd>{token.volume === null ? 'Unavailable' : usd(token.volume, true)}</dd>
               </div>
-            </dl><p className="research-note">{token.source}</p></> : <EvidenceState loading={!visible || profile.loading} reason={profile.error ?? 'The market feed returned no price or volume.'} />}
+            </dl> : <EvidenceState loading={!visible || profile.loading} reason={profile.error ?? 'The market feed returned no price or volume.'} />}
             <div className="landing-preview-note">
               <p>Open the token’s market read to compare its price and trading activity.</p>
             </div>
           </Link>
         </div>
-        <p className="research-note"><DataCredit onchain />{' · '}<DataCredit />
-          {trace?.historySources.includes('Helius') && ' · Helius fills coverage gaps in wallet history.'}</p>
       </section>
 
       <section

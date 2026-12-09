@@ -21,10 +21,12 @@ import { Fragment, useEffect, useRef, useState, type ReactNode } from 'react';
 import { readLocalData, sidebarData, writeLocalData } from '../lib/local-data';
 import type { MigrationTrace } from '../lib/trace-types';
 import {
+  changePercent,
   defaultToken,
   isMint,
   isTokenRef,
   sections,
+  usd,
   workspaceUrl,
   type Section,
   type TokenProfile,
@@ -253,6 +255,14 @@ function TokenContext({
             </span>
           )}
         </h1>
+        {token && (token.price !== null || token.change !== null) && (
+          <p className="token-context-quote">
+            {token.price !== null && <span>{usd(token.price)}</span>}
+            {token.change !== null && <span className="market-change" data-negative={token.change < 0}>
+              {changePercent(token.change)} {token.changeScope === 'pool' ? 'pool 24h' : '24h'}
+            </span>}
+          </p>
+        )}
         {address && <code title={address}>{address}</code>}
       </div>
       {address && (

@@ -337,6 +337,12 @@
 .map-node-label strong {
   font: 680 12px/1.25 var(--display);
 }
+.map-node-share {
+  margin-inline-start: 4px;
+  color: var(--accent-ink);
+  font: 600 10px/1.2 var(--mono);
+  font-variant-numeric: tabular-nums;
+}
 .map-node[data-stage='1'] {
   width: 78px;
   height: 78px;

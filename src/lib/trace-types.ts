@@ -1,4 +1,4 @@
-export type TraceGroup = 'stablecoins' | 'sol' | 'tokens' | 'bridges' | 'exchanges' | 'fresh' | 'retained' | 'unresolved';
+export type TraceGroup = 'stablecoins' | 'sol' | 'tokens' | 'swaps' | 'bridges' | 'exchanges' | 'wraps' | 'wallets' | 'retained' | 'unresolved';
 export type TraceAsset = { id: string; label: string; group: TraceGroup; mint?: string; name?: string; logo?: string; sourceUrl?: string };
 export type SampleTrade = {
   signature: string; wallet: string | null; at: number; side: 'buy' | 'sell'; usd: number | null;
@@ -10,10 +10,12 @@ export type TraceRoute = {
   asset: TraceAsset; usd: number; at: number;
   source: 'CoinGecko' | 'Helius';
   phase: TracePhase;
+  via?: 'swap';
 };
 export type LaterBuy = {
   asset: TraceAsset; paidWith: TraceAsset; amount: number; observedUsd: number | null; at: number;
   source: 'CoinGecko' | 'Helius';
+  matchesPayoutAsset?: boolean;
 };
 export type TraceCoverage = {
   trades: number; wallets: number; attempted: number; matched: number;

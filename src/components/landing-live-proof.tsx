@@ -15,8 +15,6 @@ import {
   type PoolSignal,
 } from '../lib/market-types';
 import { DataStatus } from './market-analysis';
-import { DataCredit } from './data-credit';
-import { EvidenceTag } from './signals';
 import { TokenIcon } from './tokens';
 import { useMarket } from './use-market';
 
@@ -43,9 +41,6 @@ function LiveProofGroup({
     <div className="research-panel live-proof-group">
       <h3>{title}</h3>
       <p className="live-proof-description">{description}</p>
-      <p className="research-note"><DataCredit onchain={title.toLowerCase().includes('radar')} />{' '}
-        {!state.loading && <EvidenceTag status={!rows?.length || state.error ? 'Unavailable' : title.toLowerCase().includes('graveyard') ? 'Derived' : 'Observed'} />}
-      </p>
       {state.loading ? (
         <>
           <p className="sr-only" role="status">
@@ -98,7 +93,7 @@ export function LandingLiveProof() {
       <div className="live-proof-grid">
         <LiveProofGroup
           title="Graveyard"
-          description={`CoinGecko records peaks of at least ${usd(graveyardPeakCap)} and current caps below ${usd(graveyardCapLimits[0])}.`}
+          description={`Recorded peaks of at least ${usd(graveyardPeakCap)} and current caps below ${usd(graveyardCapLimits[0])}.`}
           state={{
             ...graveyard,
             loading: graveyard.loading || Boolean(graveyard.data?.pending && !graveyard.data.warning && !graveyard.data.rows.length),
@@ -129,7 +124,7 @@ export function LandingLiveProof() {
         />
         <LiveProofGroup
           title="Rising pools"
-          description="Trending Solana pools on GeckoTerminal."
+          description="Solana pools drawing recent trading activity."
           state={radar}
           error="Trending pools are temporarily unavailable."
           empty="No trending pools are available right now."

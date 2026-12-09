@@ -3,12 +3,15 @@
 import { useEffect, useRef, useState } from 'react';
 import {
   migrationRefreshSeconds,
+  migrationWindows,
   minimumMigrationSwaps,
   type MigrationIndexReading,
+  type MigrationWindow,
 } from '../lib/migration-index';
 import { number, usd, type TokenProfile } from '../lib/market-types';
 import { DataStatus } from './market-analysis';
 import { useMarket } from './use-market';
+import { WorkspaceSelect } from './workspace-select';
 
 const center = { x: 180, y: 154 };
 const sweep = 112;
@@ -141,12 +144,13 @@ function PressureDial({ score, label }: { score: number | null; label?: string }
   );
 }
 
-const tradeTime = new Intl.DateTimeFormat(undefined, { timeStyle: 'medium' });
+const tradeTime = new Intl.DateTimeFormat('en-US', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'UTC' });
+const pressureWindows = migrationWindows.map(value => ({ value, label: `${value} ${value === 1 ? 'hour' : 'hours'}` }));
 
 function IndexReading({ reading, symbol }: { reading: MigrationIndexReading; symbol: string }) {
-  const { basis, entries, exits, poolAddress, poolName, sampleSize, score, windowMinutes, latestTradeAt } = reading;
+  const { basis, entries, exits, poolName, sampleSize, score, windowHours, latestTradeAt, earliestTradeAt, coverage, truncated } = reading;
   const format = (amount: number) => basis === 'usd' ? usd(amount) : number.format(amount);
-  const windowLabel = windowMinutes === 15 ? '15 minutes' : windowMinutes === 60 ? 'hour' : '24 hours';
+  const windowLabel = pressureWindows.find(option => option.value === windowHours)?.label;
   const pressure = score === null ? null : describePressure(score, symbol, basis);
   const latestTrade = latestTradeAt ? new Date(latestTradeAt) : null;
 
@@ -162,7 +166,7 @@ function IndexReading({ reading, symbol }: { reading: MigrationIndexReading; sym
             <p>{pressure.detail}</p>
           </div>
         ) : (
-          <DataStatus empty={'The dial needs ' + minimumMigrationSwaps + ' swaps. This pool had ' + number.format(sampleSize) + ' in the last hour.'} />
+          <DataStatus empty={`The dial needs ${minimumMigrationSwaps} swaps. This reading includes ${number.format(sampleSize)}.`} />
         )}
       </div>
       <dl className="migration-index-breakdown">
@@ -170,20 +174,20 @@ function IndexReading({ reading, symbol }: { reading: MigrationIndexReading; sym
         <div><dt>{basis === 'usd' ? 'Sell volume (USD)' : 'Sell swaps'}</dt><dd>{format(exits)}</dd></div>
       </dl>
       <div className="migration-index-source">
-        <p>{number.format(sampleSize)} observed swaps in {poolName} over the last {windowLabel}.</p>
-        {latestTrade && <p>Latest swap at <time dateTime={latestTrade.toISOString()}>{tradeTime.format(latestTrade)}</time>. Checks every {migrationRefreshSeconds}s.</p>}
-        <p>The dial shows the buy share of {basis === 'usd' ? 'sampled trading volume' : 'sampled swaps'}.</p>
-        <a className="text-link" href={'https://www.geckoterminal.com/solana/pools/' + encodeURIComponent(poolAddress)}>
-          On-chain data provided by GeckoTerminal
-        </a>
+        <p>{number.format(sampleSize)} {coverage === 'sample' ? 'retrieved' : 'reported'} swaps in {poolName}.</p>
+        {coverage === 'sample' && earliestTradeAt && latestTrade && (
+          <p>{truncated ? 'Partial window. ' : ''}Trades span {tradeTime.format(earliestTradeAt)} to {tradeTime.format(latestTrade)} UTC.</p>
+        )}
+        <p>The dial shows the buy share of {basis === 'usd' ? 'trading volume' : 'swap count'} in this reading.</p>
       </div>
     </>
   );
 }
 
 export function MigrationIndex({ token }: { token: TokenProfile }) {
+  const [hours, setHours] = useState<MigrationWindow>(1);
   const state = useMarket<MigrationIndexReading | null>(
-    token.address ? { op: 'migration-index', token: token.address } : null,
+    token.address ? { op: 'migration-index', token: token.address, hours: String(hours) } : null,
     migrationRefreshSeconds * 1000,
   );
 
@@ -194,7 +198,7 @@ export function MigrationIndex({ token }: { token: TokenProfile }) {
           <h2 id="migration-index-heading">Flow Pressure</h2>
           <p>Follow the balance between buys and sells in recent trades.</p>
         </div>
-        {state.data && <span className="data-badge">Observed</span>}
+        <WorkspaceSelect label="Flow Pressure time frame" prefix="Last" value={hours} choices={pressureWindows} onChange={setHours} />
       </div>
       {state.data ? (
         <>
@@ -210,7 +214,7 @@ export function MigrationIndex({ token }: { token: TokenProfile }) {
         <div className="flow-pressure-reading">
           <PressureDial score={null} />
           <DataStatus {...state} empty={token.address
-            ? 'GeckoTerminal has no swaps for this pool in the last hour.'
+            ? 'No swaps are available for this pool in the selected window.'
             : 'This token has no verified Solana mint for pool activity.'} />
         </div>
       )}

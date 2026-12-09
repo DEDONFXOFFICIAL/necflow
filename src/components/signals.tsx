@@ -1,5 +1,5 @@
 export type Confidence = 'low' | 'medium' | 'high';
-export type EvidenceStatus = 'Observed' | 'Derived' | 'Unavailable' | 'Inferred';
+export type EvidenceStatus = 'Observed' | 'Unavailable' | 'Inferred';
 
 export function ConfidenceLabel({ level }: { level: Confidence }) {
   return (
@@ -14,19 +14,6 @@ export function EvidenceTag({ status }: { status: EvidenceStatus }) {
     <span className="signal-pill" data-signal={status.toLowerCase()}>
       {status}
     </span>
-  );
-}
-
-export function EvidenceChips({ sources }: { sources: readonly string[] }) {
-  if (!sources.length) return null;
-  return (
-    <ul className="signal-chips" aria-label="Evidence sources">
-      {[...new Set(sources)].map((source) => (
-        <li className="signal-pill" key={source}>
-          {source}
-        </li>
-      ))}
-    </ul>
   );
 }
 

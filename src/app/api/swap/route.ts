@@ -41,7 +41,7 @@ export async function POST(request: Request) {
       typeof data.destination === 'string' && isTokenRef(data.destination) &&
       typeof data.amount === 'string' &&
       (data.owner === undefined || typeof data.owner === 'string')
-    ) return response(await quoteSwap(data.source, data.destination, data.amount, data.owner));
+    ) return response(await quoteSwap(data.source, data.destination, data.amount, data.owner, data.includeExitCost === true));
     if (data.action === 'execute' && typeof data.transaction === 'string' && typeof data.order === 'string') {
       try {
         return response(await executeSwap(data.transaction, data.order));

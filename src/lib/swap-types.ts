@@ -8,6 +8,8 @@ export type SwapQuote = {
   minimum: string;
   estimated: string;
   slippageBps: number;
+  priceImpactPercent?: number;
+  exitPool?: { name: string; sharePercent: number };
   transaction?: string;
   order?: string;
   expiresAt?: number;

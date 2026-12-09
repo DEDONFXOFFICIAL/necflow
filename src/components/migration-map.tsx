@@ -114,7 +114,6 @@ export function MigrationMap({
   const tip = storedTip?.scene === scene ? storedTip : null;
   const worldWidth = Math.round(viewport.width * zoom);
   const worldHeight = Math.round(viewport.height * zoom);
-  const shown = (flow: Flow) => filter === 'all' || flow.evidence === filter;
   const highlights = [0, 1, 2].map(
     (stage) =>
       links.find(
@@ -333,27 +332,12 @@ export function MigrationMap({
   }
 
   function inspectNode(node: Node, mode: Tip['mode'], target: Element) {
-    const visible = node.flows.filter(shown);
-    const candidates = visible.length ? visible : node.flows;
-    const evidence =
-      candidates.find((flow) => flow.evidence === 'capital')?.evidence ??
-      candidates[0]?.evidence;
-    const lines = candidates.filter((flow) => flow.evidence === evidence);
-    const pool =
-      node.stage === 3
-        ? data.nextWave
-        : node.stage === 2
-          ? data.destinations
-          : data.origins;
-    const total = totalAmount(
-      pool.filter((flow) => flow.evidence === evidence),
-    );
     show(
       node.label,
-      lines,
+      node.flows,
       mode,
       target,
-      total ? totalAmount(lines) / total : 0,
+      node.share,
     );
   }
 
@@ -570,12 +554,6 @@ export function MigrationMap({
               {nodes.map((node) => {
                 const isFocal = node.stage === 1;
                 const stage = stages[node.stage];
-                const singleToken =
-                  !isFocal && node.members.length === 1
-                    ? node.members[0].asset.token
-                    : undefined;
-                const opensWorkspace =
-                  singleToken && singleToken.id !== token.id;
                 return (
                   <button
                     className="map-node"
@@ -590,12 +568,10 @@ export function MigrationMap({
                     aria-label={
                       isFocal
                         ? `Selected token ${token.symbol}, inspect flows`
-                        : opensWorkspace
-                          ? `Open ${singleToken.symbol} token workspace`
-                          : `Expand ${node.label} in ${stage.toLowerCase()}`
+                        : `Expand ${node.label}, ${percent.format(node.share)} of ${stage.toLowerCase()}`
                     }
                     aria-expanded={
-                      isFocal || opensWorkspace ? undefined : expanded === node
+                      isFocal ? undefined : expanded === node
                     }
                     aria-controls={
                       expanded === node ? 'pathway-details' : undefined
@@ -615,10 +591,6 @@ export function MigrationMap({
                         inspectNode(node, 'pinned', event.currentTarget);
                         return;
                       }
-                      if (opensWorkspace) {
-                        refocus(singleToken, event.detail === 0);
-                        return;
-                      }
                       setTip(null);
                       if (expanded === node) closeCategory();
                       else {
@@ -636,6 +608,7 @@ export function MigrationMap({
                     </span>
                     <span className="map-node-label">
                       <strong>{node.label}</strong>
+                      {!isFocal && <span className="map-node-share">{percent.format(node.share)}</span>}
                       {isFocal && <small>{token.name} · focal token</small>}
                       {!isFocal && node.members.length > 1 && (
                         <small className="map-member-count">
@@ -654,7 +627,6 @@ export function MigrationMap({
             key={expanded.id}
             node={expanded}
             date={date}
-            filter={filter}
             onDismiss={closeCategory}
             onToken={refocus}
           />
@@ -669,7 +641,7 @@ export function MigrationMap({
             <div className="map-tooltip-values">
               <span>{money.format(tipAmount)}</span>
               <span>
-                {percent.format(tip.share)} · {evidenceName[tip.evidence]}
+                {percent.format(tip.share)} of this stage
               </span>
             </div>
             <small>
@@ -679,8 +651,8 @@ export function MigrationMap({
                 : ''}{' '}
               UTC
             </small>
-            {tip.lines.some(({ from }) => from.group === 'fresh') && (
-              <small>An incoming transfer was found in the reviewed funding window.</small>
+            {tip.lines.some(({ from, to }) => from.group === 'wallets' || to.group === 'wallets') && (
+              <small>A transfer to or from another address was linked.</small>
             )}
             {tip.lines[0].evidence === 'community' && (
               <small>

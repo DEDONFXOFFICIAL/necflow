@@ -10,7 +10,6 @@ import {
   Coins,
   Network,
   Search,
-  Sparkles,
   Vault,
   X,
 } from 'lucide-react';
@@ -22,7 +21,6 @@ import {
   money,
   percent,
   roundedShares,
-  evidenceTypes,
   type Asset,
   type Evidence,
   type Group,
@@ -35,7 +33,9 @@ const glyphs = {
   tokens: Network,
   bridges: ArrowLeftRight,
   exchanges: Building2,
-  fresh: Sparkles,
+  swaps: ArrowLeftRight,
+  wraps: ArrowLeftRight,
+  wallets: Network,
   retained: Vault,
   unresolved: CircleHelp,
 };
@@ -49,13 +49,11 @@ export function GroupGlyph({ group }: { group: Group }) {
 export function PathwayDetails({
   node,
   date,
-  filter,
   onDismiss,
   onToken,
 }: {
   node: Node;
   date: number;
-  filter: Evidence | 'all';
   onDismiss: () => void;
   onToken: (token: Token, keyboard: boolean) => void;
 }) {
@@ -74,7 +72,6 @@ export function PathwayDetails({
     }
   >();
   for (const flow of node.flows) {
-    if (filter !== 'all' && flow.evidence !== filter) continue;
     const asset = node.stage === 0 ? flow.from : flow.to;
     const key = `${asset.id}:${flow.evidence}`;
     const entry = entries.get(key);
@@ -91,14 +88,8 @@ export function PathwayDetails({
         latest: flow.hour,
       });
   }
-  const displayed = new Map<string, number>();
-  for (const evidence of evidenceTypes) {
-    const group = [...entries].filter(
-      ([, entry]) => entry.evidence === evidence,
-    );
-    const shares = roundedShares(group.map(([, entry]) => entry.amount));
-    group.forEach(([key], index) => displayed.set(key, shares[index]));
-  }
+  const shares = roundedShares([...entries.values()].map(entry => entry.amount));
+  const displayed = new Map([...entries.keys()].map((key, index) => [key, shares[index]]));
   const matches = [...entries.values()]
     .filter(({ asset }) =>
       `${asset.label} ${asset.token?.name ?? ''}`
@@ -150,7 +141,7 @@ export function PathwayDetails({
         </button>
       </div>
       <p className="pathway-scope">
-        Shares are calculated within each evidence type for this group.
+        These percentages show how the group’s value is split. The full group adds up to 100%.
       </p>
       {entries.size > perPage && (
         <label className="catalog-search pathway-search">

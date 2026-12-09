@@ -8,11 +8,10 @@ import {
 } from 'lucide-react';
 import { useId, useRef, useState } from 'react';
 import type { MigrationTrace } from '../lib/trace-types';
-import { flowTime, money, percent, phaseLabel, projectTrace, reviewRoutes } from './migration-data';
-import { Coverage, SampleWindow, TraceCredit } from './migration-evidence';
+import { flowTime, projectTrace } from './migration-data';
+import { Coverage, SampleWindow } from './migration-evidence';
 import { MigrationMap, type FlowFilter } from './migration-map';
 import { stages } from './migration-projection';
-import { EvidenceTag } from './signals';
 import type { Token } from './tokens';
 
 const filters = [
@@ -23,10 +22,10 @@ const filters = [
 ] as const;
 
 const stageDescriptions = [
-  'Funding evidence before matched buys.',
+  'Assets used to buy the token and sources linked before the buy.',
   'The asset at the center of the map. Choose another token to refocus.',
   'Assets received or identifiable transfers after matched sells.',
-  'Later buys with a GeckoTerminal USD value and a payment asset shown on this map.',
+  'Priced later buys that used the same asset as a payout shown on the map.',
 ];
 
 export function Timeline({
@@ -55,8 +54,6 @@ export function Timeline({
   }
 
   const data = projectTrace(token, trace);
-  const inflow = reviewRoutes(trace.origins);
-  const outflow = reviewRoutes(trace.destinations);
   const pricedBuys = trace.laterBuys.filter(row => row.observedUsd !== null).length;
 
   return (
@@ -168,15 +165,14 @@ export function Timeline({
           <i /> Reviewed flow
         </span>
         <span>
-          <i /> Community activity
+          <i /> Priced later buys
         </span>
         <span>
           <i /> Unresolved destination
         </span>
         <span>
-          <i /> Venue transfers
+          <i /> Linked transfers
         </span>
-        <EvidenceTag status="Derived" />
         <span className="map-help">
           <span className="desktop-map-help">
             Select a group to expand · Zoom to pan
@@ -187,54 +183,16 @@ export function Timeline({
         </span>
       </div>
 
-      <div
-        className="migration-summary"
-        aria-label={`Sampled migration for ${token.symbol}`}
-      >
-        <div className="migration-figures">
-          <dl className="migration-metrics">
-            <div>
-              <dt>Reviewed buy volume</dt>
-              <dd>{trace.buys.matched ? money.format(inflow.totalUsd) : 'Unavailable'}</dd>
-            </div>
-            <div>
-              <dt>Later buys found</dt>
-              <dd>{trace.laterBuys.length || 'Unavailable'}</dd>
-            </div>
-            <div>
-              <dt>Reviewed sell volume</dt>
-              <dd>{trace.sells.matched ? money.format(outflow.totalUsd) : 'Unavailable'}</dd>
-            </div>
-          </dl>
-        </div>
-        {outflow.totalUsd > 0 && <div className="migration-allocation">
-          <p>Allocation of reviewed sell volume</p>
-          <div className="allocation-bar" aria-hidden="true">
-            {outflow.phases.map(row => (
-              <i key={row.phase} style={{ flexGrow: row.usd }} />
-            ))}
-          </div>
-          <ul>
-            {outflow.phases.map(row => (
-              <li key={row.phase} title={money.format(row.usd)}>
-                <i />
-                {phaseLabel(row.phase, 'sell')}{' '}
-                <strong>{percent.format(row.share)}</strong>
-              </li>
-            ))}
-          </ul>
-        </div>}
-      </div>
-      <div className="migration-note">
-        <strong>Wallet coverage</strong>
+      <p className="migration-note">Each column divides its own reviewed value. Select a group to see how its share is split.</p>
+      <details className="analytics-details migration-note">
+        <summary>Review coverage</summary>
         <SampleWindow trace={trace} />
         <Coverage trace={trace} side="buy" />
         <Coverage trace={trace} side="sell" />
-        <TraceCredit trace={trace} />
-        <p>Wallet histories cover up to {trace.historyHours} hours before or after each reviewed trade. Same-wallet links show a possible flow of funds.</p>
-        {trace.laterBuys.length > 0 && <p>{pricedBuys} of {trace.laterBuys.length} later buys have an observed USD value. The map draws {data.nextWave.length} with payment assets already shown as payouts. Later buys have their own trade values.</p>}
+        <p>Wallet activity covers up to {trace.historyHours} hours before or after each reviewed trade.</p>
+        {trace.laterBuys.length > 0 && <p>{pricedBuys} of {trace.laterBuys.length} later buys had a USD value. The map shows {data.nextWave.length} linked by the same payment and payout asset.</p>}
         {trace.limitReason && <p>{trace.limitReason}</p>}
-      </div>
+      </details>
       <p className="sr-only" role="status">
         Exploring sampled trades for {token.symbol}.{' '}
         {data.origins.length} incoming routes, {data.destinations.length} first

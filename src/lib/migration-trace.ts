@@ -1,8 +1,9 @@
 import 'server-only';
 import { getMigrationPoolSample, getTracePurchasePrices, getTokenMetadata, getTraceTopHolders, getTraceWalletActivity, getTraceWalletPnl, MarketProblem } from './coingecko';
-import { hasHeliusKey, heliusReason, heliusRpc, missingHelius, swapLegs, transfers, walletHistory, type EnhancedTransaction } from './helius';
+import { hasHeliusKey, heliusReason, heliusRpc, missingHelius, swapLegs, transfers, walletHistory, walletSolConversions, type EnhancedTransaction } from './helius';
 import { isMint } from './market-types';
-import { bridgeLabels, exchangeLabels, fresh, retained, traceAsset, unresolved } from './trace-labels';
+import { solMint } from './swap-types';
+import { bridgeLabels, exchangeLabels, retained, traceAsset, unresolved, unwrapSol, walletTransfer, wrapSol } from './trace-labels';
 import { traceCacheSeconds, traceHistoryHours, traceWindowHours, type HolderSnapshot, type LaterBuy, type MigrationTrace, type SampleTrade, type TraceAsset, type TraceCoverage, type TraceRoute, type WalletPnlSignal } from './trace-types';
 
 const hourMs = 3_600_000;
@@ -86,9 +87,9 @@ function venue(tx: EnhancedTransaction, counterparties: string[]) {
   return programs.map(program => program && bridgeLabels.get(program)).find((asset): asset is TraceAsset => !!asset);
 }
 
-function route(trade: WalletTrade, asset: TraceAsset, tx?: EnhancedTransaction, usd = trade.usd): TraceRoute {
+function route(trade: WalletTrade, asset: TraceAsset, tx?: EnhancedTransaction, usd = trade.usd, via?: TraceRoute['via']): TraceRoute {
   const phase = asset.group === 'unresolved' || asset.group === 'retained' ? asset.group : tx ? 'history' : 'pool';
-  return { asset, usd, at: tx ? tx.timestamp * 1000 : trade.at, source: tx ? tx.provider ?? 'Helius' : 'CoinGecko', phase };
+  return { asset, usd, at: tx ? tx.timestamp * 1000 : trade.at, source: tx ? tx.provider ?? 'Helius' : 'CoinGecko', phase, via };
 }
 
 function paymentAsset(mint: string): TraceAsset {
@@ -96,8 +97,17 @@ function paymentAsset(mint: string): TraceAsset {
   return { ...asset, id: `payment-${mint}` };
 }
 
-function funding(trade: WalletTrade, input: { mint: string; amount: number }, history: EnhancedTransaction[], capped: boolean) {
+function addressTransfer(tx: EnhancedTransaction, addresses: string[]) {
+  return tx.type === 'TRANSFER' && addresses.length > 0 && addresses.every(isMint) ? walletTransfer : undefined;
+}
+
+function funding(trade: WalletTrade, input: { mint: string; amount: number }, history: EnhancedTransaction[]) {
   for (const tx of history) {
+    if (input.mint === solMint && tx.solConversion) {
+      if (tx.solConversion.type === 'wrap' && tx.solConversion.amount >= input.amount)
+        return route(trade, wrapSol, tx);
+      break;
+    }
     const received = transfers(tx, trade.wallet).filter(move => move.mint === input.mint);
     if (!received.length) continue;
     const sends = received.some(move => move.from === trade.wallet);
@@ -106,9 +116,9 @@ function funding(trade: WalletTrade, input: { mint: string; amount: number }, hi
     if (source) return route(trade, source, tx);
     const exchange = swapLegs(tx, trade.wallet);
     if (exchange?.output.mint === input.mint && exchange.output.amount >= input.amount)
-      return route(trade, traceAsset(exchange.input.mint), tx);
-    if (!capped && tx.type === 'TRANSFER' && !history.some(earlier => earlier.timestamp < tx.timestamp &&
-        transfers(earlier, trade.wallet).some(move => move.mint === input.mint))) return route(trade, fresh, tx);
+      return route(trade, traceAsset(exchange.input.mint), tx, trade.usd, 'swap');
+    const transfer = addressTransfer(tx, received.map(move => move.from));
+    if (transfer) return route(trade, transfer, tx);
     break;
   }
   return route(trade, paymentAsset(input.mint));
@@ -125,16 +135,21 @@ function afterSale(trade: WalletTrade, mint: string, output: { mint: string; amo
     const swap = swapLegs(tx, trade.wallet);
     const spendsPayoutAsset = swap?.input.mint === output.mint;
     if (swap && swap.output.mint !== mint && !later.length) {
+      const priced = tx.pricedLegs?.filter(leg => leg.from === swap.input.mint && leg.to === swap.output.mint
+        && Math.abs(leg.amount - swap.output.amount) <= swap.output.amount * 0.000001);
       later.push({ asset: traceAsset(swap.output.mint), paidWith: traceAsset(swap.input.mint), amount: swap.output.amount,
-        observedUsd: null, wallet: trade.wallet, signature: tx.signature,
+        observedUsd: priced?.length === 1 ? priced[0].usd : null, matchesPayoutAsset: spendsPayoutAsset,
+        wallet: trade.wallet, signature: tx.signature,
         source: tx.provider ?? 'Helius', at: tx.timestamp * 1000 });
     }
-    if (!touched && debits.length && !swap) {
-      const destination = venue(tx, debits.map(move => move.to)) ?? unresolved;
-      const amount = trade.usd * Math.min(1, debits.reduce((sum, move) => sum + move.amount, 0) / output.amount);
+    const unwrap = output.mint === solMint && tx.solConversion?.type === 'unwrap' ? tx.solConversion.amount : 0;
+    if (!touched && (debits.length || unwrap) && !swap) {
+      const recipients = debits.map(move => move.to);
+      const destination = unwrap ? unwrapSol : venue(tx, recipients) ?? addressTransfer(tx, recipients) ?? unresolved;
+      const amount = trade.usd * Math.min(1, (unwrap || debits.reduce((sum, move) => sum + move.amount, 0)) / output.amount);
       if (amount > 0) routes.push(route(trade, destination, tx, amount));
     }
-    if (movements.length || spendsPayoutAsset) touched = true;
+    if (movements.length || spendsPayoutAsset || (output.mint === solMint && tx.solConversion)) touched = true;
   }
   const remainder = trade.usd - routes.reduce((sum, item) => sum + item.usd, 0);
   if (remainder > 0) routes.push(!touched && complete ? { ...route(trade, { ...retained, id: `retained-${received.id}`,
@@ -157,6 +172,11 @@ function geckoTransactions(activity: GeckoActivity, wallet: string) {
       { mint: trade.from_token_address, tokenAmount: Number(trade.from_token_amount), fromUserAccount: wallet, toUserAccount: trade.pool_address },
       { mint: trade.to_token_address, tokenAmount: Number(trade.to_token_amount), fromUserAccount: trade.pool_address, toUserAccount: wallet },
     );
+    const usd = Number(trade.volume_in_usd);
+    const amount = Number(trade.to_token_amount);
+    if (Number.isFinite(usd) && usd > 0 && Number.isFinite(amount) && amount > 0) {
+      (tx.pricedLegs ??= []).push({ from: trade.from_token_address, to: trade.to_token_address, amount, usd });
+    }
     transactions.set(trade.tx_hash, tx);
   }
   for (const transfer of activity.transfers) {
@@ -202,32 +222,49 @@ async function checkTrade(trade: WalletTrade, mint: string, asOf: number, budget
 
   try {
     if (!complete && hasHeliusKey() && !budget.aborted) {
-      const alternative = await walletHistory(trade.wallet, from, to, !buy, budget);
-      const anchor = alternative.transactions.find(tx => tx.signature === trade.signature);
+      const [alternative, conversions] = await Promise.allSettled([
+        walletHistory(trade.wallet, from, to, !buy, budget),
+        payment === solMint ? walletSolConversions(trade.wallet, from, to, !buy, budget) : Promise.resolve([]),
+      ]);
+      const anchor = alternative.status === 'fulfilled' && alternative.value.transactions.find(tx => tx.signature === trade.signature);
       const swap = anchor && swapLegs(anchor, trade.wallet, true);
-      if (swap && (buy ? swap.output.mint : swap.input.mint) === mint && (buy ? swap.input.mint : swap.output.mint) === payment) {
-        merge(alternative.transactions);
-        capped = alternative.capped;
+      if (alternative.status === 'fulfilled' && swap && (buy ? swap.output.mint : swap.input.mint) === mint
+        && (buy ? swap.input.mint : swap.output.mint) === payment) {
+        merge(alternative.value.transactions);
+        capped = alternative.value.capped;
         complete = !capped;
         providers.push('Helius');
       }
+      if (conversions.status === 'fulfilled' && conversions.value.length) {
+        const bySignature = new Map(history.map(tx => [tx.signature, tx]));
+        for (const conversion of conversions.value) {
+          const match = bySignature.get(conversion.signature);
+          if (!match) bySignature.set(conversion.signature, conversion);
+          else if (match.type !== 'SWAP' && !match.events?.swap)
+            bySignature.set(match.signature, { ...match, solConversion: conversion.solConversion, provider: undefined });
+        }
+        history = [...bySignature.values()];
+        if (!providers.includes('Helius')) providers.push('Helius');
+      }
+      if (alternative.status === 'rejected') reason = heliusReason(alternative.reason);
     } else if (!complete && !hasHeliusKey()) {
-      reason = 'Expanded wallet coverage is limited. Helius is not configured for the gaps in CoinGecko coverage.';
+      reason = 'Some activity, including native SOL transfers, could not be checked.';
     }
   } catch (error) {
     reason = heliusReason(error);
   }
   if (!providers.length) return { ...baseline, reason };
   const time = Math.floor(trade.at / 1000);
-  const sameSecond = history.some(tx => tx.signature !== trade.signature && tx.timestamp === time && transfers(tx, trade.wallet).length);
+  const sameSecond = history.some(tx => tx.signature !== trade.signature && tx.timestamp === time
+    && (tx.solConversion || transfers(tx, trade.wallet).length));
   if (sameSecond) return { ...baseline, capped, reason };
   const ordered = history.filter(tx => tx.timestamp >= Math.floor(from / 1000) && tx.timestamp <= Math.floor(to / 1000))
     .filter(tx => buy ? tx.timestamp < time : tx.timestamp > time)
     .sort((a, b) => buy ? b.timestamp - a.timestamp : a.timestamp - b.timestamp);
-  const hasUsableHistory = ordered.some(tx => transfers(tx, trade.wallet).length > 0 || swapLegs(tx, trade.wallet) !== null)
+  const hasUsableHistory = ordered.some(tx => tx.solConversion || transfers(tx, trade.wallet).length > 0 || swapLegs(tx, trade.wallet) !== null)
     || (!buy && complete && asOf >= trade.at + historyMs);
   if (!hasUsableHistory) return { ...baseline, capped, reason };
-  if (buy) return { capped, providers, reason, routes: [funding(trade, relevant, ordered, !complete)] };
+  if (buy) return { capped, providers, reason, routes: [funding(trade, relevant, ordered)] };
   return { capped, providers, reason, ...afterSale(trade, mint, relevant, ordered, complete && asOf >= trade.at + historyMs,
     providers.includes('Helius') ? 'Helius' : 'CoinGecko') };
 }
@@ -281,7 +318,7 @@ export const getMigrationTrace = cached(async (mint): Promise<MigrationTrace> =>
     const assets = [...result.origins.map(row => row.asset), ...result.destinations.map(row => row.asset),
       ...result.laterBuys.flatMap(row => [row.asset, row.paidWith])];
     const mints = new Set(assets.flatMap(asset => asset.mint ? [asset.mint] : []));
-    const purchases = [...new Set(result.laterBuys.flatMap(row => row.asset.mint ? [row.asset.mint] : []))].slice(0, 3);
+    const purchases = [...new Set(result.laterBuys.flatMap(row => row.asset.mint && row.observedUsd === null ? [row.asset.mint] : []))].slice(0, 3);
     await Promise.allSettled([
       withinBudget(getTokenMetadata(mints), budget).then(metadata => {
         for (const asset of assets) {
@@ -292,7 +329,7 @@ export const getMigrationTrace = cached(async (mint): Promise<MigrationTrace> =>
       }),
       ...purchases.map(mint => withinBudget(getTracePurchasePrices(mint), budget).then(buys => {
         for (const [index, row] of later.entries()) {
-          if (row.asset.mint !== mint) continue;
+          if (row.asset.mint !== mint || row.observedUsd !== null) continue;
           const matching = buys.filter(buy => buy.signature === row.signature && buy.wallet === row.wallet);
           const amount = matching.reduce((sum, entry) => sum + entry.amount, 0);
           if (matching.length && Math.abs(amount - row.amount) <= row.amount * 0.000001)
