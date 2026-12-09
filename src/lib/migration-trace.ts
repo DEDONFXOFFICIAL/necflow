@@ -87,12 +87,13 @@ function venue(tx: EnhancedTransaction, counterparties: string[]) {
 }
 
 function route(trade: WalletTrade, asset: TraceAsset, tx?: EnhancedTransaction, usd = trade.usd): TraceRoute {
-  return { asset, usd, at: tx ? tx.timestamp * 1000 : trade.at, source: tx ? tx.provider ?? 'Helius' : 'CoinGecko' };
+  const phase = asset.group === 'unresolved' || asset.group === 'retained' ? asset.group : tx ? 'history' : 'pool';
+  return { asset, usd, at: tx ? tx.timestamp * 1000 : trade.at, source: tx ? tx.provider ?? 'Helius' : 'CoinGecko', phase };
 }
 
 function paymentAsset(mint: string): TraceAsset {
   const asset = traceAsset(mint);
-  return { ...asset, id: `payment-${mint}`, label: `Paid with ${asset.label}` };
+  return { ...asset, id: `payment-${mint}` };
 }
 
 function funding(trade: WalletTrade, input: { mint: string; amount: number }, history: EnhancedTransaction[], capped: boolean) {
@@ -122,12 +123,10 @@ function afterSale(trade: WalletTrade, mint: string, output: { mint: string; amo
     const movements = transfers(tx, trade.wallet).filter(move => move.mint === output.mint);
     const debits = movements.filter(move => move.from === trade.wallet);
     const swap = swapLegs(tx, trade.wallet);
-    const paidFromProceeds = swap?.input.mint === output.mint && !touched;
+    const spendsPayoutAsset = swap?.input.mint === output.mint;
     if (swap && swap.output.mint !== mint && !later.length) {
-      // This is a sale-time equivalent for the overlapping units, not the later execution price.
-      const equivalent = paidFromProceeds ? trade.usd * Math.min(1, swap.input.amount / output.amount) : null;
       later.push({ asset: traceAsset(swap.output.mint), paidWith: traceAsset(swap.input.mint), amount: swap.output.amount,
-        observedUsd: null, saleEquivalentUsd: equivalent, wallet: trade.wallet, signature: tx.signature,
+        observedUsd: null, wallet: trade.wallet, signature: tx.signature,
         source: tx.provider ?? 'Helius', at: tx.timestamp * 1000 });
     }
     if (!touched && debits.length && !swap) {
@@ -135,7 +134,7 @@ function afterSale(trade: WalletTrade, mint: string, output: { mint: string; amo
       const amount = trade.usd * Math.min(1, debits.reduce((sum, move) => sum + move.amount, 0) / output.amount);
       if (amount > 0) routes.push(route(trade, destination, tx, amount));
     }
-    if (movements.length || paidFromProceeds) touched = true;
+    if (movements.length || spendsPayoutAsset) touched = true;
   }
   const remainder = trade.usd - routes.reduce((sum, item) => sum + item.usd, 0);
   if (remainder > 0) routes.push(!touched && complete ? { ...route(trade, { ...retained, id: `retained-${received.id}`,
@@ -221,9 +220,13 @@ async function checkTrade(trade: WalletTrade, mint: string, asOf: number, budget
   if (!providers.length) return { ...baseline, reason };
   const time = Math.floor(trade.at / 1000);
   const sameSecond = history.some(tx => tx.signature !== trade.signature && tx.timestamp === time && transfers(tx, trade.wallet).length);
-  if (sameSecond) return { ...baseline, providers, capped, reason };
-  const ordered = history.filter(tx => buy ? tx.timestamp < time : tx.timestamp > time)
+  if (sameSecond) return { ...baseline, capped, reason };
+  const ordered = history.filter(tx => tx.timestamp >= Math.floor(from / 1000) && tx.timestamp <= Math.floor(to / 1000))
+    .filter(tx => buy ? tx.timestamp < time : tx.timestamp > time)
     .sort((a, b) => buy ? b.timestamp - a.timestamp : a.timestamp - b.timestamp);
+  const hasUsableHistory = ordered.some(tx => transfers(tx, trade.wallet).length > 0 || swapLegs(tx, trade.wallet) !== null)
+    || (!buy && complete && asOf >= trade.at + historyMs);
+  if (!hasUsableHistory) return { ...baseline, capped, reason };
   if (buy) return { capped, providers, reason, routes: [funding(trade, relevant, ordered, !complete)] };
   return { capped, providers, reason, ...afterSale(trade, mint, relevant, ordered, complete && asOf >= trade.at + historyMs,
     providers.includes('Helius') ? 'Helius' : 'CoinGecko') };
@@ -246,6 +249,7 @@ export const getMigrationTrace = cached(async (mint): Promise<MigrationTrace> =>
     result.exits = sells.ranked.filter(([, entry]) => entry.total > 0).slice(0, 8)
       .map(([, entry], index) => ({ rank: index + 1, usd: entry.total, trades: entry.trades }));
     if (!recent.length) return { ...result, reason: 'GeckoTerminal returned no recent trades for this pool.' };
+    result.span = { first: Math.min(...recent.map(row => row.at)), last: Math.max(...recent.map(row => row.at)) };
     const selected = [...sells.selected, ...buys.selected];
     const outcomes = await concurrent(selected, trade => checkTrade(trade, mint, asOf, budget));
     const limits = new Set<string>();
@@ -272,7 +276,7 @@ export const getMigrationTrace = cached(async (mint): Promise<MigrationTrace> =>
     result.historySources = [...sources];
     result.laterBuys = later.map(({ wallet: _wallet, signature: _signature, ...row }) => row);
     if (limits.size) result.limitReason = [...limits].join(' ');
-    if (!result.buys.matched && !result.sells.matched) result.reason = 'No sampled swap could be matched to a usable wallet history.';
+    if (!result.buys.matched && !result.sells.matched) result.reason = 'The pool sample did not contain priced trades with a sender address to review.';
     if (budget.aborted) return result;
     const assets = [...result.origins.map(row => row.asset), ...result.destinations.map(row => row.asset),
       ...result.laterBuys.flatMap(row => [row.asset, row.paidWith])];
@@ -282,7 +286,7 @@ export const getMigrationTrace = cached(async (mint): Promise<MigrationTrace> =>
       withinBudget(getTraceTokenMetadata(mints), budget).then(metadata => {
         for (const asset of assets) {
           const listed = asset.mint && metadata.get(asset.mint);
-          if (listed) Object.assign(asset, { label: asset.id.startsWith('payment-') ? `Paid with ${listed.symbol}` : listed.symbol, name: listed.name, logo: listed.logo,
+          if (listed && asset.group !== 'sol') Object.assign(asset, { label: listed.symbol, name: listed.name, logo: listed.logo,
             group: asset.group === 'tokens' ? listed.kind : asset.group });
         }
       }),

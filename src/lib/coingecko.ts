@@ -1,7 +1,7 @@
 import 'server-only';
 import { unstable_cache } from 'next/cache';
 import { migrationRefreshSeconds, summarizeMigrationSwaps, type MigrationIndexReading } from './migration-index';
-import type { PoolSample, SampleTrade, TokenSecurity } from './trace-types';
+import { traceTradeLimit, type PoolSample, type SampleTrade, type TokenSecurity } from './trace-types';
 import {
   graveyardCapLimits,
   graveyardPeakCap,
@@ -722,7 +722,7 @@ export const getMigrationPoolSample = unstable_cache(async (mint: string): Promi
   } }[] }>(`/onchain/networks/solana/pools/${address}/trades?token=${mint}`);
   const seen = new Set<string>();
   const trades: SampleTrade[] = [];
-  for (const { id, attributes } of result.data.slice(0, 300)) {
+  for (const { id, attributes } of result.data.slice(0, traceTradeLimit)) {
     const at = Date.parse(attributes.block_timestamp);
     const sell = attributes.from_token_address === mint;
     const buy = attributes.to_token_address === mint;

@@ -298,7 +298,7 @@ function GraveyardDrawer({
           <ul className="graveyard-drawer-destinations">{destinations.map(({ asset, usd }) => {
             const destination = destinationToken(asset);
             return <li key={asset.id}>{destination && <TokenIcon token={destination} />}<strong>{asset.label}</strong>
-              <span>{percent.format(usd / trace.sells.matchedUsd)} of matched sales</span></li>;
+              <span>{percent.format(usd / trace.sells.matchedUsd)} of reviewed sell volume</span></li>;
           })}</ul>
         </> : <EvidenceState loading={state.loading} reason={state.error ?? trace?.reason ?? (token.address ? 'No named destination was established for recent sampled sells.' : 'No Solana mint address is available for tracing.')} retry={state.error ? state.retry : undefined} />}
       </div>

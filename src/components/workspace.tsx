@@ -496,6 +496,7 @@ function Workspace({
         open={askOpen}
         section={section}
         token={token ?? knownToken}
+        trace={trace}
         tokenRef={tokenRef}
         launcher={askTrigger}
         onOpen={() => setAskOpen(true)}

@@ -49,7 +49,7 @@ export function CommunityPreviews({ mint, traceState }: { mint: string | null; t
     <ResearchPanel title="Top exiting wallets" Icon={Wallet}>
       {trace?.exits.length ? <>
         <EvidenceTag status="Derived" />
-        <p className="research-note">Anonymous ranks by observed sell volume in the main-pool sample.</p>
+        <p className="research-note">Ranks use all priced sells per wallet in the main-pool sample. The Timeline reviews only the largest priced sell per selected seller.</p>
         <table className="analytics-table"><caption className="sr-only">Largest sellers within the sampled pool trades</caption>
           <thead><tr><th scope="col">Seller rank</th><th scope="col">Sampled sells</th><th scope="col">Sell volume</th></tr></thead>
           <tbody>{trace.exits.map(({ rank, trades, usd }) => <tr key={rank}>

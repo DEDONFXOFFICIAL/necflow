@@ -12,7 +12,7 @@
   type TokenProfile,
 } from '../lib/market-types';
 import { coverageText, type MigrationTrace } from '../lib/trace-types';
-import { money, percent as sharePercent, rankRoutes } from './migration-data';
+import { describeTrace, flowTime, money } from './migration-data';
 import { marketRequest } from './use-market';
 
 export const askSuggestions: Record<Section, readonly string[]> = {
@@ -59,6 +59,7 @@ type AskContext = {
   section: Section;
   tokenRef: string;
   token?: TokenProfile;
+  trace?: MigrationTrace;
   question: string;
   topic?: AskTopic;
   followUp: boolean;
@@ -123,28 +124,25 @@ async function graveyardReply(question: string) {
   return `Here’s what I found below ${usd(cap)}. ${results.join(' ')}`;
 }
 
-async function migrationReply({ section, tokenRef, token, question }: AskContext) {
+async function migrationReply({ section, tokenRef, token, trace: pageTrace, question }: AskContext) {
   if (section === 'migration-radar') return 'Radar shows which pools are active. Open a token?s Timeline to inspect matched wallet trades for its main pool.';
   const profile = token ?? await marketRequest<TokenProfile>({ op: 'token', token: tokenRef });
   if (!profile.address) return 'I couldn?t find a Solana mint address to trace for this token.';
-  const trace = await marketRequest<MigrationTrace>({ op: 'migration-evidence', token: profile.address });
+  const trace = pageTrace ?? await marketRequest<MigrationTrace>({ op: 'migration-evidence', token: profile.address });
   const buying = /\b(inflow|funding|buyers?)\b/i.test(question);
   const side = buying ? 'buy' : 'sell';
   const details = coverageText(trace, side);
   const coverage = buying ? trace.buys : trace.sells;
   if (!coverage.matched) return [trace.reason ?? 'I couldn?t match the sampled trades to usable wallet histories.',
     trace.pool ? details : ''].filter(Boolean).join(' ');
-  const routes = rankRoutes(buying ? trace.origins : trace.destinations);
-  const leading = routes.find(({ asset }) => asset.group !== 'unresolved' && asset.group !== 'retained');
   const definition = /concentration/i.test(question)
-    ? 'Concentration measures how much of the matched volume went through the same route. ' : '';
-  const lead = leading
-    ? `For ${profile.symbol}, the biggest named ${buying ? 'funding source' : 'destination'} was ${leading.asset.label}. It made up ${sharePercent.format(leading.usd / coverage.matchedUsd)} of the matched volume.`
-    : `The matched trades for ${profile.symbol} did not establish a named route for this side.`;
+    ? 'Concentration is how much of the reviewed volume falls under one route. ' : '';
+  const sample = `For ${profile.symbol}, I’m using the ${trace.pool?.name ?? 'pool'} sample as of ${flowTime.format(trace.asOf)} UTC.`;
+  const lead = `${sample} ${describeTrace(trace, side)}`;
   if (buying) return `${definition}${lead} ${details}`;
   const later = [...trace.laterBuys].sort((a, b) => (b.observedUsd ?? 0) - (a.observedUsd ?? 0))[0];
   const next = later
-    ? `I also found ${number.format(trace.laterBuys.length)} of the matched sellers buying a different token later. One bought ${later.asset.label} using ${later.paidWith.label}.${later.observedUsd === null ? '' : ` The matching trade was worth ${money.format(later.observedUsd)}.`}`
+    ? `I also found ${number.format(trace.laterBuys.length)} reviewed sellers buying a different token later. One bought ${later.asset.label} using ${later.paidWith.label}.${later.observedUsd === null ? '' : ` That later trade was worth ${money.format(later.observedUsd)}.`}`
     : 'The reviewed sell histories returned no later purchase of a different token.';
   return `${definition}${lead} ${details}\n\n${next} The activity shows where these wallets traded. Profit depends on execution prices and costs.`;
 }

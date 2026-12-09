@@ -540,6 +540,9 @@
 .migration-allocation li:nth-child(3) i {
   background: var(--muted);
 }
+.migration-allocation :is(.allocation-bar i:nth-child(4), li:nth-child(4) i) {
+  background: var(--plot-transfer);
+}
 .migration-note {
   padding: 0 20px 13px;
   color: var(--muted);

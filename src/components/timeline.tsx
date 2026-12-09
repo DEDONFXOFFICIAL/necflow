@@ -8,8 +8,8 @@ import {
 } from 'lucide-react';
 import { useId, useRef, useState } from 'react';
 import type { MigrationTrace } from '../lib/trace-types';
-import { flowTime, money, percent, projectTrace } from './migration-data';
-import { Coverage, TraceCredit } from './migration-evidence';
+import { flowTime, money, percent, phaseLabel, projectTrace, reviewRoutes } from './migration-data';
+import { Coverage, SampleWindow, TraceCredit } from './migration-evidence';
 import { MigrationMap, type FlowFilter } from './migration-map';
 import { stages } from './migration-projection';
 import { EvidenceTag } from './signals';
@@ -26,7 +26,7 @@ const stageDescriptions = [
   'Funding evidence before matched buys.',
   'The asset at the center of the map. Choose another token to refocus.',
   'Assets received or identifiable transfers after matched sells.',
-  'Priced later buys from matched wallets. Values use the sale-time rate.',
+  'Later buys with a GeckoTerminal USD value and a payment asset shown on this map.',
 ];
 
 export function Timeline({
@@ -55,16 +55,9 @@ export function Timeline({
   }
 
   const data = projectTrace(token, trace);
-  const sumGroup = (group: string) => trace.destinations.reduce((sum, row) => sum + (row.asset.group === group ? row.usd : 0), 0);
-  const retained = sumGroup('retained');
-  const unresolved = sumGroup('unresolved');
-  const sale = trace.sells.matchedUsd;
-  const assigned = Math.max(0, sale - retained - unresolved);
-  const portions = [
-    { label: 'Named destinations', amount: assigned },
-    { label: 'Retained in window', amount: retained },
-    { label: 'Unresolved', amount: unresolved },
-  ];
+  const inflow = reviewRoutes(trace.origins);
+  const outflow = reviewRoutes(trace.destinations);
+  const pricedBuys = trace.laterBuys.filter(row => row.observedUsd !== null).length;
 
   return (
     <dialog
@@ -172,7 +165,7 @@ export function Timeline({
 
       <div className="map-legend">
         <span>
-          <i /> Matched flow
+          <i /> Reviewed flow
         </span>
         <span>
           <i /> Community activity
@@ -201,32 +194,32 @@ export function Timeline({
         <div className="migration-figures">
           <dl className="migration-metrics">
             <div>
-              <dt>Matched buy volume</dt>
-              <dd>{trace.buys.matched ? money.format(trace.buys.matchedUsd) : 'Unavailable'}</dd>
+              <dt>Reviewed buy volume</dt>
+              <dd>{trace.buys.matched ? money.format(inflow.totalUsd) : 'Unavailable'}</dd>
             </div>
             <div>
-              <dt>Matched later buys</dt>
+              <dt>Later buys found</dt>
               <dd>{trace.laterBuys.length || 'Unavailable'}</dd>
             </div>
             <div>
-              <dt>Matched sell volume</dt>
-              <dd>{trace.sells.matched ? money.format(sale) : 'Unavailable'}</dd>
+              <dt>Reviewed sell volume</dt>
+              <dd>{trace.sells.matched ? money.format(outflow.totalUsd) : 'Unavailable'}</dd>
             </div>
           </dl>
         </div>
-        {sale > 0 && <div className="migration-allocation">
-          <p>Allocation of matched sells</p>
+        {outflow.totalUsd > 0 && <div className="migration-allocation">
+          <p>Allocation of reviewed sell volume</p>
           <div className="allocation-bar" aria-hidden="true">
-            {portions.map(({ label, amount }) => (
-              <i key={label} style={{ flexGrow: amount }} />
+            {outflow.phases.map(row => (
+              <i key={row.phase} style={{ flexGrow: row.usd }} />
             ))}
           </div>
           <ul>
-            {portions.map(({ label, amount }) => (
-              <li key={label} title={money.format(amount)}>
+            {outflow.phases.map(row => (
+              <li key={row.phase} title={money.format(row.usd)}>
                 <i />
-                {label}{' '}
-                <strong>{percent.format(amount / sale)}</strong>
+                {phaseLabel(row.phase, 'sell')}{' '}
+                <strong>{percent.format(row.share)}</strong>
               </li>
             ))}
           </ul>
@@ -234,10 +227,12 @@ export function Timeline({
       </div>
       <div className="migration-note">
         <strong>Wallet coverage</strong>
+        <SampleWindow trace={trace} />
         <Coverage trace={trace} side="buy" />
         <Coverage trace={trace} side="sell" />
         <TraceCredit trace={trace} />
-        <p>Wallet histories cover up to {trace.historyHours} hours before or after each matched trade. Same-wallet links show a possible flow of funds.</p>
+        <p>Wallet histories cover up to {trace.historyHours} hours before or after each reviewed trade. Same-wallet links show a possible flow of funds.</p>
+        {trace.laterBuys.length > 0 && <p>{pricedBuys} of {trace.laterBuys.length} later buys have an observed USD value. The map draws {data.nextWave.length} with payment assets already shown as payouts. Later buys have their own trade values.</p>}
         {trace.limitReason && <p>{trace.limitReason}</p>}
       </div>
       <p className="sr-only" role="status">

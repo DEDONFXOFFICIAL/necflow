@@ -9,10 +9,10 @@ import {
 } from './migration-data';
 
 export const stages = [
-  'Capital origins',
+  'Payment and funding',
   'Selected token',
-  'Capital destinations',
-  'Subsequent migration',
+  'Payouts and transfers',
+  'Later buys',
 ];
 export const columns = [116, 416, 735, 998];
 export const sceneWidth = 1120;

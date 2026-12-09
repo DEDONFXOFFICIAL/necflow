@@ -3,10 +3,10 @@
 import { ArrowRight, Bookmark, GitBranch } from 'lucide-react';
 import { useEffect, useState, type ReactNode } from 'react';
 import { readLocalData, watchlistData, writeLocalData, type WatchRoute } from '../lib/local-data';
-import { coverageText, type MigrationTrace, type TraceAsset, type TraceRoute } from '../lib/trace-types';
+import { coverageText, traceTradeLimit, type MigrationTrace, type TraceAsset } from '../lib/trace-types';
 import { FollowTradeSheet } from './follow-trade-sheet';
 import { DataCredit } from './data-credit';
-import { destinationToken, flowTime, money, percent, rankRoutes } from './migration-data';
+import { describeTrace, destinationToken, flowTime, money, percent, phaseLabel, rankRoutes, reviewRoutes } from './migration-data';
 import { EvidenceTag } from './signals';
 import { TokenIcon, type Token } from './tokens';
 import { WorkspaceLink } from './workspace-link';
@@ -22,6 +22,11 @@ export function EvidenceState({ loading, reason, retry }: { loading?: boolean; r
 
 export function Coverage({ trace, side }: { trace: MigrationTrace; side: 'buy' | 'sell' }) {
   return <p className="research-note">{coverageText(trace, side)}{trace.pool && ` Pool: ${trace.pool.name}.`}</p>;
+}
+
+export function SampleWindow({ trace }: { trace: MigrationTrace }) {
+  return <p className="research-note">Up to {traceTradeLimit} recent trades from this pool within the past {trace.windowHours} hours.
+    {trace.span && ` This sample spans ${flowTime.format(trace.span.first)} to ${flowTime.format(trace.span.last)} UTC.`}</p>;
 }
 
 export function TraceCredit({ trace }: { trace?: MigrationTrace }) {
@@ -62,30 +67,16 @@ export function LaterBuyRows({ trace }: { trace: MigrationTrace }) {
   </>;
 }
 
-function FlowTable({ routes, total, children }: { routes: TraceRoute[]; total: number; children?: ReactNode }) {
-  if (!routes.length) return <EvidenceState reason="No transaction-linked routes were returned for this side." />;
+function FlowTable({ review, side, children }: { review: ReturnType<typeof reviewRoutes>; side: 'buy' | 'sell'; children?: ReactNode }) {
+  if (!review.rows.length) return <EvidenceState reason="The sample returned no routes for this side." />;
   return <table className="analytics-table">
     <caption className="sr-only">{children}</caption>
-    <thead><tr><th scope="col">Route</th><th scope="col">Trade value</th><th scope="col">Share of matched volume</th></tr></thead>
-    <tbody>{rankRoutes(routes).map(row => <tr key={row.asset.id}>
-      <th scope="row"><AssetLabel asset={row.asset} /></th>
-      <td>{money.format(row.usd)}</td><td>{total > 0 ? percent.format(row.usd / total) : 'Unavailable'}</td>
+    <thead><tr><th scope="col">Route and evidence</th><th scope="col">Trade value</th><th scope="col">Share reviewed</th></tr></thead>
+    <tbody>{review.rows.map(row => <tr key={`${row.phase}:${row.asset.id}`}>
+      <th scope="row"><AssetLabel asset={row.asset} /><br /><small>{phaseLabel(row.phase, side)}</small></th>
+      <td>{money.format(row.displayedUsd)}</td><td>{percent.format(row.share)}</td>
     </tr>)}</tbody>
   </table>;
-}
-
-export function describeTrace(trace: MigrationTrace, side: 'buy' | 'sell') {
-  const funding = side === 'buy';
-  const coverage = funding ? trace.buys : trace.sells;
-  const routes = funding ? trace.origins : trace.destinations;
-  const ranked = rankRoutes(routes);
-  const leader = ranked.find(({ asset }) => asset.group !== 'unresolved' && asset.group !== 'retained');
-  if (!coverage.matched) return trace.reason ?? `None of the sampled ${funding ? 'buyers' : 'sellers'} had a usable matching history.`;
-  const unknown = ranked.find(({ asset }) => asset.group === 'unresolved')?.usd ?? 0;
-  const explanation = leader ? `${leader.asset.label} was the largest named ${funding ? 'payment or funding route' : 'destination'}. ` +
-    `It accounted for ${money.format(leader.usd)}, or ${percent.format(leader.usd / coverage.matchedUsd)} of matched value.` :
-    `The matched trades did not establish a named ${funding ? 'funding source' : 'destination'}.`;
-  return `${explanation}${unknown > 0 ? ` ${money.format(unknown)} remains unresolved.` : ''}`;
 }
 
 function FollowFlows({ token, trace, state }: { token: Token; trace?: MigrationTrace; state: EvidenceLoad<MigrationTrace> }) {
@@ -118,7 +109,7 @@ function FollowFlows({ token, trace, state }: { token: Token; trace?: MigrationT
 
   return <section className="research-panel">
     <div className="research-heading"><span className="panel-icon"><Bookmark size={18} aria-hidden="true" /></span>
-      <div><h2>Follow the flow</h2><p>Token destinations from matched sells</p></div>
+      <div><h2>Follow the flow</h2><p>Token payouts from the reviewed sells</p></div>
       {destinations.length > 0 && <EvidenceTag status="Derived" />}
     </div>
     {trace?.pool && <Coverage trace={trace} side="sell" />}
@@ -131,7 +122,7 @@ function FollowFlows({ token, trace, state }: { token: Token; trace?: MigrationT
         <WorkspaceLink className="flow-destination" view="migration-index" token={destination.id}>
           <TokenIcon token={destination} /><strong>{destination.symbol}</strong><span>{percent.format(share)}</span>
         </WorkspaceLink>
-        <meter aria-label={`${destination.symbol} share of matched sell volume`} min={0} max={1} value={Math.min(1, share)} />
+        <meter aria-label={`${destination.symbol} share of reviewed sell volume`} min={0} max={1} value={Math.min(1, share)} />
         <div className="follow-actions">
           <button className="follow-primary" type="button" aria-haspopup="dialog" onClick={() => setTrade({ destination, watch: route })}>Follow to {destination.symbol}</button>
           <button className="subtle-button" type="button" aria-pressed={saved} onClick={() => watch(route)}>{saved ? 'Watching' : 'Watch destination'}</button>
@@ -155,38 +146,56 @@ export function MigrationEvidence({ token, state }: { token: Token; state: Evide
   const [view, setView] = useState<'Inflow' | 'Outflow' | 'Later buys'>('Inflow');
   const trace = state.data;
   const buy = view === 'Inflow';
-  const routes = buy ? trace?.origins : trace?.destinations;
+  const review = reviewRoutes((buy ? trace?.origins : trace?.destinations) ?? []);
   const reason = state.error ?? trace?.reason ?? 'This token has no Solana mint address for tracing.';
   return <>
     <section className="research-panel">
       <div className="research-heading"><span className="panel-icon"><GitBranch size={18} aria-hidden="true" /></span>
-        <div><h2>Migration evidence</h2><p>GeckoTerminal pool trades matched to Helius wallet history</p></div>
+        <div><h2>Migration evidence</h2><p>GeckoTerminal pool trades and available wallet activity</p></div>
       </div>
       <div className="evidence-ledger">
         <div className="evidence-ledger-bar"><div className="flow-filters" role="group" aria-label="Migration evidence view">
           {(['Inflow', 'Outflow', 'Later buys'] as const).map(label => <button type="button" key={label} aria-pressed={view === label} onClick={() => setView(label)}>{label}</button>)}
         </div></div>
-        {trace?.pool && <><Coverage trace={trace} side={buy ? 'buy' : 'sell'} /><TraceCredit trace={trace} /></>}
+        {trace?.pool && <><SampleWindow trace={trace} /><Coverage trace={trace} side={buy ? 'buy' : 'sell'} /><TraceCredit trace={trace} /></>}
         {trace?.limitReason && <p className="research-note">{trace.limitReason}</p>}
-        {trace && view === 'Later buys' ? <LaterBuyRows trace={trace} /> : trace && routes?.length ? <>
+        {trace && view === 'Later buys' ? <LaterBuyRows trace={trace} /> : trace && review.rows.length ? <>
           <EvidenceTag status="Derived" />
           <p className="research-note">{buy ? 'The pool supplies the payment asset. Wallet activity can identify earlier funding within two hours.' : 'Outflow combines first received assets and identifiable transfers in the two hours after the sale.'}</p>
-          <FlowTable routes={routes} total={buy ? trace.buys.matchedUsd : trace.sells.matchedUsd}>{view} evidence</FlowTable>
+          <FlowTable review={review} side={buy ? 'buy' : 'sell'}>{view} evidence</FlowTable>
         </> : <EvidenceState loading={state.loading} reason={state.error ?? trace?.reason ?? (trace ? 'No matched routes were found for this side.' : reason)} retry={state.error ? state.retry : undefined} />}
       </div>
     </section>
     <section className="research-panel migration-read">
-      <div className="research-heading"><div><h2>What this means</h2><p>Concentration within the matched sample</p></div>
+      <div className="research-heading"><div><h2>What this means</h2><p>How the pool sample and wallet review fit together</p></div>
         {trace && (trace.buys.matched > 0 || trace.sells.matched > 0) && <EvidenceTag status="Derived" />}
       </div>
       {trace?.pool ? <div className="migration-read-grid">
-        {(['buy', 'sell'] as const).map(side => <div className="migration-read-block" key={side}>
-          <h3>{side === 'buy' ? 'Inflow concentration' : 'Outflow concentration'}</h3>
-          <p>{side === 'buy' ? 'Inflow shows what buyers paid with and any earlier funding we could link.' : 'Outflow shows what sellers received and where we could trace it.'}</p>
-          {(side === 'buy' ? trace.buys : trace.sells).matched ? <p>{describeTrace(trace, side)}</p> : <EvidenceState reason={describeTrace(trace, side)} />}
-          <Coverage trace={trace} side={side} />
-        </div>)}
+        {(['buy', 'sell'] as const).map(side => {
+          const sample = side === 'buy' ? trace.buys : trace.sells;
+          const reviewed = reviewRoutes(side === 'buy' ? trace.origins : trace.destinations);
+          const sampleUsd = Math.round(sample.sampleUsd * 100) / 100;
+          return <div className="migration-read-block" key={side}>
+            <h3>{side === 'buy' ? 'Inflow review' : 'Outflow review'}</h3>
+            {sample.matched ? <>
+              <dl className="community-metrics-values">
+                <div><dt>Pool sample ({sample.trades} {sample.trades === 1 ? 'trade' : 'trades'})</dt><dd>{money.format(sampleUsd)}</dd></div>
+                <div><dt>Outside the review</dt><dd>{money.format(Math.max(0, sampleUsd - reviewed.totalUsd))}</dd></div>
+                <div><dt><strong>Reviewed ({sample.matched} {sample.matched === 1 ? 'trade' : 'trades'})</strong></dt><dd>{money.format(reviewed.totalUsd)}</dd></div>
+                {reviewed.phases.map(row => <div key={row.phase}>
+                  <dt>{phaseLabel(row.phase, side)}</dt><dd>{money.format(row.usd)} · {percent.format(row.share)}</dd>
+                </div>)}
+              </dl>
+              <p>{describeTrace(trace, side)}</p>
+            </> : <EvidenceState reason={describeTrace(trace, side)} />}
+            <Coverage trace={trace} side={side} />
+          </div>;
+        })}
       </div> : <EvidenceState loading={state.loading} reason={reason} />}
+      {trace?.pool && <>
+        <p className="research-note">A wallet record can show other activity. To link a route, the review looks for a qualifying movement of the payment asset.</p>
+        <SampleWindow trace={trace} />
+      </>}
       {trace?.pool && <TraceCredit trace={trace} />}
     </section>
     <FollowFlows token={token} trace={trace} state={state} />

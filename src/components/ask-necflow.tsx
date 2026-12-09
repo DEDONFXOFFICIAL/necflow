@@ -9,6 +9,7 @@ import {
   type FormEvent,
 } from 'react';
 import { getMediaQuery } from '../lib/browser-media';
+import type { MigrationTrace } from '../lib/trace-types';
 import { ChatLauncher } from './chat-launcher';
 import { workspaceUrl, type Section, type TokenProfile } from '../lib/market-types';
 import {
@@ -126,6 +127,7 @@ export function AskNecFlow({
   open,
   section,
   token,
+  trace,
   tokenRef,
   launcher,
   onOpen,
@@ -134,6 +136,7 @@ export function AskNecFlow({
   open: boolean;
   section: Section;
   token?: TokenProfile;
+  trace?: MigrationTrace;
   tokenRef: string;
   launcher: React.RefObject<HTMLButtonElement | null>;
   onOpen: () => void;
@@ -173,7 +176,7 @@ export function AskNecFlow({
     setConversations((current) => ({ ...current, [context]: [...(current[context] ?? noTurns), turn] }));
     let reply;
     try {
-      reply = await getAskReply({ section, tokenRef, token, question, topic, followUp });
+      reply = await getAskReply({ section, tokenRef, token, trace, question, topic, followUp });
     } catch {
       reply = 'I couldn’t pull those figures right now. Try asking again in a moment.';
     } finally {

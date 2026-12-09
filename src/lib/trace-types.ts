@@ -5,12 +5,14 @@ export type SampleTrade = {
   fromMint: string | null; toMint: string | null; fromAmount: number | null; toAmount: number | null;
 };
 export type PoolSample = { address: string; name: string; trades: SampleTrade[] };
+export type TracePhase = 'pool' | 'history' | 'retained' | 'unresolved';
 export type TraceRoute = {
   asset: TraceAsset; usd: number; at: number;
   source: 'CoinGecko' | 'Helius';
+  phase: TracePhase;
 };
 export type LaterBuy = {
-  asset: TraceAsset; paidWith: TraceAsset; amount: number; observedUsd: number | null; saleEquivalentUsd: number | null; at: number;
+  asset: TraceAsset; paidWith: TraceAsset; amount: number; observedUsd: number | null; at: number;
   source: 'CoinGecko' | 'Helius';
 };
 export type TraceCoverage = {
@@ -20,6 +22,7 @@ export type TraceCoverage = {
 };
 export type MigrationTrace = {
   asOf: number; windowHours: number; historyHours: number; pool: Omit<PoolSample, 'trades'> | null;
+  span?: { first: number; last: number };
   buys: TraceCoverage; sells: TraceCoverage; origins: TraceRoute[]; destinations: TraceRoute[];
   laterBuys: LaterBuy[]; exits: { rank: number; usd: number; trades: number }[];
   historySources: ('CoinGecko' | 'Helius')[];
@@ -37,15 +40,15 @@ export const traceWindowHours = 24;
 export const traceHistoryHours = 2;
 export const traceCacheSeconds = 180;
 export const traceTimeoutMs = 26_000;
+export const traceTradeLimit = 300;
 
 export function coverageText(data: MigrationTrace, side: 'buy' | 'sell') {
   const sample = side === 'buy' ? data.buys : data.sells;
   const share = sample.sampleUsd > 0 ? new Intl.NumberFormat('en-US', { style: 'percent', maximumFractionDigits: 1 })
     .format(sample.matchedUsd / sample.sampleUsd) : null;
   const actor = side === 'buy' ? 'buyers' : 'sellers';
-  return `Classified ${sample.matched} of ${sample.wallets} ${actor} in the ${data.windowHours}-hour main-pool sample. ` +
-    `${sample.attempted} wallets were selected from the largest by volume. ` +
-    `${share === null ? 'USD coverage is unavailable.' : `Classified trades cover ${share} of priced ${side} volume in the sample.`} ` +
+  return `Reviewed one trade each from ${sample.matched} of ${sample.wallets} ${actor} in this pool sample. ` +
+    `${share === null ? 'USD coverage is unavailable.' : `Those trades cover ${share} of sampled ${side} volume with a USD value.`} ` +
     `${sample.trades} ${side} trades were sampled${sample.unpriced ? `, including ${sample.unpriced} without USD volume` : ''}. ` +
-    `Wallet histories were available for ${sample.historyWallets} selected wallets${sample.sampleUsd > 0 ? `, covering ${new Intl.NumberFormat('en-US', { style: 'percent', maximumFractionDigits: 1 }).format(sample.historyUsd / sample.sampleUsd)} of priced ${side} volume` : ''}.`;
+    `Usable wallet records covered ${sample.historyWallets} selected trades.`;
 }

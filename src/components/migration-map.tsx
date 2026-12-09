@@ -687,7 +687,7 @@ export function MigrationMap({
             )}
             {tip.lines[0].evidence === 'community' && (
               <small>
-                Same-wallet later purchase. USD uses the sale-time rate.
+                Same-wallet later purchase. USD is the observed value of that later trade.
               </small>
             )}
             {tip.evidence === 'transfer' && (

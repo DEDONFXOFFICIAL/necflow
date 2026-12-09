@@ -8,6 +8,7 @@ This log covers NecFlow work from December 1, 2026, the Long Tail hackathon star
 - Added CoinGecko main-pool sampling, CoinGecko-first wallet activity, later-buy USD matching, bounded wallet and holder lookups, three-minute caching, and reasoned Unavailable states.
 - Added anonymous seller ranks, holder concentration from CoinGecko top balances, and conditional token-specific realized PnL coverage. Helius fills wallet-history and holder-balance gaps.
 - Added CoinGecko token control flags and linked source attributions. Documented the hackathon data layer, calculation scope, and environment setup.
+- Reconciled the Timeline tables and review by splitting sample volume, reviewed trades, pool payouts, and history-linked transfers. Later-buy values now use the same observed USD basis across the map and table.
 
 ## 2026-12-08
 

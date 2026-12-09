@@ -89,7 +89,7 @@ export function LandingSections() {
             </div>
             {destinations.length ? <><EvidenceTag status="Derived" />
               <ol className="landing-preview-flow" role="list" data-landing-reveal="">{destinations.map(item => <li key={item.id}>
-                <TokenIcon token={item} /><strong>{item.symbol}</strong><span className="landing-preview-caption">Matched destination</span>
+                <TokenIcon token={item} /><strong>{item.symbol}</strong><span className="landing-preview-caption">Reviewed payout</span>
               </li>)}</ol>
             </> : <EvidenceState loading={!visible || profile.loading || traceState.loading}
               reason={profile.error ?? traceState.error ?? trace?.reason ?? 'The sampled sells returned no token destinations.'} />}
