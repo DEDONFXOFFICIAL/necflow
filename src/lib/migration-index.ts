@@ -1,7 +1,7 @@
 import type { PoolSwap } from './market-types';
 
-export const migrationWindows = [1, 6, 12, 24] as const;
-export type MigrationWindow = typeof migrationWindows[number];
+export const migrationIndexMinutes = 15;
+export type MigrationWindowMinutes = typeof migrationIndexMinutes | 60;
 export const minimumMigrationSwaps = 10;
 export const migrationRefreshSeconds = 15;
 
@@ -13,7 +13,8 @@ export type MigrationIndexReading = {
   entries: number;
   exits: number;
   sampleSize: number;
-  windowHours: MigrationWindow;
+  windowMinutes: MigrationWindowMinutes;
+  windowHours?: 1;
   asOf: number;
   earliestTradeAt?: number;
   latestTradeAt?: number;
@@ -37,10 +38,10 @@ export function migrationScore(buys: number, sells: number, buyUsd: number | nul
 
 export function summarizeMigrationSwaps(
   swaps: readonly PoolSwap[],
-  windowHours: MigrationWindow,
+  windowMinutes: MigrationWindowMinutes,
   asOf = Date.now(),
 ): Omit<MigrationIndexReading, 'poolAddress' | 'poolName'> | null {
-  const sample = swaps.filter(({ timestamp }) => timestamp > asOf - windowHours * 3_600_000 && timestamp <= asOf);
+  const sample = swaps.filter(({ timestamp }) => timestamp > asOf - windowMinutes * 60_000 && timestamp <= asOf);
   if (!sample.length) return null;
   const priced = sample.every(({ volume }) => volume !== null && volume > 0 && Number.isFinite(volume));
   const buys = sample.filter(({ side }) => side === 'Buy');
@@ -49,7 +50,7 @@ export function summarizeMigrationSwaps(
 
   return {
     ...migrationScore(buys.length, sells.length, volume(buys), volume(sells)),
-    windowHours,
+    windowMinutes,
     asOf,
     coverage: 'sample',
     earliestTradeAt: Math.min(...sample.map(({ timestamp }) => timestamp)),

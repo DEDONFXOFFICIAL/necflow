@@ -15,6 +15,7 @@ This log covers NecFlow work from December 1, 2026, the Long Tail hackathon star
 - Made migration shares visible on the map and added group breakdowns. Lead Community with the first later purchases found. Moved provider credits to the footer.
 - Added the NecTrader entry-cohort comparison and optional exit-cost fields for Jupiter quotes.
 - Moved the Nec AI conversation, launcher, reply logic, and styles into `src/agent`.
+- Restored a single 15-minute window on the website’s Migration Index.
 
 ## 2026-12-08
 

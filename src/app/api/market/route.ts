@@ -14,7 +14,7 @@ import {
   searchTokens,
 } from '../../../lib/coingecko';
 import { graveyardCapLimits, historyRanges, isMint, isTokenRef } from '../../../lib/market-types';
-import { migrationRefreshSeconds, migrationWindows } from '../../../lib/migration-index';
+import { migrationIndexMinutes, migrationRefreshSeconds } from '../../../lib/migration-index';
 import { getHolderSnapshot, getMigrationTrace, getWalletPnlSignal } from '../../../lib/migration-trace';
 import { traceCacheSeconds } from '../../../lib/trace-types';
 
@@ -94,11 +94,11 @@ export async function GET(request: Request) {
       if (!isMint(ref))
         throw new MarketProblem(400, 'A Solana mint address is required.');
       if (operation === 'migration-index') {
-        const requested = params.get('hours') ?? '1';
-        const hours = migrationWindows.find(window => String(window) === requested);
-        if (!hours) throw new MarketProblem(400, 'Choose a 1, 6, 12, or 24 hour window.');
-        return read(await getMigrationIndex(ref, hours), migrationRefreshSeconds, {
-          'Cache-Control': `public, max-age=0, s-maxage=${hours === 12 ? 30 : migrationRefreshSeconds / 3}`,
+        const hours = params.get('hours');
+        // Released NecTrader clients use the one-hour reading for their exit plans.
+        if (hours !== null && hours !== '1') throw new MarketProblem(400, 'The Migration Index uses a 15-minute window.');
+        return read(await getMigrationIndex(ref, hours === '1' ? 60 : migrationIndexMinutes), migrationRefreshSeconds, {
+          'Cache-Control': `public, max-age=0, s-maxage=${migrationRefreshSeconds / 3}`,
         });
       }
       return read(await getPoolActivity(ref), 180);

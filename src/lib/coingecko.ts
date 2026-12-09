@@ -1,6 +1,6 @@
 import 'server-only';
 import { unstable_cache } from 'next/cache';
-import { migrationRefreshSeconds, migrationScore, summarizeMigrationSwaps, type MigrationIndexReading, type MigrationWindow } from './migration-index';
+import { migrationIndexMinutes, migrationRefreshSeconds, migrationScore, summarizeMigrationSwaps, type MigrationIndexReading, type MigrationWindowMinutes } from './migration-index';
 import { traceTradeLimit, type PoolSample, type SampleTrade, type TokenSecurity } from './trace-types';
 import { bundledTokenLogo, coinGeckoLogo as logo } from './token-logos';
 import {
@@ -201,7 +201,7 @@ type OnchainAsset = {
   is_honeypot?: boolean | string;
   gt_verified?: boolean;
 };
-type PoolWindow = 'h1' | 'h6' | 'h24';
+type PoolWindow = 'm15' | 'h1' | 'h24';
 type Pool = {
   id: string;
   attributes: {
@@ -934,32 +934,30 @@ const pressurePool = unstable_cache(async (address: string) => {
   return { pool: data, asOf: Date.now() };
 }, ['solana-pressure-pool'], { revalidate: pro() ? 30 : 60 });
 
-async function readMigrationIndex(address: string, hours: MigrationWindow): Promise<MigrationIndexReading | null> {
+export async function getMigrationIndex(address: string, windowMinutes: MigrationWindowMinutes = migrationIndexMinutes): Promise<MigrationIndexReading | null> {
   const pools = await getPricePools(address).catch((error: unknown) => {
     if (isMissing(error)) return [];
     throw error;
   });
   const pool = pools[0]?.attributes;
   if (!pool) return null;
-  const poolRef = { poolAddress: pool.address, poolName: pool.name };
-  if (hours !== 12) {
-    const snapshot = await pressurePool(pool.address).catch(() => null);
-    const stats = snapshot?.pool;
-    const side = stats && poolTokenSide(stats, address);
-    const window: PoolWindow = `h${hours}`;
-    const counts = stats?.attributes.transactions?.[window];
-    if (snapshot && stats && side && counts && Number.isSafeInteger(counts.buys) && Number.isSafeInteger(counts.sells)
-      && counts.buys! >= 0 && counts.sells! >= 0) {
-      let buys = counts.buys!;
-      let sells = counts.sells!;
-      let buyUsd = numeric(stats.attributes.buy_volume_usd?.[window]);
-      let sellUsd = numeric(stats.attributes.sell_volume_usd?.[window]);
-      if (side === 'quote') {
-        [buys, sells] = [sells, buys];
-        [buyUsd, sellUsd] = [sellUsd, buyUsd];
-      }
-      return { ...poolRef, ...migrationScore(buys, sells, buyUsd, sellUsd), windowHours: hours, coverage: 'pool', asOf: snapshot.asOf };
+  const poolRef = { poolAddress: pool.address, poolName: pool.name, windowHours: windowMinutes === 60 ? 1 as const : undefined };
+  const snapshot = await pressurePool(pool.address).catch(() => null);
+  const stats = snapshot?.pool;
+  const side = stats && poolTokenSide(stats, address);
+  const window = windowMinutes === migrationIndexMinutes ? 'm15' : 'h1';
+  const counts = stats?.attributes.transactions?.[window];
+  if (snapshot && stats && side && counts && Number.isSafeInteger(counts.buys) && Number.isSafeInteger(counts.sells)
+    && counts.buys! >= 0 && counts.sells! >= 0) {
+    let buys = counts.buys!;
+    let sells = counts.sells!;
+    let buyUsd = numeric(stats.attributes.buy_volume_usd?.[window]);
+    let sellUsd = numeric(stats.attributes.sell_volume_usd?.[window]);
+    if (side === 'quote') {
+      [buys, sells] = [sells, buys];
+      [buyUsd, sellUsd] = [sellUsd, buyUsd];
     }
+    return { ...poolRef, ...migrationScore(buys, sells, buyUsd, sellUsd), windowMinutes, coverage: 'pool', asOf: snapshot.asOf };
   }
   const first = await getPoolSwapPage(pool.address, address).catch((error: unknown) => {
     if (isMissing(error)) return null;
@@ -967,14 +965,13 @@ async function readMigrationIndex(address: string, hours: MigrationWindow): Prom
   });
   if (!first) return null;
   const asOf = Date.now();
-  const boundary = asOf - hours * 3_600_000;
+  const boundary = asOf - windowMinutes * 60_000;
   const swaps = new Map(first.swaps.map(swap => [swap.id, swap]));
   const coversBoundary = () => [...swaps.values()].some(swap => swap.timestamp <= boundary);
   let last = first;
   const visited = new Set<string>();
-  const pageLimit = hours === 12 ? 18 : 3;
   const deadline = Date.now() + 8_000;
-  for (let page = 1; page < pageLimit && pro() && Date.now() < deadline; page++) {
+  for (let page = 1; page < 3 && pro() && Date.now() < deadline; page++) {
     const cursor = last.cursor;
     if (!cursor || visited.has(cursor) || coversBoundary()) break;
     visited.add(cursor);
@@ -983,18 +980,8 @@ async function readMigrationIndex(address: string, hours: MigrationWindow): Prom
     for (const swap of next.swaps) swaps.set(swap.id, swap);
     last = next;
   }
-  const reading = summarizeMigrationSwaps([...swaps.values()], hours, asOf);
+  const reading = summarizeMigrationSwaps([...swaps.values()], windowMinutes, asOf);
   return reading ? { ...reading, ...poolRef, truncated: last.mayHaveMore && !coversBoundary() } : null;
-}
-
-const pressureTwelveHours = unstable_cache(
-  (address: string) => readMigrationIndex(address, 12),
-  ['solana-pressure-twelve-hours'],
-  { revalidate: 120 },
-);
-
-export function getMigrationIndex(address: string, hours: MigrationWindow) {
-  return hours === 12 ? pressureTwelveHours(address) : readMigrationIndex(address, hours);
 }
 
 const getPoolCloses = unstable_cache(

@@ -1095,10 +1095,6 @@
   font-size: 13px;
   line-height: 1.55;
 }
-.flow-pressure-summary .flow-pressure-window {
-  color: var(--muted);
-  font: 500 12px/1.4 var(--mono);
-}
 .flow-pressure-summary h3 {
   color: var(--pressure-ink);
   font-size: 19px;
