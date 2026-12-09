@@ -1,5 +1,5 @@
 import 'server-only';
-import { getMigrationIndex, getMigrationPoolSample, getPositionTradeSample, getTokenMetadata } from './coingecko';
+import { getMigrationPoolSample, getPositionTradeSample, getTokenMetadata, getTraderPoolWindows } from './coingecko';
 import { getMigrationTrace } from './migration-trace';
 import { solMint } from './swap-types';
 
@@ -42,24 +42,24 @@ export async function portfolioOverlap(mints: string[]) {
 }
 
 export async function inspectRotation(mint: string, includeEvidence: boolean) {
-  const [reading, hour] = await Promise.all([getMigrationIndex(mint), getMigrationIndex(mint, 60)]);
-  if (!reading || !hour || reading.coverage !== 'pool' || hour.coverage !== 'pool' || reading.asOf !== hour.asOf
-    || hour.poolAddress !== reading.poolAddress || reading.basis !== 'usd' || hour.basis !== 'usd'
-    || Date.now() - reading.asOf > 120_000) return { status: 'unavailable' as const };
+  const window = await getTraderPoolWindows(mint);
+  if (!window || window.recent.basis !== 'usd' || window.hour.basis !== 'usd'
+    || Date.now() - window.asOf > 120_000) return { status: 'unavailable' as const };
+  const { recent, hour } = window;
 
-  const earlierBuys = hour.entries - reading.entries;
-  const earlierSells = hour.exits - reading.exits;
-  const priorTrades = hour.sampleSize - reading.sampleSize;
+  const earlierBuys = hour.entries - recent.entries;
+  const earlierSells = hour.exits - recent.exits;
+  const priorTrades = hour.sampleSize - recent.sampleSize;
   const previousTotal = earlierBuys + earlierSells;
-  const currentTotal = reading.entries + reading.exits;
+  const currentTotal = recent.entries + recent.exits;
   if (earlierBuys < 0 || earlierSells < 0 || previousTotal <= 0 || currentTotal <= 0
-    || reading.sampleSize < minWindowTrades || priorTrades < minWindowTrades) return { status: 'unavailable' as const };
+    || recent.sampleSize < minWindowTrades || priorTrades < minWindowTrades) return { status: 'unavailable' as const };
 
-  const currentSellShare = reading.exits / currentTotal * 100;
+  const currentSellShare = recent.exits / currentTotal * 100;
   const priorSellShare = earlierSells / previousTotal * 100;
   const pressure = {
-    at: reading.asOf, pool: reading.poolAddress, poolName: reading.poolName,
-    currentSellShare, priorSellShare, currentTrades: reading.sampleSize, priorTrades,
+    at: window.asOf, pool: window.poolAddress, poolName: window.poolName,
+    currentSellShare, priorSellShare, currentTrades: recent.sampleSize, priorTrades,
   };
   if (currentSellShare < 60 || currentSellShare - priorSellShare < 15)
     return { status: 'quiet' as const, pressure };
