@@ -16,6 +16,7 @@ import {
   changePercent,
   graveyardCapLimits,
   graveyardPeakCap,
+  graveyardScanDelay,
   number,
   usd,
   type DirectoryPage,
@@ -318,6 +319,7 @@ export function Graveyard() {
   const [draft, setDraft] = useState('');
   const [query, setQuery] = useState('');
   const [page, setPage] = useState(1);
+  const [cursors, setCursors] = useState<Record<number, string>>({});
   const [capLimit, setCapLimit] = useState<number>(graveyardCapLimits[0]);
   const [selection, setSelection] = useState<GraveyardAsset | null>(null);
   const state = useMarket<GraveyardPage>({
@@ -325,8 +327,22 @@ export function Graveyard() {
     page: String(page),
     cap: String(capLimit),
     q: query,
-  });
+    ...(cursors[page] ? { after: cursors[page] } : {}),
+  }, graveyardScanDelay);
   const data = state.data;
+
+  function resetPage() {
+    setPage(1);
+    setCursors({});
+  }
+
+  function selectPage(next: number) {
+    const cursor = data?.nextCursor;
+    if (next > page && cursor) {
+      setCursors(current => ({ ...current, [next]: cursor }));
+    }
+    setPage(next);
+  }
 
   return (
     <section className="research-panel market-directory graveyard-panel">
@@ -335,9 +351,9 @@ export function Graveyard() {
           <TrendingDown size={19} aria-hidden="true" />
         </span>
         <div>
-          <h2>From millions to thousands</h2>
+          <h2>Market cap collapses</h2>
           <p>
-            Recorded peak market cap of at least {usd(graveyardPeakCap, true)}. Current market cap below {usd(capLimit, true)}.
+            Recorded peak market cap of at least {usd(graveyardPeakCap)}. Current market cap below {usd(capLimit)}.
             Sorted by current market cap, lowest first.
           </p>
         </div>
@@ -348,7 +364,7 @@ export function Graveyard() {
         className="discovery-controls graveyard-controls"
         onSubmit={(event) => {
           event.preventDefault();
-          setPage(1);
+          resetPage();
           setQuery(draft.trim());
         }}
       >
@@ -363,7 +379,7 @@ export function Graveyard() {
             onChange={(event) => {
               setDraft(event.target.value);
               if (!event.target.value) {
-                setPage(1);
+                resetPage();
                 setQuery('');
               }
             }}
@@ -374,7 +390,7 @@ export function Graveyard() {
           prefix="Current cap"
           value={capLimit}
           choices={graveyardLimits}
-          onChange={(value) => { setPage(1); setCapLimit(value); }}
+          onChange={(value) => { resetPage(); setCapLimit(value); }}
         />
         <button type="submit" className="subtle-button">
           Filter
@@ -416,8 +432,8 @@ export function Graveyard() {
                       <ChevronRight size={14} aria-hidden="true" />
                     </button>
                   </th>
-                  <td>{usd(token.cap, true)}</td>
-                  <td>{usd(token.peakCap, true)}</td>
+                  <td>{usd(token.cap)}</td>
+                  <td>{usd(token.peakCap)}</td>
                   <td className="catalog-optional graveyard-decline">
                     {changePercent(token.fromPeak)}
                   </td>
@@ -429,13 +445,21 @@ export function Graveyard() {
             </tbody>
         </table>
       ) : (
-        <DataStatus empty="No tokens on this page met both market cap thresholds." />
+        !data?.pending && <DataStatus empty="No tokens on this page met both market cap thresholds." />
       )}
       {data && (
         <div className="workbench-footer">
-          <span>{number.format(data.historiesChecked)} histories checked on this page</span>
-          <Pager page={data.page} hasNext={data.hasNext} setPage={setPage} />
+          <span>{number.format(data.rows.length)} {data.rows.length === 1 ? 'record' : 'records'}</span>
+          <Pager page={data.page} hasNext={data.hasNext} setPage={selectPage} />
         </div>
+      )}
+      {data?.pending && (
+        <p className="research-note" role="status">
+          {data.warning ?? 'Checking more CoinGecko histories for this page.'}
+          {data.warning && !data.retryAfter && (
+            <> <button className="subtle-button" type="button" onClick={state.retry}>Retry histories</button></>
+          )}
+        </p>
       )}
       <p className="research-note">
         CoinGecko supplies the USD market caps. Open a record to see the period its history covers.

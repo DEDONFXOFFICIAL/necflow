@@ -76,10 +76,10 @@ export async function GET(request: Request) {
       const requested = Number(params.get('cap') ?? graveyardCapLimits[0]);
       const limit = graveyardCapLimits.find((cap) => cap === requested);
       if (limit === undefined) throw new MarketProblem(400, 'Invalid market cap limit.');
-      return read(
-        await getGraveyard(query, pageNumber(params.get('page')), limit),
-        300,
-      );
+      const after = params.get('after');
+      if (after && !isTokenRef(after)) throw new MarketProblem(400, 'Invalid Graveyard cursor.');
+      const data = await getGraveyard(query, pageNumber(params.get('page')), limit, after);
+      return read(data, 300, data.pending ? { 'Cache-Control': 'no-store' } : {});
     }
     if (operation === 'landing-tokens')
       return read(await getLandingTokens(), 21_600);

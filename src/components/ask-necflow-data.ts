@@ -115,9 +115,11 @@ async function graveyardReply(question: string) {
   if (!/\b(show|which|examples?|under|below|list)\b/i.test(question))
     return `A token goes in the Graveyard if its recorded market cap reached ${usd(graveyardPeakCap, true)} and has since dropped below ${usd(graveyardCapLimits[0])}. Each record shows when it peaked and how far back the market cap data goes.`;
   const cap = /\b500\b/.test(question) ? 500 : /\b1,?000\b/.test(question) ? 1_000 : graveyardCapLimits[0];
-  const { rows } = await marketRequest<GraveyardPage>({ op: 'graveyard', cap: String(cap) });
+  const { rows, pending } = await marketRequest<GraveyardPage>({ op: 'graveyard', cap: String(cap) });
   const first = rows[0];
-  if (!first) return `I couldn’t verify a former million-dollar token below ${usd(cap)} in the histories I checked.`;
+  if (!first) return pending
+    ? 'CoinGecko is still checking the historical market caps. Try the Graveyard again shortly.'
+    : `I couldn’t verify a token below ${usd(cap)} with a recorded peak of at least ${usd(graveyardPeakCap)}.`;
   const results = rows.slice(0, 3).map((row) =>
     `${row.symbol} peaked at ${usd(row.peakCap, true)} and was last reported at ${usd(row.cap)}.`,
   );

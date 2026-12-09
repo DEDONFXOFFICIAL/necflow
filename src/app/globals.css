@@ -218,9 +218,10 @@ html[data-theme='light'] .wordmark img.wordmark-light {
   font-size: 12px;
   font-weight: 600;
 }
-.network-pill svg {
-  width: 13px;
-  color: var(--accent-ink);
+.network-pill .token-icon {
+  width: 16px;
+  height: 16px;
+  border: 0;
 }
 .icon-button {
   width: 44px;
@@ -313,6 +314,10 @@ html[data-theme='light'] .theme-toggle .to-dark {
   border: 1px solid var(--line-strong);
   border-radius: 50%;
   background: var(--raised);
+}
+.token-icon-unavailable {
+  border-color: transparent;
+  background: transparent;
 }
 
 .status-dot {

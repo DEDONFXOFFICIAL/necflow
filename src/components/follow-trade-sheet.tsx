@@ -9,7 +9,7 @@ import { useEffect, useId, useRef, useState } from 'react';
 import { isMint } from '../lib/market-types';
 import { decimalAmount, shareAmount, solanaMainnet, solMint, type SwapQuote, type WalletHolding } from '../lib/swap-types';
 import { TokenSearch } from './token-search';
-import { TokenIcon, type Token } from './tokens';
+import { nativeSol, TokenIcon, type Token } from './tokens';
 
 type FollowToken = Token & { address?: string | null };
 type Features = Partial<StandardConnectFeature & StandardEventsFeature & SolanaSignTransactionFeature>;
@@ -299,15 +299,19 @@ export function FollowTradeSheet({ source, destination, initialSide = 'sell', on
               {walletData.data.partial && <p className="research-note">Some wallet balances are unavailable. Search by mint for more assets.</p>}
               {available.length ? (
                 <ul className="follow-holdings">
-                  {available.map(({ mint, symbol, balance }) => (
-                    <li key={mint}>
-                      <button type="button" title={mint} className="subtle-button" onClick={() => pick({
-                        id: mint, address: mint, symbol, name: symbol, kind: mint === solMint ? 'sol' : 'tokens',
-                      })}>
-                        <span>{symbol}</span><span>{balance}</span>
-                      </button>
-                    </li>
-                  ))}
+                  {available.map(({ mint, symbol, balance, logo }) => {
+                    const token: FollowToken = mint === solMint ? nativeSol : {
+                      id: mint, address: mint, symbol, name: symbol, kind: 'tokens', logo,
+                    };
+                    return (
+                      <li key={mint}>
+                        <button type="button" title={mint} className="subtle-button" onClick={() => pick(token)}>
+                          <span className="follow-holding-token"><TokenIcon token={token} />{symbol}</span>
+                          <span>{balance}</span>
+                        </button>
+                      </li>
+                    );
+                  })}
                 </ul>
               ) : <p className="research-note">No other token balances were reported for this wallet.</p>}
             </>

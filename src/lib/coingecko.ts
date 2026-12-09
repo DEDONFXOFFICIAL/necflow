@@ -2,8 +2,10 @@ import 'server-only';
 import { unstable_cache } from 'next/cache';
 import { migrationRefreshSeconds, summarizeMigrationSwaps, type MigrationIndexReading } from './migration-index';
 import { traceTradeLimit, type PoolSample, type SampleTrade, type TokenSecurity } from './trace-types';
+import { bundledTokenLogo, coinGeckoLogo as logo } from './token-logos';
 import {
   graveyardCapLimits,
+  graveyardPageSize,
   graveyardPeakCap,
   isMint,
   type Asset,
@@ -132,26 +134,6 @@ function numeric(value: unknown): number | null {
   return Number.isFinite(parsed) ? parsed : null;
 }
 
-function logo(value: unknown) {
-  if (typeof value !== 'string') return undefined;
-  try {
-    const url = new URL(value);
-    if (
-      url.protocol === 'https:' &&
-      [
-        'coin-images.coingecko.com',
-        'assets.coingecko.com',
-        'assets.geckoterminal.com',
-        'static.coingecko.com',
-      ].includes(url.hostname)
-    )
-      return url.href;
-  } catch {
-    /* A missing or malformed logo has a ticker fallback. */
-  }
-  return undefined;
-}
-
 function kind(id: string, categories?: string[] | null) {
   if (id === 'solana') return 'sol' as const;
   return stableIds.has(id) ||
@@ -203,6 +185,7 @@ type OnchainAsset = {
   name: string;
   symbol: string;
   image_url?: string;
+  image?: { thumb?: string; small?: string; large?: string };
   coingecko_coin_id?: string | null;
   price_usd?: string;
   market_cap_usd?: string;
@@ -267,7 +250,7 @@ function fromOnchain(row: OnchainAsset): Asset {
     symbol: row.symbol?.trim().toUpperCase() || row.address.slice(0, 6),
     kind: kind(row.coingecko_coin_id ?? row.address, row.categories),
     address: row.address,
-    logo: logo(row.image_url),
+    logo: logo(row.image?.small) ?? logo(row.image_url) ?? logo(row.image?.large),
   };
 }
 
@@ -292,15 +275,6 @@ async function findListed(ref: string) {
     // A mint lookup can still use CoinGecko Onchain if the listing feed fails.
     return undefined;
   }
-}
-
-export async function getTokenSymbols(mints: ReadonlySet<string>) {
-  const symbols = new Map<string, string>();
-  if (mints.size === 0) return symbols;
-  for (const { address, symbol } of await index()) {
-    if (address && mints.has(address)) symbols.set(address, symbol);
-  }
-  return symbols;
 }
 
 export async function getListedMint(id: string) {
@@ -343,10 +317,8 @@ async function lookupOnchain(address: string) {
       throw info.reason;
     throw missingToken();
   }
-  const token = {
-    ...fromOnchain(asset),
-    logo: logo(details?.image_url) ?? logo(prices?.image_url),
-  };
+  const token = fromOnchain(asset);
+  token.logo ??= logo(prices?.image_url);
   return { token, prices, details };
 }
 
@@ -429,6 +401,40 @@ const directoryPage = unstable_cache(
   { revalidate: 300 },
 );
 
+const listedTokenLogos = unstable_cache(async (ids: string[]) => {
+  const params = new URLSearchParams({ vs_currency: 'usd', ids: ids.join(','), per_page: String(ids.length) });
+  const rows = await upstream<MarketRow[]>('/coins/markets?' + params);
+  return rows.map(row => ({ id: row.id, logo: logo(row.image) }));
+}, ['solana-listed-token-logos'], { revalidate: 86_400 });
+
+const onchainTokenMetadata = unstable_cache(async (mints: string[]) => {
+  const { data } = await upstream<{ data: Included[] }>(
+    '/onchain/networks/solana/tokens/multi/' + mints.join(','),
+  );
+  const requested = new Set(mints);
+  return data.flatMap(({ id, type, attributes }) =>
+    type === 'token' && requested.has(attributes.address) && id === 'solana_' + attributes.address
+      ? [fromOnchain(attributes)] : [],
+  );
+}, ['solana-onchain-token-metadata'], { revalidate: 21_600 });
+
+async function withListedLogos(rows: Asset[]) {
+  const ids = rows.filter(row => !row.logo && !isMint(row.id) && !bundledTokenLogo(row)).map(row => row.id).sort();
+  if (!ids.length) return rows;
+  const images = await listedTokenLogos(ids).catch(() => []);
+  const byId = new Map(images.map(row => [row.id, row.logo]));
+  return rows.map(row => ({ ...row, logo: row.logo ?? byId.get(row.id) }));
+}
+
+async function withOnchainLogos(rows: Asset[]) {
+  const mints = [...new Set(rows.flatMap(row => !row.logo && !bundledTokenLogo(row) && row.address
+    ? [row.address] : []))].sort();
+  if (!mints.length) return rows;
+  const metadata = await onchainTokenMetadata(mints).catch(() => []);
+  const byMint = new Map(metadata.map(row => [row.address, row.logo]));
+  return rows.map(row => ({ ...row, logo: row.logo ?? byMint.get(row.address) }));
+}
+
 type OnchainSearchAsset = Asset & { coinId?: string | null; tokenized?: boolean };
 
 const searchOnchain = unstable_cache(
@@ -467,7 +473,7 @@ export async function searchTokens(query: string, discovery = false): Promise<As
     discovery && (asset.kind === 'stablecoins' || tokenized || excludedIds.has(coinId));
   if (isMint(query)) {
     const known = await findListed(query);
-    if (known) return excluded(known) ? [] : [known];
+    if (known) return excluded(known) ? [] : withOnchainLogos(await withListedLogos([known]));
     try {
       const { token, prices, details } = await lookupOnchain(query);
       const id = details?.coingecko_coin_id ?? prices?.coingecko_coin_id;
@@ -536,7 +542,7 @@ export async function searchTokens(query: string, discovery = false): Promise<As
     const position = preferred.indexOf(id);
     return position < 0 ? preferred.length : position;
   };
-  return [...matches.values()]
+  const results = [...matches.values()]
     .sort(
       (a, b) =>
         score(a) - score(b) ||
@@ -544,6 +550,7 @@ export async function searchTokens(query: string, discovery = false): Promise<As
         Number(a.id === a.address) - Number(b.id === b.address),
     )
     .slice(0, 10);
+  return withOnchainLogos(await withListedLogos(results));
 }
 
 export const getProfile = unstable_cache(
@@ -568,7 +575,7 @@ export const getProfile = unstable_cache(
     return {
       ...listed,
       kind: kind(listed.id, row.categories),
-      logo: logo(row.image?.large ?? row.image?.small),
+      logo: logo(row.image?.small) ?? logo(row.image?.large),
       description: description(row.description?.en),
       price: numeric(data?.current_price?.usd),
       cap: numeric(data?.market_cap?.usd),
@@ -800,11 +807,19 @@ export async function getTokenSecurity(mint: string): Promise<TokenSecurity> {
   };
 }
 
-export async function getTraceTokenMetadata(mints: ReadonlySet<string>) {
+export async function getTokenMetadata(mints: ReadonlySet<string>) {
   const result = new Map<string, Asset>();
   if (!mints.size) return result;
-  for (const asset of await index()) {
-    if (asset.address && mints.has(asset.address)) result.set(asset.address, asset);
+  const [listed, onchain] = await Promise.all([
+    index().catch(() => []),
+    onchainTokenMetadata([...mints].slice(0, 20).sort()).catch(() => []),
+  ]);
+  for (const asset of onchain) {
+    if (asset.address) result.set(asset.address, asset);
+  }
+  for (const asset of listed) {
+    if (asset.address && mints.has(asset.address))
+      result.set(asset.address, { ...asset, logo: result.get(asset.address)?.logo });
   }
   return result;
 }
@@ -1079,6 +1094,7 @@ const graveyardHistory = unstable_cache(async (id: string, full: boolean) => {
       history = await get(days);
       break;
     } catch (error) {
+      if (isMissing(error)) return null;
       if (days === '365' || !(error instanceof MarketProblem) || error.status !== 403) throw error;
     }
   }
@@ -1104,43 +1120,71 @@ const graveyardHistory = unstable_cache(async (id: string, full: boolean) => {
   };
 }, ['solana-recorded-market-cap-peak-v2'], { revalidate: 86_400 });
 
+const graveyardBatchSize = 8;
+const graveyardScanMs = 12_000;
+
+const graveyardHistoryBatch = unstable_cache(async (ids: string[], full: boolean) => {
+  const checks = await Promise.allSettled(ids.map(id => graveyardHistory(id, full)));
+  for (const check of checks) {
+    if (check.status === 'rejected') throw check.reason;
+  }
+  return checks.map(check => check.status === 'fulfilled' ? check.value : null);
+}, ['solana-graveyard-history-batch'], { revalidate: 86_400 });
+
 export async function getGraveyard(
   query: string,
   page: number,
   capLimit: number,
+  after?: string | null,
 ): Promise<GraveyardPage> {
   const catalog = await graveyardCandidates();
   const search = query.toLowerCase();
   const candidates = catalog.filter((row) =>
     row.cap < capLimit && `${row.name} ${row.symbol} ${row.address ?? ''}`.toLowerCase().includes(search),
   );
-  const batchSize = 14;
-  const batch = candidates.slice((page - 1) * batchSize, page * batchSize);
-  const checks = await Promise.allSettled(batch.map(async (row) => ({
-    row, history: await graveyardHistory(row.id, pro()),
-  })));
-  const rows: GraveyardAsset[] = [];
-  let historiesChecked = 0;
-  for (const check of checks) {
-    if (check.status !== 'fulfilled' || !check.value.history) continue;
-    historiesChecked++;
-    const { row, history } = check.value;
-    if (history.peakCap < graveyardPeakCap) continue;
-    rows.push({
-      ...row,
-      ...history,
-      fromPeak: ((row.cap - history.peakCap) / history.peakCap) * 100,
-    });
+  const previous = page > 1 && after ? candidates.findIndex(row => row.id === after) : -1;
+  const start = previous >= 0 ? 0 : (page - 1) * graveyardPageSize;
+  const end = start + graveyardPageSize;
+  const matches: GraveyardAsset[] = [];
+  const deadline = Date.now() + graveyardScanMs;
+  let offset = previous + 1;
+  let warning: string | undefined;
+  let retryAfter: number | undefined;
+  if (start < candidates.length) {
+    while (offset < candidates.length && matches.length <= end && Date.now() < deadline) {
+      const batch = candidates.slice(offset, offset + graveyardBatchSize);
+      let histories: Awaited<ReturnType<typeof graveyardHistoryBatch>>;
+      try {
+        histories = await graveyardHistoryBatch(batch.map(row => row.id), pro());
+      } catch (error) {
+        if (error instanceof MarketProblem && error.status === 429) {
+          warning = 'CoinGecko is limiting historical lookups. Checking resumes shortly.';
+          retryAfter = error.retry ?? 30;
+        } else {
+          warning = 'Some CoinGecko histories could not load. Retry to finish checking this page.';
+        }
+        break;
+      }
+      histories.forEach((history, i) => {
+        if (!history || history.peakCap < graveyardPeakCap) return;
+        const row = batch[i];
+        matches.push({ ...row, ...history, fromPeak: ((row.cap - history.peakCap) / history.peakCap) * 100 });
+      });
+      offset += batch.length;
+    }
+  } else {
+    return { rows: [], page, hasNext: false, pending: false };
   }
-  if (checks.length && checks.every((entry) => entry.status === 'rejected')) {
-    const failure = checks[0];
-    if (failure.status === 'rejected') throw failure.reason;
-  }
+  const hasNext = matches.length > end;
+  const rows = matches.slice(start, end);
   return {
     rows,
     page,
-    hasNext: page * batchSize < candidates.length,
-    historiesChecked,
+    hasNext,
+    nextCursor: hasNext ? rows.at(-1)?.id : undefined,
+    pending: !hasNext && offset < candidates.length,
+    retryAfter,
+    warning,
   };
 }
 
@@ -1220,8 +1264,9 @@ export const getRadar = unstable_cache(
         },
       ];
     });
-    return { rows, page, hasNext: result.data.length === 20 };
+    const tokens = await withOnchainLogos(rows.map(row => row.token));
+    return { rows: rows.map((row, i) => ({ ...row, token: tokens[i] })), page, hasNext: result.data.length === 20 };
   },
-  ['solana-trending-pools-v2'],
+  ['solana-trending-pools-v3'],
   { revalidate: 240 },
 );

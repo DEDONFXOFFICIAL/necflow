@@ -38,7 +38,7 @@ import { MigrationIndex } from './migration-index';
 import { Timeline } from './timeline';
 import { TokenSearch } from './token-search';
 import { TokenTrade } from './token-trade';
-import { SolanaMark, TokenIcon } from './tokens';
+import { nativeSol, TokenIcon } from './tokens';
 import { useMarket } from './use-market';
 import { scrollToWorkspaceStart, WorkspaceLink } from './workspace-link';
 
@@ -87,7 +87,7 @@ const discovery = [
     label: 'Graveyard',
     icon: TrendingDown,
     detail:
-      'Trace Solana tokens from recorded million-dollar market caps to below $5,000.',
+      'Explore Solana tokens that fell below $5,000 after peaking at $800,000 or more.',
   },
 ] as const;
 
@@ -415,7 +415,7 @@ function Workspace({
             <Wordmark />
           </div>
           <span className="network-pill">
-            <SolanaMark /> Solana
+            <TokenIcon token={nativeSol} /> Solana
           </span>
           {section !== 'token-explorer' && <TokenSearch scope={section === 'graveyard' ? 'discovery' : undefined} />}
           <ThemeToggle />

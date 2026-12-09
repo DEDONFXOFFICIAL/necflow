@@ -2,6 +2,7 @@
 
 import { useRef } from 'react';
 import type { Kind, LandingToken } from '../lib/market-types';
+import { TokenArtwork } from './tokens';
 import { useLandingRiders, type LandingRider } from './use-landing-riders';
 
 const localTokens = {
@@ -25,7 +26,6 @@ function localToken(symbol: keyof typeof localTokens): LandingToken {
     id,
     symbol,
     kind,
-    logo: '/tokens/' + symbol.toLowerCase() + '.webp',
   };
 }
 
@@ -111,20 +111,12 @@ const junctions = [
 ];
 
 function TokenMarker({ token }: { token: LandingToken }) {
-  const { symbol, logo } = token;
+  const { symbol } = token;
   return (
     <>
       <circle className="landing-token-halo" r="26" />
       <circle className="landing-token-ring" r="21" />
-      {symbol === 'JTO' && <circle r="15" fill="#dedce6" />}
-      <image
-        href={logo}
-        x="-15"
-        y="-15"
-        width="30"
-        height="30"
-        clipPath="url(#landing-token-crop)"
-      />
+      <TokenArtwork token={token} />
       <text className="landing-token-label" x="0" y="39">
         {symbol.length > 10 ? symbol.slice(0, 9) + '…' : symbol}
       </text>

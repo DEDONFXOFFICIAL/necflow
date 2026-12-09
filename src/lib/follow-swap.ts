@@ -1,7 +1,7 @@
 import 'server-only';
 import { createHash, createHmac, timingSafeEqual } from 'node:crypto';
 import { unstable_cache } from 'next/cache';
-import { getListedMint, getTokenSymbols, MarketProblem } from './coingecko';
+import { getListedMint, getTokenMetadata, MarketProblem } from './coingecko';
 import { isMint } from './market-types';
 import { decimalAmount, fromAtomic, solMint, type SwapQuote, type WalletHolding } from './swap-types';
 
@@ -73,12 +73,16 @@ export async function walletHoldings(owner: string): Promise<{ rows: WalletHoldi
   if (native.status === 'rejected' && programs.every((entry) => entry.status === 'rejected')) {
     throw new MarketProblem(502, 'Wallet balances are unavailable. Search or enter a mint to pick a source.');
   }
-  const symbols = await getTokenSymbols(new Set(tokens.keys())).catch(() => new Map<string, string>());
-  const rows = [...tokens.entries()].map(([mint, { amount, decimals }]) => ({
-    mint,
-    balance: fromAtomic(amount, decimals),
-    symbol: mint === solMint ? 'SOL' : symbols.get(mint) ?? mint.slice(0, 5) + '…' + mint.slice(-4),
-  }));
+  const metadata = await getTokenMetadata(new Set([...tokens.keys()].filter(mint => mint !== solMint)));
+  const rows = [...tokens.entries()].map(([mint, { amount, decimals }]) => {
+    const asset = metadata.get(mint);
+    return {
+      mint,
+      balance: fromAtomic(amount, decimals),
+      symbol: mint === solMint ? 'SOL' : asset?.symbol ?? mint.slice(0, 5) + '…' + mint.slice(-4),
+      logo: asset?.logo,
+    };
+  });
   return { rows, partial: native.status === 'rejected' || programs.some((entry) => entry.status === 'rejected') };
 }
 

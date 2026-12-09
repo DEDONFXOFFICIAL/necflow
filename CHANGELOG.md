@@ -9,6 +9,8 @@ This log covers NecFlow work from December 1, 2026, the Long Tail hackathon star
 - Added anonymous seller ranks, holder concentration from CoinGecko top balances, and conditional token-specific realized PnL coverage. Helius fills wallet-history and holder-balance gaps.
 - Added CoinGecko token control flags and linked source attributions. Documented the hackathon data layer, calculation scope, and environment setup.
 - Reconciled the Timeline tables and review by splitting sample volume, reviewed trades, pool payouts, and history-linked transfers. Later-buy values now use the same observed USD basis across the map and table.
+- Refreshed bundled token images from CoinGecko and reused the provider logos across discovery, timelines, search, and swaps. Removed hand-drawn and ticker substitutes.
+- Updated Graveyard eligibility to a recorded peak of at least $800,000. Paginated qualifying tokens 10 at a time by ascending current market cap and kept peak dates and history coverage on each record.
 
 ## 2026-12-08
 

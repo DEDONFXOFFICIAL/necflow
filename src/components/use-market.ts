@@ -41,7 +41,7 @@ async function fetchMarket<T>(query: Record<string, string>, signal?: AbortSigna
   return body as T;
 }
 
-export function useMarket<T>(params: Record<string, string> | null, refreshMs?: number) {
+export function useMarket<T>(params: Record<string, string> | null, refresh?: number | ((data: T) => number | undefined)) {
   const key = params ? new URLSearchParams(params).toString() : '';
   const [attempt, setAttempt] = useState(0);
   const [result, setResult] = useState<{
@@ -57,6 +57,7 @@ export function useMarket<T>(params: Record<string, string> | null, refreshMs?: 
     let timer: number | undefined;
     let disposed = false;
     let nextCheck = 0;
+    let started = false;
 
     function arm(delay: number) {
       nextCheck = Date.now() + delay;
@@ -64,21 +65,25 @@ export function useMarket<T>(params: Record<string, string> | null, refreshMs?: 
     }
 
     async function load() {
-      if (disposed || active || (refreshMs && document.hidden)) return;
+      if (disposed || active || (refresh && document.hidden)) return;
       const control = new AbortController();
       active = control;
-      let delay = refreshMs;
+      started = true;
+      nextCheck = 0;
+      let delay: number | undefined;
       try {
         const data = await marketRequest<T>(query, control.signal);
+        delay = typeof refresh === 'function' ? refresh(data) : refresh;
         if (!control.signal.aborted) setResult({ key, data, attempt });
       } catch (error) {
         if (!control.signal.aborted) {
           const retryMs = error instanceof Error && 'retryMs' in error && typeof error.retryMs === 'number'
             ? error.retryMs : 0;
-          if (refreshMs) delay = Math.max(refreshMs * 2, retryMs);
+          if (typeof refresh === 'number') delay = Math.max(refresh * 2, retryMs);
+          else if (refresh && retryMs) delay = retryMs;
           setResult((previous) => ({
             key,
-            data: refreshMs && previous?.key === key ? previous.data : undefined,
+            data: refresh && previous?.key === key ? previous.data : undefined,
             error:
               error instanceof Error
                 ? error.message
@@ -99,8 +104,9 @@ export function useMarket<T>(params: Record<string, string> | null, refreshMs?: 
       if (document.hidden) {
         const pending = active;
         active = undefined;
+        if (pending) started = false;
         pending?.abort();
-      } else if (!active) {
+      } else if (!active && (!started || nextCheck)) {
         const delay = nextCheck - Date.now();
         if (delay > 0) arm(delay);
         else void load();
@@ -108,16 +114,16 @@ export function useMarket<T>(params: Record<string, string> | null, refreshMs?: 
     }
 
     void load();
-    if (refreshMs) document.addEventListener('visibilitychange', resume);
+    if (refresh) document.addEventListener('visibilitychange', resume);
     return () => {
       disposed = true;
       active?.abort();
       window.clearTimeout(timer);
-      if (refreshMs) document.removeEventListener('visibilitychange', resume);
+      if (refresh) document.removeEventListener('visibilitychange', resume);
     };
-  }, [key, attempt, refreshMs]);
+  }, [key, attempt, refresh]);
   const current = result?.key === key && result.attempt === attempt ? result : undefined;
-  const heldData = refreshMs && result?.key === key ? result.data : undefined;
+  const heldData = refresh && result?.key === key ? result.data : undefined;
   return {
     data: current ? current.data : heldData,
     error: current?.error,

@@ -32,7 +32,7 @@ import {
   type Node,
 } from './migration-projection';
 import { GroupGlyph, PathwayDetails } from './pathway-details';
-import { TokenIcon, type Token } from './tokens';
+import { hasTokenLogo, TokenIcon, type Token } from './tokens';
 
 export type FlowFilter = 'all' | Evidence;
 type Tip = {
@@ -50,11 +50,8 @@ function MapGlyph({ node }: { node: Node }) {
   const members = node.members.flatMap(({ asset }) =>
     asset.token ? [asset.token] : [],
   );
-  const logos = [
-    ...members.filter((token) => token.logo),
-    ...members.filter((token) => !token.logo),
-  ].slice(0, 3);
-  if (!logos.length) return <GroupGlyph group={node.group} />;
+  const logos = members.filter(hasTokenLogo).slice(0, 3);
+  if (!logos.length) return members.length ? null : <GroupGlyph group={node.group} />;
   return (
     <span className="map-logo-stack" data-size={logos.length}>
       {logos.map((token) => (

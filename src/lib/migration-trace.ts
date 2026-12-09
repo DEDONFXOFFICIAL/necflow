@@ -1,5 +1,5 @@
 import 'server-only';
-import { getMigrationPoolSample, getTracePurchasePrices, getTraceTokenMetadata, getTraceTopHolders, getTraceWalletActivity, getTraceWalletPnl, MarketProblem } from './coingecko';
+import { getMigrationPoolSample, getTracePurchasePrices, getTokenMetadata, getTraceTopHolders, getTraceWalletActivity, getTraceWalletPnl, MarketProblem } from './coingecko';
 import { hasHeliusKey, heliusReason, heliusRpc, missingHelius, swapLegs, transfers, walletHistory, type EnhancedTransaction } from './helius';
 import { isMint } from './market-types';
 import { bridgeLabels, exchangeLabels, fresh, retained, traceAsset, unresolved } from './trace-labels';
@@ -283,7 +283,7 @@ export const getMigrationTrace = cached(async (mint): Promise<MigrationTrace> =>
     const mints = new Set(assets.flatMap(asset => asset.mint ? [asset.mint] : []));
     const purchases = [...new Set(result.laterBuys.flatMap(row => row.asset.mint ? [row.asset.mint] : []))].slice(0, 3);
     await Promise.allSettled([
-      withinBudget(getTraceTokenMetadata(mints), budget).then(metadata => {
+      withinBudget(getTokenMetadata(mints), budget).then(metadata => {
         for (const asset of assets) {
           const listed = asset.mint && metadata.get(asset.mint);
           if (listed && asset.group !== 'sol') Object.assign(asset, { label: listed.symbol, name: listed.name, logo: listed.logo,

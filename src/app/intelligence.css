@@ -442,6 +442,11 @@ html[data-theme='light'] .app {
   gap: 10px;
   overflow-wrap: anywhere;
 }
+.follow-holding-token {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
 
 .follow-sheet-risk p { margin-top: 5px; }
 @media (max-width: 520px) {
@@ -838,14 +843,6 @@ html[data-theme='light'] .app {
   background: var(--raised);
   font: 600 9px/1.5 var(--mono);
 }
-.token-monogram {
-  display: inline-grid;
-  place-items: center;
-  background: linear-gradient(155deg, var(--positive-bg), var(--surface-solid));
-  color: var(--accent-ink);
-  font: 680 9px/1 var(--mono);
-}
-
 .pathway-drawer {
   position: absolute;
   inset: 10px 10px 10px auto;

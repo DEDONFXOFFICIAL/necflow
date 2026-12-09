@@ -7,6 +7,8 @@ import {
   changePercent,
   defaultToken,
   graveyardCapLimits,
+  graveyardPeakCap,
+  graveyardScanDelay,
   usd,
   workspaceUrl,
   type GraveyardPage,
@@ -82,7 +84,7 @@ function poolNote({ volume, liquidity }: PoolSignal) {
 }
 
 export function LandingLiveProof() {
-  const graveyard = useMarket<GraveyardPage>({ op: 'graveyard', cap: String(graveyardCapLimits[0]) });
+  const graveyard = useMarket<GraveyardPage>({ op: 'graveyard', cap: String(graveyardCapLimits[0]) }, graveyardScanDelay);
   const radar = useMarket<PoolSignal[]>({ op: 'radar' });
 
   return (
@@ -96,9 +98,13 @@ export function LandingLiveProof() {
       <div className="live-proof-grid">
         <LiveProofGroup
           title="Graveyard"
-          description="CoinGecko records former million-dollar market caps now below $5,000."
-          state={graveyard}
-          error="The Graveyard is temporarily unavailable."
+          description={`CoinGecko records peaks of at least ${usd(graveyardPeakCap)} and current caps below ${usd(graveyardCapLimits[0])}.`}
+          state={{
+            ...graveyard,
+            loading: graveyard.loading || Boolean(graveyard.data?.pending && !graveyard.data.warning && !graveyard.data.rows.length),
+            error: graveyard.error ?? (!graveyard.data?.rows.length ? graveyard.data?.warning : undefined),
+          }}
+          error={graveyard.data?.warning ?? 'The Graveyard is temporarily unavailable.'}
           empty="No tokens match the Graveyard screen right now."
           browse={{ href: workspaceUrl('graveyard', defaultToken), label: 'Browse the Graveyard' }}
           rows={graveyard.data?.rows.slice(0, previewLimit).map((token) => (

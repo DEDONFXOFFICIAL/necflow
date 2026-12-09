@@ -28,11 +28,10 @@ import {
   type Group,
 } from './migration-data';
 import { stages, type Node } from './migration-projection';
-import { TokenIcon, type Token } from './tokens';
+import { nativeSol, TokenIcon, type Token } from './tokens';
 
 const glyphs = {
   stablecoins: Coins,
-  sol: Coins,
   tokens: Network,
   bridges: ArrowLeftRight,
   exchanges: Building2,
@@ -42,6 +41,7 @@ const glyphs = {
 };
 
 export function GroupGlyph({ group }: { group: Group }) {
+  if (group === 'sol') return <TokenIcon token={nativeSol} />;
   const Glyph = glyphs[group];
   return <Glyph size={17} aria-hidden="true" />;
 }
@@ -62,6 +62,7 @@ export function PathwayDetails({
   const close = useRef<HTMLButtonElement>(null);
   const [query, setQuery] = useState('');
   const [page, setPage] = useState(0);
+  const singleToken = node.members.length === 1 ? node.members[0].asset.token : undefined;
   const entries = new Map<
     string,
     {
@@ -132,7 +133,7 @@ export function PathwayDetails({
     >
       <div className="pathway-heading">
         <span className="panel-icon">
-          <GroupGlyph group={node.group} />
+          {singleToken ? <TokenIcon token={singleToken} /> : <GroupGlyph group={node.group} />}
         </span>
         <div>
           <p className="technical-label">{stages[node.stage]}</p>

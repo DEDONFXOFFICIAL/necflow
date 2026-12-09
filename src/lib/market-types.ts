@@ -8,9 +8,7 @@ export type Asset = {
   address: string | null;
 };
 
-export type LandingToken = Pick<Asset, 'id' | 'symbol' | 'kind'> & {
-  logo: string;
-};
+export type LandingToken = Pick<Asset, 'id' | 'symbol' | 'kind' | 'logo'>;
 
 export type MarketAsset = Asset & {
   price: number | null;
@@ -89,7 +87,8 @@ export type DirectoryPage = {
   hasNext: boolean;
 };
 
-export const graveyardPeakCap = 1_000_000;
+export const graveyardPeakCap = 800_000;
+export const graveyardPageSize = 10;
 export const graveyardCapLimits = [5_000, 1_000, 500] as const;
 
 export type GraveyardAsset = MarketAsset & {
@@ -103,8 +102,17 @@ export type GraveyardAsset = MarketAsset & {
 
 export type GraveyardPage = Omit<DirectoryPage, 'rows'> & {
   rows: GraveyardAsset[];
-  historiesChecked: number;
+  nextCursor?: string;
+  pending: boolean;
+  retryAfter?: number;
+  warning?: string;
 };
+
+export function graveyardScanDelay(data: GraveyardPage) {
+  if (!data.pending) return undefined;
+  if (data.retryAfter) return data.retryAfter * 1_000;
+  return data.warning ? undefined : 1_500;
+}
 
 export const defaultToken = 'bonk';
 const base58 = '123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz';
