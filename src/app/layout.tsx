@@ -6,6 +6,7 @@ import '@fontsource-variable/space-grotesk';
 import './globals.css';
 import './migration.css';
 import './intelligence.css';
+import '../agent/agent.css';
 import './platform.css';
 
 export const metadata: Metadata = {

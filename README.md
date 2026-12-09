@@ -8,6 +8,8 @@ NecFlow is entered in the CoinGecko API × Superteam Long Tail hackathon. CoinGe
 
 Use Node.js 22 or later.
 
+Nec AI lives in [`src/agent`](src/agent). The folder contains the conversation UI, movable launcher, reply logic, and styles.
+
 ```sh
 npm ci
 cp .env.example .env.local

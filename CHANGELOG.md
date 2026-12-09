@@ -14,6 +14,7 @@ This log covers NecFlow work from December 1, 2026, the Long Tail hackathon star
 - Added on-chain 24-hour price change, separately labelled fully diluted value, and selectable 1-, 6-, 12-, and 24-hour Flow Pressure windows.
 - Made migration shares visible on the map and added group breakdowns. Lead Community with the first later purchases found. Moved provider credits to the footer.
 - Added the NecTrader entry-cohort comparison and optional exit-cost fields for Jupiter quotes.
+- Moved the Nec AI conversation, launcher, reply logic, and styles into `src/agent`.
 
 ## 2026-12-08
 

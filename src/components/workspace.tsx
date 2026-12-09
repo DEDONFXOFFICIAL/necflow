@@ -31,7 +31,7 @@ import {
   type Section,
   type TokenProfile,
 } from '../lib/market-types';
-import { AskNecFlow } from './ask-necflow';
+import { AskNecFlow } from '../agent/ask-necflow';
 import { Attribution, ThemeToggle, Wordmark } from './brand';
 import { Graveyard, MigrationRadar, TokenExplorer } from './live-discovery';
 import { CommunityAnalysis, DataStatus, Overview } from './market-analysis';

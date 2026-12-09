@@ -12,8 +12,8 @@
   type TokenProfile,
 } from '../lib/market-types';
 import { coverageText, type MigrationTrace } from '../lib/trace-types';
-import { describeLaterPurchases, describeTrace, flowTime } from './migration-data';
-import { marketRequest } from './use-market';
+import { describeLaterPurchases, describeTrace, flowTime } from '../components/migration-data';
+import { marketRequest } from '../components/use-market';
 
 export const askSuggestions: Record<Section, readonly string[]> = {
   'migration-index': ['Were there more buys or sells today?', 'How has the price moved this week?'],
