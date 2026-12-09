@@ -13,7 +13,7 @@ export type TraceRoute = {
   via?: 'swap';
 };
 export type LaterBuy = {
-  asset: TraceAsset; paidWith: TraceAsset; amount: number; observedUsd: number | null; at: number;
+  asset: TraceAsset; paidWith: TraceAsset; payoutAsset?: TraceAsset; amount: number; observedUsd: number | null; at: number;
   source: 'CoinGecko' | 'Helius';
   matchesPayoutAsset?: boolean;
 };

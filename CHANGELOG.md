@@ -18,6 +18,7 @@ This log covers NecFlow work from December 1, 2026, the Long Tail hackathon star
 - Restored a single 15-minute window on the website’s Migration Index.
 - Added NecTrader main-pool rotation alerts, anonymous portfolio overlap, and historical price-and-volume comparisons against Graveyard tokens and active listings using CoinGecko.
 - Added Jupiter exit-capacity quotes, confirmed output from signed sales, and on-device Decision Replay with seven-day CoinGecko price comparisons.
+- Added CoinGecko Solana stablecoin discovery for NecTrader and a holder migration picker with observed destination shares and same-wallet activity paths.
 
 ## 2026-12-08
 

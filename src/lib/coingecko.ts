@@ -381,17 +381,21 @@ async function getOnchainProfile(address: string): Promise<TokenProfile> {
   };
 }
 
-async function categoryIds(category: string) {
-  const ids = new Set<string>();
+async function categoryMarkets(category: string, order = 'id_asc') {
+  const markets = new Map<string, MarketRow>();
   for (let page = 1; ; page++) {
     const rows = await upstream<MarketRow[]>(
-      `/coins/markets?vs_currency=usd&category=${category}&order=id_asc&per_page=250&page=${page}`,
+      `/coins/markets?vs_currency=usd&category=${category}&order=${order}&per_page=250&page=${page}`,
     );
-    const before = ids.size;
-    for (const { id } of rows) ids.add(id);
-    if (rows.length < 250 || ids.size === before) break;
+    const before = markets.size;
+    for (const row of rows) markets.set(row.id, row);
+    if (rows.length < 250 || markets.size === before) break;
   }
-  return [...ids];
+  return markets;
+}
+
+async function categoryIds(category: string) {
+  return [...(await categoryMarkets(category)).keys()];
 }
 
 const discoveryExclusions = unstable_cache(async () => {
@@ -425,6 +429,18 @@ function readMarketRow(asset: Asset, row: MarketRow): MarketAsset {
     updated: row.last_updated ?? null,
   };
 }
+
+export const getSolanaStablecoins = unstable_cache(async () => {
+  const [listing, stable] = await Promise.all([index(), categoryMarkets('stablecoins', 'market_cap_desc')]);
+  const byId = new Map(listing.map(asset => [asset.id, asset]));
+  const rows = new Map<string, { mint: string; symbol: string; name: string; logo?: string }>();
+  for (const [id, market] of stable) {
+    const asset = byId.get(id);
+    if (!asset?.address || !isMint(asset.address) || rows.has(asset.address)) continue;
+    rows.set(asset.address, { mint: asset.address, symbol: asset.symbol, name: asset.name, logo: logo(market.image) });
+  }
+  return [...rows.values()];
+}, ['solana-stablecoin-picker-v1'], { revalidate: 1_800 });
 
 const directoryPageSize = 24;
 

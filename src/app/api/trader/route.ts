@@ -3,6 +3,7 @@ import { isMint } from '../../../lib/market-types';
 import { comparePosition } from '../../../lib/trader-position';
 import { inspectRotation, maxOverlapMints, portfolioOverlap } from '../../../lib/trader-insights';
 import { compareGraveyard } from '../../../lib/trader-comparisons';
+import { migrationDestinations, stableDestinations } from '../../../lib/trader-destinations';
 import { quoteExitCapacity } from '../../../lib/follow-swap';
 
 const respond = (data: unknown, status = 200) => Response.json(data, {
@@ -21,11 +22,14 @@ export async function POST(request: Request) {
         return respond({ error: 'Choose two to five different Solana holdings.' }, 400);
       return respond(await portfolioOverlap(data.mints));
     }
-    if (data?.action === 'rotation' || data?.action === 'lookalikes' || data?.action === 'capacity') {
+    if (data?.action === 'rotation' || data?.action === 'lookalikes' || data?.action === 'capacity'
+      || data?.action === 'stables' || data?.action === 'migrate') {
       if (typeof data.mint !== 'string' || !isMint(data.mint))
         return respond({ error: 'Choose a Solana holding.' }, 400);
       if (data.action === 'rotation') return respond(await inspectRotation(data.mint, data.evidence === true));
       if (data.action === 'lookalikes') return respond(await compareGraveyard(data.mint));
+      if (data.action === 'stables') return respond(await stableDestinations(data.mint));
+      if (data.action === 'migrate') return respond(await migrationDestinations(data.mint));
       if (typeof data.balance !== 'string') return respond({ error: 'Enter a supported balance.' }, 400);
       return respond(await quoteExitCapacity(data.mint, data.balance, data.snapshot === true));
     }

@@ -137,7 +137,7 @@ function afterSale(trade: WalletTrade, mint: string, output: { mint: string; amo
     if (swap && swap.output.mint !== mint && !later.length) {
       const priced = tx.pricedLegs?.filter(leg => leg.from === swap.input.mint && leg.to === swap.output.mint
         && Math.abs(leg.amount - swap.output.amount) <= swap.output.amount * 0.000001);
-      later.push({ asset: traceAsset(swap.output.mint), paidWith: traceAsset(swap.input.mint), amount: swap.output.amount,
+      later.push({ asset: traceAsset(swap.output.mint), paidWith: traceAsset(swap.input.mint), payoutAsset: received, amount: swap.output.amount,
         observedUsd: priced?.length === 1 ? priced[0].usd : null, matchesPayoutAsset: spendsPayoutAsset,
         wallet: trade.wallet, signature: tx.signature,
         source: tx.provider ?? 'Helius', at: tx.timestamp * 1000 });
@@ -316,7 +316,7 @@ export const getMigrationTrace = cached(async (mint): Promise<MigrationTrace> =>
     if (!result.buys.matched && !result.sells.matched) result.reason = 'The pool sample did not contain priced trades with a sender address to review.';
     if (budget.aborted) return result;
     const assets = [...result.origins.map(row => row.asset), ...result.destinations.map(row => row.asset),
-      ...result.laterBuys.flatMap(row => [row.asset, row.paidWith])];
+      ...result.laterBuys.flatMap(row => row.payoutAsset ? [row.asset, row.paidWith, row.payoutAsset] : [row.asset, row.paidWith])];
     const mints = new Set(assets.flatMap(asset => asset.mint ? [asset.mint] : []));
     const purchases = [...new Set(result.laterBuys.flatMap(row => row.asset.mint && row.observedUsd === null ? [row.asset.mint] : []))].slice(0, 3);
     await Promise.allSettled([
