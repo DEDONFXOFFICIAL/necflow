@@ -38,11 +38,11 @@ import { hasTokenLogo, TokenIcon, type Token } from './tokens';
 export type FlowFilter = 'all' | Evidence;
 // Wallet activity is checked for a few hours around each reviewed trade, not days.
 const columnLabels = [
-  `Funding · up to ${traceHistoryHours}h before`,
-  'Pool trades · latest sample',
-  'Payout · after the sale',
-  `Next buy · within ${traceHistoryHours}h`,
-];
+  ['Funding', `≤${traceHistoryHours}h before`],
+  ['Pool trades', 'latest sample'],
+  ['Payout', 'after the sale'],
+  ['Next buy', `≤${traceHistoryHours}h after`],
+] as const;
 type Tip = {
   lines: Flow[];
   title: string;
@@ -443,7 +443,8 @@ export function MigrationMap({
                   aria-hidden="true"
                 >
                   <span>
-                    {columnLabels[index]}
+                    {columnLabels[index][0]}
+                    <small> · {columnLabels[index][1]}</small>
                   </span>
                 </div>
               ))}

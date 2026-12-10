@@ -688,3 +688,102 @@
 .graveyard-drawer-heat p {
   margin-bottom: 4px;
 }
+
+/* Under the flow map: one straight Heat bar, then a row of figures. */
+.heat-strip {
+  display: grid;
+  grid-template-columns: minmax(150px, auto) minmax(0, 1fr);
+  grid-template-areas: 'title bar' 'title legend';
+  align-items: center;
+  gap: 2px 18px;
+  padding: 12px 20px 10px;
+  border-bottom: 1px solid var(--line);
+}
+.heat-strip-title {
+  grid-area: title;
+  margin: 0;
+  color: var(--text);
+  font: 620 13px/1.3 var(--display);
+}
+.heat-strip-title span {
+  display: block;
+  color: var(--muted);
+  font: 400 11px/1.3 inherit;
+  font-family: inherit;
+}
+.heat-strip .heat-bar {
+  grid-area: bar;
+  margin-block: 4px 2px;
+}
+.heat-strip .heat-legend {
+  grid-area: legend;
+  margin: 0;
+}
+.heat-strip-empty {
+  grid-area: bar / bar / legend / legend;
+  margin: 0;
+  color: var(--muted);
+  font-size: 12px;
+}
+.migration-stats {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  margin: 0;
+  border-bottom: 1px solid var(--line);
+}
+.migration-stats > div {
+  padding: 12px 20px;
+  border-right: 1px solid var(--line);
+}
+.migration-stats > div:last-child {
+  border-right: 0;
+}
+.migration-stats dt {
+  color: var(--muted);
+  font-size: 11px;
+}
+.migration-stats dd {
+  margin: 3px 0 1px;
+  color: var(--text);
+  font: 660 clamp(18px, 2vw, 24px)/1.1 var(--display);
+  letter-spacing: -0.04em;
+  font-variant-numeric: tabular-nums;
+}
+.migration-stats small {
+  color: var(--muted);
+  font-size: 11px;
+}
+.migration-stats small[data-level='High'] {
+  color: var(--accent-ink);
+}
+.timeline-shell:modal :is(.heat-strip, .migration-stats) {
+  display: none;
+}
+@container timeline (max-width: 740px) {
+  .heat-strip {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas: 'title' 'bar' 'legend';
+    padding-inline: 12px;
+  }
+  .migration-stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .migration-stats > div {
+    padding: 10px 12px;
+  }
+  .migration-stats > div:nth-child(2) {
+    border-right: 0;
+  }
+  .migration-stats > div:nth-child(-n + 2) {
+    border-bottom: 1px solid var(--line);
+  }
+}
+.map-column > span small {
+  font: inherit;
+  opacity: 0.8;
+}
+@media (max-width: 680px) {
+  .map-column > span small {
+    display: none;
+  }
+}

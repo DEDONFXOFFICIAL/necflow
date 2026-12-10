@@ -1267,7 +1267,7 @@ html[data-theme='light'] .app {
   }
 }
 @media (min-width: 681px) {
-  .map-node:has(.map-logo-stack[data-size='3']) .map-node-label {
+  .map-node:not([data-stage='3']):has(.map-logo-stack[data-size='3']) .map-node-label {
     left: calc(100% + 8px);
   }
 }

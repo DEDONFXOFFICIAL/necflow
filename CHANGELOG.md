@@ -5,8 +5,8 @@ This log covers NecFlow work from December 1, 2026, the Long Tail hackathon star
 ## 2026-12-10
 
 - Made the Migration Timeline the default token view. Every stage now groups into four buckets (SOL, Stablecoins, Other tokens, Unresolved), and each group opens to its tokens with logos, USD value, share of the group, and share of reviewed value.
-- Added Migration Heat: the share of reviewed sell value whose sellers next bought another token with their payout, with the four-bucket split. It appears above the flow map and in the Graveyard drawer.
-- Showed sample coverage above the map: sellers reviewed, sellers with wallet activity, and the sell volume covered. Corrected the map's column labels to the 2-hour wallet window.
+- Added Migration Heat: the share of reviewed sell value whose sellers next bought another token with their payout, with the four-bucket split. It appears as one bar under the flow map, with Heat, sellers reviewed and sell and buy volume covered in a row below, and in the Graveyard drawer.
+- Corrected the map's column labels to the 2-hour wallet window.
 - Added a Life range to the price chart with Launch, Peak, Decline, and Recent markers from CoinGecko price history. The migration flow stays limited to the latest trades.
 - Led the landing page with "When capital leaves a Solana token, where does it go next?" and a real flow map. Moved Token Explorer to the end of the navigation.
 - Added a CoinGecko and GeckoTerminal source line under every workspace view and clearer footer credits.

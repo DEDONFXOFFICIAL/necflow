@@ -10,7 +10,7 @@ import { useId, useRef, useState } from 'react';
 import type { MigrationTrace } from '../lib/trace-types';
 import { flowTime, projectTrace } from './migration-data';
 import { Coverage, SampleWindow } from './migration-evidence';
-import { MigrationSummary } from './migration-heat';
+import { HeatStrip, MigrationStats } from './migration-heat';
 import { MigrationMap, type FlowFilter } from './migration-map';
 import { stages } from './migration-projection';
 import type { Token } from './tokens';
@@ -68,7 +68,6 @@ export function Timeline({
         setExplorationMode(false);
       }}
     >
-      <MigrationSummary trace={trace} symbol={token.symbol} />
       <MigrationMap
         token={token}
         asOf={trace.asOf}
@@ -185,7 +184,8 @@ export function Timeline({
         </span>
       </div>
 
-      <p className="migration-note">Each column divides its own reviewed value into SOL, Stablecoins, Other tokens and Unresolved. Select a group to see its tokens.</p>
+      <HeatStrip trace={trace} />
+      <MigrationStats trace={trace} />
       <details className="analytics-details migration-note">
         <summary>Review coverage</summary>
         <SampleWindow trace={trace} />
