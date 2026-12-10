@@ -825,3 +825,6 @@
 .research-heading:has(.window-toggle) {
   justify-content: space-between;
 }
+.research-heading > .window-toggle {
+  flex: 0 0 auto;
+}
