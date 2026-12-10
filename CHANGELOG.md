@@ -4,6 +4,7 @@ This log covers NecFlow work from December 1, 2026, the Long Tail hackathon star
 
 ## 2026-12-10
 
+- Landing page: the Migration Timeline screenshot now has a light and a dark capture (PENGU, 30 days) that follow the theme toggle, and the "Animated artwork" label is gone. "See it before you open it" now shows the 30-day verdict, where sellers went next, the follow-up, payout and trend in the Timeline card. The Market read card adds what the token is, the 24h change, market cap, FDV, the supply and turnover reads, and its categories.
 - Followed each reviewed seller for up to 30 days after the sale to find their first buy paid with the payout, instead of stopping after a day. Only buys made with the payout asset count.
 - Added plain-English reads: an "In plain English" verdict under the Timeline map, a "Coming in or leaving?" panel in Community with a 30-day net-flow chart and token description, a one-line Flow Pressure read, and the token's price life and supply and turnover notes in Overview.
 - Flow Pressure now adds up the token's three main pools and lists each pool's split.

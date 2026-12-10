@@ -28,6 +28,7 @@ import { CommunityPreviews } from './community-previews';
 import type { MigrationTrace, TokenSecurity } from '../lib/trace-types';
 import { EvidenceState, LaterBuyRows, type EvidenceLoad } from './migration-evidence';
 import { CommunityVerdict } from './migration-story-view';
+import { technicalRead } from './market-read';
 import { percent, roundedShares } from './migration-data';
 import { computeHealthRead, healthRules } from './overview-insights';
 import {
@@ -116,20 +117,6 @@ const fullDate = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeri
 
 // The price life of a token in one or two sentences, from its phase markers.
 // Two technical points a non-specialist can act on: how much supply is still to come, and how busy trading is.
-function technicalRead(token: TokenProfile) {
-  const lines: string[] = [];
-  if (token.cap && token.fdv && token.fdv > token.cap * 1.1) {
-    const circulating = token.cap / token.fdv;
-    lines.push(`About ${Math.round(circulating * 100)}% of the full supply is in circulation. The other ${Math.round((1 - circulating) * 100)}% can still reach the market and add selling pressure as it unlocks.`);
-  }
-  if (token.cap && token.volume) {
-    const turnover = token.volume / token.cap;
-    const pace = turnover >= 0.25 ? 'very heavy, usually a sign of short-term speculation'
-      : turnover >= 0.05 ? 'active' : turnover >= 0.01 ? 'moderate' : 'thin, so larger orders can move the price';
-    lines.push(`A day's trading equals ${changePercent(turnover * 100).replace(/^\+/, '')} of its market cap: ${pace}.`);
-  }
-  return lines;
-}
 
 function lifeStory(markers: ChartMarker[], format: (value: number) => string, symbol: string) {
   const start = markers[0];
