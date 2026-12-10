@@ -1,6 +1,32 @@
 # NecFlow
 
-NecFlow is an open-source Solana research workspace for token markets, holder coverage, pool activity, and migration evidence. The landing page opens a token by its Solana mint address. Inside the workspace, users can also search by name or symbol. Each result opens a shareable URL that can be refreshed directly.
+**Capital migration intelligence for Solana tokens.**
+
+Tokens die. Capital moves. NecFlow is a research workspace that follows the money around a Solana token: what buyers paid with, what sellers received, which tokens those sellers bought next, and where the community is heading. Open any token by mint address, name, or symbol, and NecFlow reads its pools and trades through CoinGecko and GeckoTerminal to build the picture. Every view has a shareable URL.
+
+**Live app:** [necflow.vercel.app](https://necflow.vercel.app/)
+
+![NecFlow landing page](docs/screenshots/landing.png)
+
+## Features
+
+- **Migration Timeline.** Maps a token's sampled trades over time. It shows what buyers spent in the 24 hours before a sale and what sellers received at the sale. It then follows the sellers over the next 48 hours to see where that capital went. Each destination shows its share of the reviewed value, and the review reports how much of the sample it covers.
+- **Flow Pressure (Migration Index).** A dial that compares buy and sell volume in the token's main pool over the last 15 minutes.
+- **Community Intelligence.** Shows what reviewed sellers bought after leaving a token, the most common route they took, and how concentrated the top holders are.
+- **Migration Radar.** Lists trending Solana pools by 24-hour volume, liquidity, and price move, showing where traders' attention is going.
+- **Token Explorer.** Search, rank, and compare Solana token markets, with separate meme and utility views.
+- **Graveyard.** A ledger of Solana tokens that peaked at a market cap of $800,000 or more and fell below $5,000. Each record shows the peak date and how far the token has fallen.
+- **Nec AI.** A research assistant in every view. It answers questions about price, holders, trading activity, and migration flows from the same live data.
+- **Buy and sell.** Jupiter quotes and swaps signed by a Wallet Standard wallet, available from any token.
+- **NecTrader API.** Trading research routes: entry-position comparison, observed seller destinations, rotation alerts, and exit-capacity quotes.
+
+The research views work without connecting a wallet. They publish aggregate findings and anonymous ranks, never wallet addresses or transaction signatures.
+
+| Migration Timeline | Migration Radar | Graveyard |
+| --- | --- | --- |
+| ![Migration Timeline for WIF](docs/screenshots/migration-timeline.png) | ![Migration Radar](docs/screenshots/migration-radar.png) | ![Graveyard ledger](docs/screenshots/graveyard.png) |
+
+## Hackathon
 
 NecFlow is entered in the CoinGecko API × Superteam Long Tail hackathon. CoinGecko powers token discovery, price and market-cap history, the GeckoTerminal pool and trade feeds, and supported wallet and holder analytics. The app uses Solana mint addresses to identify assets and matches public on-chain activity on the server. The research views publish aggregate findings and anonymous ranks, with no wallet connection required. See the [Long Tail listing](https://superteam.fun/earn/hackathon/long-tail) and the [changelog since December 1, 2026](CHANGELOG.md).
 
