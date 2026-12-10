@@ -2,7 +2,7 @@
 
 **Capital migration intelligence for Solana tokens.**
 
-When capital leaves a Solana token, where does it go next? NecFlow answers that from the token's latest on-chain trades. It samples the main pool through the CoinGecko API, follows each reviewed seller's payout to the next asset they buy, and groups the result into four buckets: **SOL, Stablecoins, Other tokens, and Unresolved**. Every result states how much of the sampled volume it covers.
+When capital leaves a Solana token, where does it go next? NecFlow answers that from the token's last 30 days of on-chain trades, or every day since launch for younger tokens. It samples trades from every Solana pool through the CoinGecko API, follows each reviewed seller's payout to the next asset they buy, and groups the result into four buckets: **SOL, Stablecoins, Other tokens, and Unresolved**. Every result states how much of the sampled volume it covers.
 
 **Live app:** [necflow.vercel.app](https://necflow.vercel.app/)
 
@@ -10,7 +10,7 @@ When capital leaves a Solana token, where does it go next? NecFlow answers that 
 
 ## Features
 
-- **Migration Timeline.** The core view. A flow map with four stages: what buyers paid with, the token's latest main-pool trades, what sellers received, and the first asset each seller bought next with that payout. Every stage is grouped into SOL, Stablecoins, Other tokens, and Unresolved. Select a group to see its tokens with logos, USD value, share of the group, and share of all reviewed value.
+- **Migration Timeline.** The core view. A flow map with four stages: what buyers paid with, the token's sampled trades, what sellers received, and the first asset each seller bought next with that payout. It opens on a 30-day view; a 24H switch shows the main pool's latest trades instead. Every stage is grouped into SOL, Stablecoins, Other tokens, and Unresolved. Select a group to see its tokens with logos, USD value, share of the group, and share of all reviewed value.
 - **Migration Heat.** The share of reviewed sell value that moved into other tokens rather than parking in SOL or stablecoins, shown with the full four-bucket split, the number of sellers reviewed, and the sell volume covered. It appears on the Timeline and in the Graveyard.
 - **Life phases.** The price chart marks Launch, Peak, Decline (the first close at half the peak or lower), and Recent from CoinGecko price history, so the current migration can be read against the token's whole life.
 - **Flow Pressure.** A dial comparing buy and sell volume in the main pool over the last 15 minutes.
@@ -35,8 +35,9 @@ CoinGecko is the core data source. Every migration flow, score, chart, and ranki
 | Endpoint | What NecFlow uses it for |
 | --- | --- |
 | `/onchain/networks/solana/tokens/{mint}/pools` | Picks the token's main pool. |
-| `/onchain/networks/solana/pools/{pool}/trades` | The latest 300 main-pool trades: the Migration Timeline sample and Flow Pressure fallback. |
-| `/onchain/networks/solana/wallets/{wallet}/trades` and `/transfers` | Where each reviewed seller's payout went in the 2 hours after the sale, and how each buyer was funded. Drives the payout and next-buy stages and Migration Heat. |
+| `/onchain/networks/solana/tokens/{mint}/trades/range` | The 30-day Timeline sample: up to 300 trades from every pool in each of 10 equal time slices (fewer for tokens under 2.5 days old), above a minimum USD size set from the token's 24-hour volume. |
+| `/onchain/networks/solana/pools/{pool}/trades` | The latest 300 main-pool trades: the 24H Timeline view and Flow Pressure fallback. |
+| `/onchain/networks/solana/wallets/{wallet}/trades` and `/transfers` | Where each reviewed seller's payout went after the sale (24 hours in the 30-day view, 2 hours in 24H), and how each buyer was funded. Drives the payout and next-buy stages and Migration Heat. |
 | `/onchain/networks/solana/tokens/{mint}/trades` | USD values for later buys, and NecTrader position and overlap samples. |
 | `/onchain/networks/solana/pools/{pool}` | Rolling buy and sell totals for Flow Pressure and NecTrader rotation alerts. |
 | `/onchain/networks/solana/pools/{pool}/ohlcv/{timeframe}` | Price history and life phases for tokens without a CoinGecko listing. |
@@ -50,7 +51,7 @@ CoinGecko is the core data source. Every migration flow, score, chart, and ranki
 | `/coins/markets` | Token Explorer, the landing page, the Graveyard candidate scan, and stablecoin detection. |
 | `/coins/{id}` and `/coins/{id}/market_chart` | Token profiles, price history, life phases, and Graveyard market-cap peaks. |
 
-The migration flow uses only the latest trades CoinGecko returns for each pool. Past phases (Launch, Peak, Decline) are price context; NecFlow does not claim flows for them.
+The migration flow covers at most the last 30 days, the longest window the CoinGecko range endpoints serve. Earlier phases (Launch, Peak, Decline) on older tokens are price context; NecFlow does not claim flows for them.
 
 ## How Solana is used
 
@@ -78,8 +79,8 @@ npm run build && npm run start   # production build
 
 | Feature | Demo key | Analyst key or higher |
 | --- | --- | --- |
-| Timeline pool sample, Flow Pressure, Radar, Explorer, Graveyard, price history and life phases | Yes | Yes |
-| Seller payouts followed to the next buy, Migration Heat, top holders, wallet PnL | No | Yes |
+| Timeline 24H pool sample, Flow Pressure, Radar, Explorer, Graveyard, price history and life phases | Yes | Yes |
+| 30-day Timeline, seller payouts followed to the next buy, Migration Heat, top holders, wallet PnL | No (the Timeline falls back to 24H) | Yes |
 | Life range on listed coins | Up to 365 days | Full history |
 
 Without a key the app builds and starts, but every data view shows "Market data is temporarily unavailable." All other variables in `.env.example` are optional. Keep the keys server-side. Use `npm run typecheck` to check types.
@@ -105,7 +106,7 @@ Use the standard **Next.js** framework preset with automatic output detection an
 - The website’s Flow Pressure dial uses the main pool’s rolling 15-minute totals. If totals are unavailable, it uses trades from that same window and flags partial coverage. The one-hour API reading supports released NecTrader exit plans. [Pool data](https://docs.coingecko.com/reference/pool-address) · [Pool trades](https://docs.coingecko.com/reference/pool-trades-contract-address)
 - The landing artwork rotates through CoinGecko listings. The adjacent Timeline and Market read previews use observed token figures and classified main-pool trades.
 - Holder counts are holding addresses. Coverage varies by mint. Historical holder data is shown only when CoinGecko supplies it. Access to the historical holder API depends on the configured plan.
-- Radar ranks observed GeckoTerminal pools. The Timeline starts with up to 300 trades from the main pool in the last 24 hours. It selects up to eight buyers and eight sellers ranked by sampled volume, then checks the largest priced trade per selected wallet. It shows the percentage of sampled volume classified and the separate share covered by wallet histories. No wallet addresses or transaction signatures are included in the migration API response. [Pool trades](https://docs.coingecko.com/reference/pool-trades-contract-address)
+- Radar ranks observed GeckoTerminal pools. The 30-day Timeline samples trades from every pool in 10 equal slices of the window, then picks up to 12 buyers and 12 sellers, taking the largest priced trade of a different wallet from each slice in turn, newest slice first. The 24H view starts with up to 300 trades from the main pool in the last 24 hours and selects up to eight buyers and eight sellers ranked by sampled volume. Both check the largest priced trade per selected wallet. It shows the percentage of sampled volume classified and the separate share covered by wallet histories. No wallet addresses or transaction signatures are included in the migration API response. [Pool trades](https://docs.coingecko.com/reference/pool-trades-contract-address)
 - CoinGecko wallet trades and SPL transfers cover activity on either side of a sampled trade. Helius Enhanced Transactions supplements native SOL transfers and wallet-history gaps. Same-wallet links show possible movement of funds. A small labelled deposit-address list and a verified bridge-program list cover exact matches only. Later buys use CoinGecko’s observed USD values where a priced trade can be matched. [Wallet trades](https://docs.coingecko.com/reference/wallet-trades) · [Wallet transfers](https://docs.coingecko.com/reference/wallet-token-transfers) · [Helius history](https://www.helius.dev/docs/enhanced-transactions/transaction-history)
 - The Timeline review shows the actual dates covered by the trade sample. Each side reconciles the sampled USD volume with the trades outside the review and the reviewed total. The reviewed total includes pool-leg-only USD, linked wallet activity, retained amounts, and unresolved amounts. Later buys have a separate USD total and require observed pricing.
 - Timeline percentages use the reviewed value for each stage. Opening a category shows the split within it. Community compares the first later buys found for the reviewed seller addresses. Helius can add parsed SOL wraps and unwraps when configured. [Helius parsed transfers](https://www.helius.dev/docs/api-reference/rpc/http/gettransfersbyaddress)

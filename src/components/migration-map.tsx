@@ -36,9 +36,9 @@ import { hasTokenLogo, TokenIcon, type Token } from './tokens';
 
 export type FlowFilter = 'all' | Evidence;
 // Wallet activity is checked for a set number of hours around each reviewed trade.
-const mapColumns = (historyHours: number, range: boolean) => [
+const mapColumns = (historyHours: number, sample: string | null) => [
   ['Funding', `≤${historyHours}h before`],
-  [range ? 'Trades' : 'Pool trades', range ? '30-day sample' : 'latest sample'],
+  [sample ? 'Trades' : 'Pool trades', sample ?? 'latest sample'],
   ['Payout', 'after the sale'],
   ['Next buy', `≤${historyHours}h after`],
 ] as const;
@@ -72,7 +72,7 @@ export function MigrationMap({
   token,
   asOf,
   historyHours,
-  range,
+  sample,
   data,
   filter,
   fullscreen,
@@ -83,7 +83,7 @@ export function MigrationMap({
   token: Token;
   asOf: number;
   historyHours: number;
-  range: boolean;
+  sample: string | null;
   data: Migration;
   filter: FlowFilter;
   fullscreen: boolean;
@@ -92,7 +92,7 @@ export function MigrationMap({
   actions: ReactNode;
 }) {
   const { nodes, links } = useMemo(() => projectMigration(data), [data]);
-  const columnLabels = mapColumns(historyHours, range);
+  const columnLabels = mapColumns(historyHours, sample);
   const scroller = useRef<HTMLDivElement>(null);
   const wrapper = useRef<HTMLDivElement>(null);
   const categoryTrigger = useRef<HTMLButtonElement>(null);

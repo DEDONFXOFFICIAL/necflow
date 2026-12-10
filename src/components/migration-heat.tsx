@@ -1,4 +1,4 @@
-import { bucketLabels, type MigrationTrace } from '../lib/trace-types';
+import { bucketLabels, sampleLabel, type MigrationTrace } from '../lib/trace-types';
 import { money, percent } from './migration-data';
 
 export function heatLevel(score: number) {
@@ -33,7 +33,7 @@ export function HeatStrip({ trace }: { trace: MigrationTrace }) {
   return (
     <section className="heat-strip" aria-label="Where reviewed sell value ended up">
       <p className="heat-strip-title">
-        Where sell value ended up <span>within {trace.historyHours}h of each sale{trace.window === '30d' ? ' · 30-day sample' : ''}</span>
+        Where sell value ended up <span>within {trace.historyHours}h of each sale{sampleLabel(trace) ? ` · ${sampleLabel(trace)}` : ''}</span>
       </p>
       {trace.heat ? <HeatBar trace={trace} /> : (
         <p className="heat-strip-empty">

@@ -91,12 +91,21 @@ export const traceCacheSeconds = 180;
 export const traceTimeoutMs = 26_000;
 export const traceTradeLimit = 300;
 
+/** How long the 30-day sample actually covers: tokens younger than 30 days are read since launch. */
+export function sampleDays(trace: MigrationTrace) {
+  return trace.window === '30d' && trace.sample ? Math.max(1, Math.round((trace.asOf - trace.sample.since) / 86_400_000)) : null;
+}
+export function sampleLabel(trace: MigrationTrace) {
+  const days = sampleDays(trace);
+  return days === null ? null : days < traceRangeDays ? `since launch (${days}D)` : `${traceRangeDays}-day sample`;
+}
+
 export function coverageText(data: MigrationTrace, side: 'buy' | 'sell') {
   const sample = side === 'buy' ? data.buys : data.sells;
   const share = sample.sampleUsd > 0 ? new Intl.NumberFormat('en-US', { style: 'percent', maximumFractionDigits: 1 })
     .format(sample.matchedUsd / sample.sampleUsd) : null;
   const actor = side === 'buy' ? 'buyers' : 'sellers';
-  const scope = data.window === '30d' ? 'across the 30-day sample' : 'in this pool sample';
+  const scope = data.window === '30d' ? `across the ${sampleLabel(data)}` : 'in this pool sample';
   return `Reviewed one trade each from ${sample.matched} of ${sample.wallets} ${actor} ${scope}. ` +
     `${share === null ? 'USD coverage is unavailable.' : `Those trades cover ${share} of sampled ${side} volume with a USD value.`} ` +
     `${sample.trades} ${side} trades were sampled${sample.unpriced ? `, including ${sample.unpriced} without USD volume` : ''}. ` +

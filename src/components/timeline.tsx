@@ -7,7 +7,7 @@ import {
   X,
 } from 'lucide-react';
 import { useId, useRef, useState } from 'react';
-import { traceWindows, type MigrationTrace, type TraceWindow } from '../lib/trace-types';
+import { sampleDays, sampleLabel, traceRangeDays, traceWindows, type MigrationTrace, type TraceWindow } from '../lib/trace-types';
 import { flowTime, projectTrace } from './migration-data';
 import { Coverage, SampleWindow } from './migration-evidence';
 import { HeatStrip, MigrationStats } from './migration-heat';
@@ -46,10 +46,8 @@ export function WindowToggle({ value, onChange }: { value: TraceWindow; onChange
 }
 
 function windowCaption(trace: MigrationTrace) {
-  if (trace.window === '30d' && trace.sample) {
-    const days = Math.max(1, Math.round((trace.asOf - trace.sample.since) / 86_400_000));
-    return days < 30 ? `Since launch · ${days}D` : 'Last 30 days';
-  }
+  const days = sampleDays(trace);
+  if (days !== null) return days < traceRangeDays ? `Since launch · ${days}D` : `Last ${traceRangeDays} days`;
   return `Latest trades · ${flowTime.format(trace.asOf)} UTC`;
 }
 
@@ -100,7 +98,7 @@ export function Timeline({
         token={token}
         asOf={trace.asOf}
         historyHours={trace.historyHours}
-        range={trace.window === '30d'}
+        sample={sampleLabel(trace)}
         data={data}
         filter={filter}
         fullscreen={fullscreen}

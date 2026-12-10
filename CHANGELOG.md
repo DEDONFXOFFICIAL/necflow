@@ -4,6 +4,7 @@ This log covers NecFlow work from December 1, 2026, the Long Tail hackathon star
 
 ## 2026-12-10
 
+- Opened the Migration Timeline on a 30-day view. It samples trades from every Solana pool across the last 30 days, or since launch for younger tokens, with CoinGecko range trades, and follows each reviewed wallet for 24 hours. A 24H switch keeps the latest main-pool trades; Demo keys fall back to it.
 - Made the Migration Timeline the default token view. Every stage now groups into four buckets (SOL, Stablecoins, Other tokens, Unresolved), and each group opens to its tokens with logos, USD value, share of the group, and share of reviewed value.
 - Added Migration Heat: the share of reviewed sell value whose sellers next bought another token with their payout, with the four-bucket split. It appears as one bar under the flow map, with Heat, sellers reviewed and sell and buy volume covered in a row below, and in the Graveyard drawer.
 - Corrected the map's column labels to the 2-hour wallet window.
