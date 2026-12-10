@@ -17,9 +17,9 @@ export function TokenTrade({ token, trace }: { token: Token; trace?: MigrationTr
   }
 
   return (
-    <div className="token-trade-actions" role="group" aria-label={`Trade ${token.symbol}`}>
-      <button className="follow-primary" type="button" aria-haspopup="dialog" onClick={() => open('buy')}>Buy</button>
-      <button className="subtle-button" type="button" aria-haspopup="dialog" onClick={() => open('sell')}>Sell</button>
+    <div className="token-trade-actions" role="group" aria-label={`Follow or exit ${token.symbol}`}>
+      <button className="follow-primary" type="button" aria-haspopup="dialog" onClick={() => open('buy')}>Follow</button>
+      <button className="subtle-button" type="button" aria-haspopup="dialog" onClick={() => open('sell')}>Exit</button>
       {trade && (
         <FollowTradeSheet source={token} destination={trade.destination} initialSide={trade.side}
           onClose={() => setTrade(undefined)}

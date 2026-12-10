@@ -1,18 +1,15 @@
 'use client';
 
 import { ArrowRight, Wallet as WalletIcon, X } from 'lucide-react';
-import { getWallets } from '@wallet-standard/app';
 import type { Wallet, WalletAccount } from '@wallet-standard/base';
-import type { StandardConnectFeature, StandardEventsFeature } from '@wallet-standard/features';
-import type { SolanaSignTransactionFeature } from '@solana/wallet-standard-features';
 import { useEffect, useId, useRef, useState } from 'react';
 import { isMint } from '../lib/market-types';
 import { decimalAmount, shareAmount, solanaMainnet, solMint, type SwapQuote, type WalletHolding } from '../lib/swap-types';
 import { TokenSearch } from './token-search';
 import { nativeSol, TokenIcon, type Token } from './tokens';
+import { useSolanaWallets, WalletChooser, walletFeatures as features } from './wallet-connect';
 
 type FollowToken = Token & { address?: string | null };
-type Features = Partial<StandardConnectFeature & StandardEventsFeature & SolanaSignTransactionFeature>;
 type Session = { wallet: Wallet; account: WalletAccount };
 type Holdings = { rows: WalletHolding[]; partial: boolean };
 type Receipt = { signature?: string; failed?: boolean };
@@ -33,10 +30,22 @@ const options = [
   { id: 'watch', label: 'Just watch' },
 ] as const;
 
-const features = (wallet: Wallet) => wallet.features as Features;
 const mainnetAccount = (accounts: readonly WalletAccount[]) => accounts.find((a) =>
-  a.chains.includes(solanaMainnet) && a.features.includes('solana:signTransaction') && isMint(a.address),
+  a.chains.includes(solanaMainnet) && isMint(a.address)
+  && (a.features.includes('solana:signTransaction') || a.features.includes('solana:signAndSendTransaction')),
 );
+const base58 = '123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz';
+function toBase58(bytes: Uint8Array) {
+  let digits = [0];
+  for (const byte of bytes) {
+    let carry = byte;
+    for (let i = 0; i < digits.length; i++) { carry += digits[i] << 8; digits[i] = carry % 58; carry = (carry / 58) | 0; }
+    while (carry) { digits.push(carry % 58); carry = (carry / 58) | 0; }
+  }
+  let out = '';
+  for (const byte of bytes) { if (byte) break; out += '1'; }
+  return out + digits.reverse().map(d => base58[d]).join('');
+}
 const tokenRef = (token: FollowToken) => token.id === 'solana' ? solMint : token.address || token.id;
 const mintLabel = (mint: string) => mint.slice(0, 5) + '…' + mint.slice(-4);
 
@@ -60,8 +69,8 @@ export function FollowTradeSheet({ source, destination, initialSide = 'sell', on
   const [side, setSide] = useState<TradeSide>(initialSide);
   const [pair, setPair] = useState({ base: source, counter: destination });
   const [picking, setPicking] = useState<PairSide>();
-  const [connecting, setConnecting] = useState(false);
-  const [wallets, setWallets] = useState<readonly Wallet[]>([]);
+  const [connecting, setConnecting] = useState(true);
+  const wallets = useSolanaWallets();
   const [session, setSession] = useState<Session | null>(null);
   const [holdings, setHoldings] = useState<{ owner: string; data?: Holdings; error?: string }>();
   const [amount, setAmount] = useState('');
@@ -90,17 +99,7 @@ export function FollowTradeSheet({ source, destination, initialSide = 'sell', on
   useEffect(() => {
     const panel = dialog.current;
     if (panel && !panel.open) panel.showModal();
-    const registry = getWallets();
-    const refresh = () => setWallets(registry.get().filter(wallet =>
-      wallet.chains.includes(solanaMainnet) && Boolean(features(wallet)['standard:connect']) &&
-      Boolean(features(wallet)['solana:signTransaction']?.supportedTransactionVersions.includes(0)),
-    ));
-    refresh();
-    const stopRegister = registry.on('register', refresh);
-    const stopUnregister = registry.on('unregister', refresh);
     return () => {
-      stopRegister();
-      stopUnregister();
       current.current = null;
       request.current?.abort();
     };
@@ -160,7 +159,7 @@ export function FollowTradeSheet({ source, destination, initialSide = 'sell', on
     try {
       const result = await connect.connect();
       const account = mainnetAccount(result.accounts);
-      if (!account) throw new Error('Choose a Solana mainnet account that can sign swaps.');
+      if (!account) throw new Error('Choose a Solana mainnet account that can approve swaps.');
       current.current = { wallet, account };
       setSession(current.current);
       setConnecting(false);
@@ -200,12 +199,21 @@ export function FollowTradeSheet({ source, destination, initialSide = 'sell', on
       return;
     }
     const signer = features(session.wallet)['solana:signTransaction'];
-    if (!signer) return;
+    const sender = features(session.wallet)['solana:signAndSendTransaction'];
+    if (!signer && !sender) return;
     setBusy('sign');
     setError('');
     let submitting = false;
     try {
       const transaction = Uint8Array.from(atob(quote.transaction), (char) => char.charCodeAt(0));
+      if (!signer && sender) {
+        // Some mobile wallets only sign and send; the wallet submits the swap itself.
+        const [sent] = await sender.signAndSendTransaction({ account: session.account, chain: solanaMainnet, transaction });
+        if (sent) setReceipt({ signature: toBase58(sent.signature) });
+        submitting = true;
+        return;
+      }
+      if (!signer) return;
       const [signed] = await signer.signTransaction({ account: session.account, chain: solanaMainnet, transaction });
       if (!signed || !dialog.current?.open || current.current?.account.address !== session.account.address) return;
       const encoded = btoa(String.fromCharCode(...signed.signedTransaction));
@@ -232,13 +240,14 @@ export function FollowTradeSheet({ source, destination, initialSide = 'sell', on
     >
       <header className="follow-sheet-heading">
         <div>
-          <h2 id={id + '-title'}>Trade {pair.base.symbol}</h2>
+          <h2 id={id + '-title'}>{side === 'buy' ? `Follow into ${pair.base.symbol}` : `Exit ${pair.base.symbol}`}</h2>
+          <p className="follow-sheet-sub">{side === 'buy' ? `Swap ${pair.counter.symbol} for ${pair.base.symbol} through Jupiter.` : `Swap ${pair.base.symbol} for ${pair.counter.symbol} through Jupiter.`}</p>
         </div>
-        <button className="icon-button" type="button" aria-label="Close trade sheet" disabled={busy === 'submit'} onClick={() => dialog.current?.close()}>
+        <button className="icon-button" type="button" aria-label="Close" disabled={busy === 'submit'} onClick={() => dialog.current?.close()}>
           <X size={17} aria-hidden="true" />
         </button>
       </header>
-      <div className="flow-filters follow-direction" role="group" aria-label="Trade direction">
+      <div className="flow-filters follow-direction" role="group" aria-label="Follow or exit">
         {(['buy', 'sell'] as const).map(direction => (
           <button key={direction} type="button" disabled={Boolean(busy)} aria-pressed={side === direction}
             onClick={() => {
@@ -246,14 +255,17 @@ export function FollowTradeSheet({ source, destination, initialSide = 'sell', on
               setSide(direction);
               resetTrade();
             }}>
-            {direction === 'buy' ? 'Buy' : 'Sell'}
+            {direction === 'buy' ? 'Follow' : 'Exit'}
           </button>
         ))}
       </div>
       <div className="follow-wallet-tools">
         {owner ? (
           <>
-            <span className="signal-pill"><WalletIcon size={14} aria-hidden="true" /> {session?.wallet.name} · {mintLabel(owner)}</span>
+            <span className="signal-pill wallet-connected">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              {session?.wallet.icon ? <img src={session.wallet.icon} alt="" width={16} height={16} /> : <WalletIcon size={14} aria-hidden="true" />}
+              {session?.wallet.name} · {mintLabel(owner)}</span>
             <button className="subtle-button" type="button" disabled={Boolean(busy)} onClick={() => {
               current.current = null; setSession(null); setQuote(undefined); setHoldings(undefined);
             }}>Disconnect</button>
@@ -264,13 +276,7 @@ export function FollowTradeSheet({ source, destination, initialSide = 'sell', on
           </button>
         )}
       </div>
-      {connecting && !owner && (
-        <div className="follow-wallet-tools">
-          {wallets.length ? wallets.map((wallet, index) => (
-            <button type="button" key={wallet.name + index} className="subtle-button" disabled={Boolean(busy)} onClick={() => void connect(wallet)}>{wallet.name}</button>
-          )) : <p className="research-note">Open NecFlow in a browser with a compatible Solana wallet to connect.</p>}
-        </div>
-      )}
+      {connecting && !owner && <WalletChooser wallets={wallets} busy={Boolean(busy)} onConnect={(wallet) => void connect(wallet)} />}
       <div className="follow-sheet-pair">
         <div>
           <span>You pay</span>
@@ -363,9 +369,15 @@ export function FollowTradeSheet({ source, destination, initialSide = 'sell', on
             <button className="subtle-button" type="button" disabled={!effective || Number(effective) <= 0 || Boolean(busy)} onClick={() => void getQuote()}>
               {busy === 'quote' ? 'Getting quote…' : quote ? 'Refresh quote' : 'Get quote'}
             </button>
+            {quote && !quote.transaction && !owner && (
+              <button className="follow-primary" type="button" onClick={() => setConnecting(true)}>
+                <WalletIcon size={15} aria-hidden="true" /> Connect wallet to {side === 'buy' ? 'follow' : 'exit'}
+              </button>
+            )}
             {quote?.transaction && (
               <button className="follow-primary" type="button" disabled={Boolean(busy)} onClick={() => void signSwap()}>
-                {busy === 'sign' ? 'Waiting for your wallet…' : busy === 'submit' ? 'Submitting swap…' : 'Review in wallet'}
+                {busy === 'sign' ? 'Approve in your wallet…' : busy === 'submit' ? 'Submitting swap…'
+                  : side === 'buy' ? `Follow into ${pair.base.symbol}` : `Exit to ${pair.counter.symbol}`}
               </button>
             )}
           </div>
