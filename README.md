@@ -10,11 +10,11 @@ When capital leaves a Solana token, where does it go next? NecFlow answers that 
 
 ## Features
 
-- **Migration Timeline.** The core view. A flow map with four stages: what buyers paid with, the token's sampled trades, what sellers received, and the first asset each seller bought next with that payout. It opens on a 30-day view; a 24H switch shows the main pool's latest trades instead. Every stage is grouped into SOL, Stablecoins, Other tokens, and Unresolved. Select a group to see its tokens with logos, USD value, share of the group, and share of all reviewed value.
+- **Migration Timeline.** The core view. A flow map with four stages: what buyers paid with, the token's sampled trades, what sellers received, and the first asset each seller bought next with that payout, followed for up to 30 days after the sale. It opens on a 30-day view; a 24H switch shows the main pool's latest trades instead. Every stage is grouped into SOL, Stablecoins, Other tokens, and Unresolved. Select a group to see its tokens with logos, USD value, share of the group, and share of all reviewed value. Under the map, an "In plain English" read gives a verdict (Accumulating, Exiting, Rotating out or Balanced) and says where the money came from, where sellers went next and how long they took, and how much of the trading it is based on.
 - **Migration Heat.** The share of reviewed sell value that moved into other tokens rather than parking in SOL or stablecoins, shown with the full four-bucket split, the number of sellers reviewed, and the sell volume covered. It appears on the Timeline and in the Graveyard.
-- **Life phases.** The price chart marks Launch, Peak, Decline (the first close at half the peak or lower), and Recent from CoinGecko price history, so the current migration can be read against the token's whole life.
-- **Flow Pressure.** A dial comparing buy and sell volume in the main pool over the last 15 minutes.
-- **Community Intelligence.** What reviewed sellers bought after leaving a token, the most common route they took, and how concentrated the top holders are.
+- **Life phases.** The price chart marks Launch, Peak, Decline (the first close at half the peak or lower), and Recent from CoinGecko price history and tells the token's price life in a sentence. The technical brief adds how much of the supply is still to unlock and how busy trading is.
+- **Flow Pressure.** A dial comparing buy and sell volume across the token's three main pools over the last 15 minutes, with each pool's split and a one-line read.
+- **Community Intelligence.** Whether money is coming into a token or leaving, with a 30-day chart of net buying and selling by period, what the token is, who is buying in, where sellers went next, and how concentrated the top holders are.
 - **Migration Radar.** Trending Solana pools by 24-hour volume, liquidity, and price move, showing where traders' attention is going.
 - **Graveyard.** Solana tokens that peaked at a market cap of $800,000 or more and fell below $5,000, with peak dates, the decline, and each token's current Migration Heat.
 - **Nec AI.** A research assistant in every view that answers questions about price, holders, trading activity, and migration flows from the same live data.
@@ -37,7 +37,7 @@ CoinGecko is the core data source. Every migration flow, score, chart, and ranki
 | `/onchain/networks/solana/tokens/{mint}/pools` | Picks the token's main pool. |
 | `/onchain/networks/solana/tokens/{mint}/trades/range` | The 30-day Timeline sample: up to 300 trades from every pool in each of 10 equal time slices (fewer for tokens under 2.5 days old), above a minimum USD size set from the token's 24-hour volume. |
 | `/onchain/networks/solana/pools/{pool}/trades` | The latest 300 main-pool trades: the 24H Timeline view and Flow Pressure fallback. |
-| `/onchain/networks/solana/wallets/{wallet}/trades` and `/transfers` | Where each reviewed seller's payout went after the sale (24 hours in the 30-day view, 2 hours in 24H), and how each buyer was funded. Drives the payout and next-buy stages and Migration Heat. |
+| `/onchain/networks/solana/wallets/{wallet}/trades` and `/transfers` | Where each reviewed seller's payout went after the sale (24 hours in the 30-day view, 2 hours in 24H), how each buyer was funded, and each seller's first later buy paid with the payout, searched up to 30 days after the sale. Drives the payout and next-buy stages and Migration Heat. |
 | `/onchain/networks/solana/tokens/{mint}/trades` | USD values for later buys, and NecTrader position and overlap samples. |
 | `/onchain/networks/solana/pools/{pool}` | Rolling buy and sell totals for Flow Pressure and NecTrader rotation alerts. |
 | `/onchain/networks/solana/pools/{pool}/ohlcv/{timeframe}` | Price history and life phases for tokens without a CoinGecko listing. |
