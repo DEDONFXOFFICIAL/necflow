@@ -132,7 +132,7 @@ function addressTransfer(tx: EnhancedTransaction, addresses: string[]) {
   return tx.type === 'TRANSFER' && addresses.length > 0 && addresses.every(isMint) ? walletTransfer : undefined;
 }
 
-function funding(trade: WalletTrade, input: { mint: string; amount: number }, history: EnhancedTransaction[]) {
+function funding(trade: WalletTrade, mint: string, input: { mint: string; amount: number }, history: EnhancedTransaction[]) {
   for (const tx of history) {
     if (input.mint === solMint && tx.solConversion) {
       if (tx.solConversion.type === 'wrap' && tx.solConversion.amount >= input.amount)
@@ -146,8 +146,11 @@ function funding(trade: WalletTrade, input: { mint: string; amount: number }, hi
     const source = venue(tx, received.map(move => move.from));
     if (source) return route(trade, source, tx);
     const exchange = swapLegs(tx, trade.wallet);
-    if (exchange?.output.mint === input.mint && exchange.output.amount >= input.amount)
+    if (exchange?.output.mint === input.mint && exchange.output.amount >= input.amount) {
+      // Money from an earlier sale of this same token is a recycled position, not outside capital: count it by the payment asset.
+      if (exchange.input.mint === mint) return route(trade, paymentAsset(input.mint));
       return route(trade, traceAsset(exchange.input.mint), tx, trade.usd, 'swap');
+    }
     const transfer = addressTransfer(tx, received.map(move => move.from));
     if (transfer) return route(trade, transfer, tx);
     break;
@@ -336,7 +339,7 @@ async function checkTrade(trade: WalletTrade, mint: string, asOf: number, budget
   const hasUsableHistory = ordered.some(tx => tx.solConversion || transfers(tx, trade.wallet).length > 0 || swapLegs(tx, trade.wallet) !== null)
     || (!buy && complete && asOf >= trade.at + historyMs);
   if (!hasUsableHistory) return { ...baseline, capped, reason };
-  if (buy) return { capped, providers, reason, routes: [funding(trade, relevant, ordered)] };
+  if (buy) return { capped, providers, reason, routes: [funding(trade, mint, relevant, ordered)] };
   const sale = afterSale(trade, mint, relevant, ordered, complete && asOf >= trade.at + historyMs,
     providers.includes('Helius') ? 'Helius' : 'CoinGecko');
   if (sale.later.length) return { capped, providers, reason, ...sale, followed: true };
@@ -426,7 +429,9 @@ async function buildTrace(mint: string, window: TraceWindow, depth: TraceDepth =
       if (!outcome.routes) return;
       coverage.matched++;
       coverage.matchedUsd += trade.usd;
-      (buy ? result.origins : result.destinations).push(...outcome.routes);
+      // A token never funds itself: a source equal to the focal token falls back to the payment asset.
+      const routes = buy && trade.fromMint ? outcome.routes.map(row => row.asset.mint === mint ? { ...row, asset: paymentAsset(trade.fromMint!) } : row) : outcome.routes;
+      (buy ? result.origins : result.destinations).push(...routes);
       later.push(...(outcome.later ?? []));
       if (!buy && outcome.providers?.length) reviewedSells.push({ usd: trade.usd, routes: outcome.routes, later: outcome.later ?? [] });
       if (!buy && outcome.followed) {
