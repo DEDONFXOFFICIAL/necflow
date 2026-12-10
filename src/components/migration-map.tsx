@@ -33,6 +33,7 @@ import {
 } from './migration-projection';
 import { GroupGlyph, PathwayDetails } from './pathway-details';
 import { hasTokenLogo, TokenIcon, type Token } from './tokens';
+import { traceFollowDays } from '../lib/trace-types';
 
 export type FlowFilter = 'all' | Evidence;
 // Wallet activity is checked for a set number of hours around each reviewed trade.
@@ -40,7 +41,7 @@ const mapColumns = (historyHours: number, sample: string | null) => [
   ['Funding', `≤${historyHours}h before`],
   [sample ? 'Trades' : 'Pool trades', sample ?? 'latest sample'],
   ['Payout', 'after the sale'],
-  ['Next buy', `≤${historyHours}h after`],
+  ['Next buy', `up to ${traceFollowDays}d after`],
 ] as const;
 type Tip = {
   lines: Flow[];

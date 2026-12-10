@@ -145,7 +145,7 @@ export function describeLaterPurchases(trace: MigrationTrace, symbol: string) {
   const { rows: [leading], paths: [path] } = laterPurchases(trace);
   if (!leading) return `The review found no later purchase of a different token among the sampled ${symbol} sellers.`;
   const sellers = trace.laterBuys.length;
-  const overview = `Of ${trace.sells.matched} reviewed ${symbol} seller addresses, ${sellers} later bought another token.`;
+  const overview = `Of ${trace.sells.matched} reviewed ${symbol} seller addresses, ${sellers} later bought something else: SOL, a stablecoin or another token.`;
   const destination = ` ${leading.asset.label} drew ${percent.format(leading.share)} of those addresses based on their first later purchase.`;
   const funding = path ? ` The most common route used ${path.paidWith.label} to buy ${path.asset.label}.` : '';
   return overview + destination + funding;

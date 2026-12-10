@@ -20,6 +20,8 @@ export type MigrationIndexReading = {
   latestTradeAt?: number;
   coverage: 'pool' | 'sample';
   truncated?: boolean;
+  // Pools added together in this reading, largest first.
+  pools?: { name: string; entries: number; exits: number; sampleSize: number }[];
 };
 
 type Score = Pick<MigrationIndexReading, 'entries' | 'exits' | 'sampleSize' | 'score' | 'basis'>;

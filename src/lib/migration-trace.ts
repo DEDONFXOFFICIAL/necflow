@@ -1,10 +1,10 @@
 import 'server-only';
-import { getMigrationPoolSample, getMigrationRangeSample, getTracePurchasePrices, getTokenMetadata, getTraceTopHolders, getTraceWalletActivity, getTraceWalletPnl, MarketProblem } from './coingecko';
+import { getMigrationPoolSample, getMigrationRangeSample, getTraceWalletTrades, getTracePurchasePrices, getTokenMetadata, getTraceTopHolders, getTraceWalletActivity, getTraceWalletPnl, MarketProblem } from './coingecko';
 import { hasHeliusKey, heliusReason, heliusRpc, missingHelius, swapLegs, transfers, walletHistory, walletSolConversions, type EnhancedTransaction } from './helius';
 import { isMint } from './market-types';
 import { solMint } from './swap-types';
 import { bridgeLabels, exchangeLabels, retained, traceAsset, unresolved, unwrapSol, walletTransfer, wrapSol } from './trace-labels';
-import { migrationHeat, traceCacheSeconds, traceHistoryHours, traceRangeCacheSeconds, traceRangeDays, traceRangeHistoryHours, traceWindowHours, type HolderSnapshot, type LaterBuy, type MigrationTrace, type ReviewedSell, type SampleTrade, type TraceAsset, type TraceCoverage, type TraceRoute, type TraceWindow, type WalletPnlSignal } from './trace-types';
+import { migrationHeat, traceCacheSeconds, traceFollowDays, traceHistoryHours, traceRangeCacheSeconds, traceRangeDays, traceRangeHistoryHours, traceWindowHours, type HolderSnapshot, type LaterBuy, type MigrationTrace, type ReviewedSell, type SampleTrade, type TraceAsset, type TraceCoverage, type TraceRoute, type TraceSlice, type TraceWindow, type WalletPnlSignal } from './trace-types';
 
 const hourMs = 3_600_000;
 const walletsPerSide = 8;
@@ -101,6 +101,17 @@ function spreadSample(trades: SampleTrade[], side: 'buy' | 'sell', since: number
   return { ...whole, selected };
 }
 
+function sliceTrend(trades: SampleTrade[], since: number, until: number, slices: number): TraceSlice[] {
+  const width = Math.max(1, (until - since) / slices);
+  const rows = Array.from({ length: slices }, (_, index) => ({ start: since + width * index, end: since + width * (index + 1),
+    buyUsd: 0, sellUsd: 0, buys: 0, sells: 0 }));
+  for (const trade of trades) {
+    const row = rows[Math.min(slices - 1, Math.max(0, Math.floor((trade.at - since) / width)))];
+    if (trade.side === 'buy') { row.buys++; row.buyUsd += trade.usd ?? 0; } else { row.sells++; row.sellUsd += trade.usd ?? 0; }
+  }
+  return rows;
+}
+
 function venue(tx: EnhancedTransaction, counterparties: string[]) {
   const exchanges = new Set(counterparties.map(address => exchangeLabels.get(address)));
   if (exchanges.size === 1 && exchanges.has(undefined) === false) return [...exchanges][0];
@@ -155,12 +166,13 @@ function afterSale(trade: WalletTrade, mint: string, output: { mint: string; amo
     const debits = movements.filter(move => move.from === trade.wallet);
     const swap = swapLegs(tx, trade.wallet);
     const spendsPayoutAsset = swap?.input.mint === output.mint;
-    if (swap && swap.output.mint !== mint && !later.length) {
+    // A further sale of the same token is not a new buy.
+    if (swap && swap.output.mint !== mint && swap.input.mint !== mint && !later.length) {
       const priced = tx.pricedLegs?.filter(leg => leg.from === swap.input.mint && leg.to === swap.output.mint
         && Math.abs(leg.amount - swap.output.amount) <= swap.output.amount * 0.000001);
       later.push({ asset: traceAsset(swap.output.mint), paidWith: traceAsset(swap.input.mint), payoutAsset: received, amount: swap.output.amount,
         observedUsd: priced?.length === 1 ? priced[0].usd : null, matchesPayoutAsset: spendsPayoutAsset,
-        wallet: trade.wallet, signature: tx.signature,
+        wallet: trade.wallet, signature: tx.signature, afterHours: (tx.timestamp * 1000 - trade.at) / hourMs,
         source: tx.provider ?? 'Helius', at: tx.timestamp * 1000 });
     }
     const unwrap = output.mint === solMint && tx.solConversion?.type === 'unwrap' ? tx.solConversion.amount : 0;
@@ -218,8 +230,43 @@ function geckoTransactions(activity: GeckoActivity, wallet: string) {
   return [...transactions.values()];
 }
 
+type FollowResult = { buy?: InternalBuy; capped: boolean };
+
+// Finds a seller's first buy of another asset between two times. When a page is full, the earlier
+// half is searched first so the earliest buy is not missed; the depth keeps the calls bounded.
+async function firstLaterBuy(trade: WalletTrade, mint: string, payout: TraceAsset, from: number, to: number,
+  budget: AbortSignal, depth = 0): Promise<FollowResult | null> {
+  if (budget.aborted || to <= from) return { capped: false };
+  const page = await withinBudget(getTraceWalletTrades(trade.wallet, from, to), budget).catch(() => null);
+  if (!page) return null;
+  if (page.capped && depth < 2) {
+    const middle = from + (to - from) / 2;
+    const early = await firstLaterBuy(trade, mint, payout, from, middle, budget, depth + 1);
+    if (early?.buy || !early) return early;
+    const late = await firstLaterBuy(trade, mint, payout, middle, to, budget, depth + 1);
+    return late && { ...late, capped: late.capped || early.capped };
+  }
+  const candidates = page.trades.flatMap(row => {
+    const at = Date.parse(row.block_timestamp);
+    const amount = Number(row.to_token_amount);
+    if (row.tx_from_address !== trade.wallet || !Number.isFinite(at) || at <= trade.at || !isMint(row.to_token_address)
+      || !isMint(row.from_token_address) || row.to_token_address === mint || row.from_token_address === mint
+      || row.to_token_address === row.from_token_address || !(amount > 0)) return [];
+    return [{ row, at, amount }];
+  }).sort((a, b) => a.at - b.at);
+  const first = candidates[0];
+  if (!first) return { capped: page.capped };
+  const usd = Number(first.row.volume_in_usd);
+  return { capped: page.capped, buy: {
+    asset: traceAsset(first.row.to_token_address), paidWith: traceAsset(first.row.from_token_address), payoutAsset: payout,
+    amount: first.amount, observedUsd: Number.isFinite(usd) && usd > 0 ? usd : null,
+    matchesPayoutAsset: first.row.from_token_address === payout.mint, wallet: trade.wallet, signature: first.row.tx_hash,
+    source: 'CoinGecko', at: first.at, afterHours: (first.at - trade.at) / hourMs } };
+}
+
 async function checkTrade(trade: WalletTrade, mint: string, asOf: number, budget: AbortSignal, historyMs: number, perPage: number): Promise<{
   capped?: boolean; reason?: string; routes?: TraceRoute[]; later?: InternalBuy[]; providers?: MigrationTrace['historySources'];
+  followed?: boolean; followCapped?: boolean;
 }> {
   const buy = trade.side === 'buy';
   const payment = buy ? trade.fromMint : trade.toMint;
@@ -289,8 +336,14 @@ async function checkTrade(trade: WalletTrade, mint: string, asOf: number, budget
     || (!buy && complete && asOf >= trade.at + historyMs);
   if (!hasUsableHistory) return { ...baseline, capped, reason };
   if (buy) return { capped, providers, reason, routes: [funding(trade, relevant, ordered)] };
-  return { capped, providers, reason, ...afterSale(trade, mint, relevant, ordered, complete && asOf >= trade.at + historyMs,
-    providers.includes('Helius') ? 'Helius' : 'CoinGecko') };
+  const sale = afterSale(trade, mint, relevant, ordered, complete && asOf >= trade.at + historyMs,
+    providers.includes('Helius') ? 'Helius' : 'CoinGecko');
+  if (sale.later.length) return { capped, providers, reason, ...sale, followed: true };
+  // No buy in the close window: keep following the seller for up to 30 days, or until now.
+  const end = Math.min(trade.at + traceFollowDays * 24 * hourMs, asOf);
+  const next = await firstLaterBuy(trade, mint, traceAsset(payment), trade.at + historyMs, end, budget);
+  return { capped, providers, reason, ...sale, later: next?.buy ? [next.buy] : sale.later,
+    followed: next !== null, followCapped: next?.capped };
 }
 
 const rangeUnavailable = 'The 30-day review needs CoinGecko Analyst range trades; this is the latest-trades view.';
@@ -329,6 +382,7 @@ async function buildTrace(mint: string, window: TraceWindow): Promise<MigrationT
       result.sample = { since, slices: rangeSample.slices, minUsd: rangeSample.minUsd };
     }
     const recent = sample.trades.filter(trade => trade.at >= since && trade.at <= asOf);
+    if (rangeSample) result.trend = sliceTrend(recent, since, asOf, rangeSample.slices);
     const buys = rangeSample ? spreadSample(recent, 'buy', since, asOf, rangeSample.slices) : sideSample(recent, 'buy');
     const sells = rangeSample ? spreadSample(recent, 'sell', since, asOf, rangeSample.slices) : sideSample(recent, 'sell');
     result.buys = buys.summary;
@@ -345,6 +399,7 @@ async function buildTrace(mint: string, window: TraceWindow): Promise<MigrationT
     const later: InternalBuy[] = [];
     // Only sells whose wallet activity was checked can show where the payout went next.
     const reviewedSells: ReviewedSell[] = [];
+    const followUp = { sellers: 0, bought: 0, withinDay: 0, days: traceFollowDays, capped: 0 };
     outcomes.forEach((outcome, index) => {
       const trade = selected[index];
       const buy = trade.side === 'buy';
@@ -363,8 +418,15 @@ async function buildTrace(mint: string, window: TraceWindow): Promise<MigrationT
       (buy ? result.origins : result.destinations).push(...outcome.routes);
       later.push(...(outcome.later ?? []));
       if (!buy && outcome.providers?.length) reviewedSells.push({ usd: trade.usd, routes: outcome.routes, later: outcome.later ?? [] });
+      if (!buy && outcome.followed) {
+        const next = outcome.later?.[0];
+        followUp.sellers++;
+        if (outcome.followCapped) followUp.capped++;
+        if (next) { followUp.bought++; if ((next.afterHours ?? 0) <= 24) followUp.withinDay++; }
+      }
     });
     result.historySources = [...sources];
+    if (followUp.sellers) result.followUp = followUp;
     result.laterBuys = later.map(({ wallet: _wallet, signature: _signature, ...row }) => row);
     if (limits.size) result.limitReason = [...limits].join(' ');
     if (!result.buys.matched && !result.sells.matched) result.reason = 'The pool sample did not contain priced trades with a sender address to review.';

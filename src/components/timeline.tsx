@@ -12,6 +12,7 @@ import { flowTime, projectTrace } from './migration-data';
 import { Coverage, SampleWindow } from './migration-evidence';
 import { HeatStrip, MigrationStats } from './migration-heat';
 import { MigrationMap, type FlowFilter } from './migration-map';
+import { StoryCard } from './migration-story-view';
 import { stages } from './migration-projection';
 import type { Token } from './tokens';
 
@@ -26,7 +27,7 @@ const stageDescriptions = [
   'Assets used to buy the token and sources linked before the buy.',
   'The asset at the center of the map. Choose another token to refocus.',
   'What sellers received at the pool, and any transfer linked afterward.',
-  'Priced first buys of another asset made with that payout.',
+  'The first buy of another asset with that payout, up to 30 days after the sale.',
 ];
 
 const windowLabels: Record<TraceWindow, string> = { '30d': '30D', '24h': '24H' };
@@ -217,6 +218,7 @@ export function Timeline({
 
       <HeatStrip trace={trace} />
       <MigrationStats trace={trace} />
+      <StoryCard trace={trace} symbol={token.symbol} />
       <details className="analytics-details migration-note">
         <summary>Review coverage</summary>
         <SampleWindow trace={trace} />

@@ -41,7 +41,7 @@ export function LaterBuyRows({ trace, symbol }: { trace: MigrationTrace; symbol:
   const { rows, paths } = laterPurchases(trace);
   return <>
     <p className="migration-narrative">{describeLaterPurchases(trace, symbol)}</p>
-    <p className="research-note">These are first later buys within {trace.historyHours} hours of the reviewed sells. One address may represent several people, and the same asset can come from an existing balance.</p>
+    <p className="research-note">These are each seller's first later buy, {trace.followUp ? `followed for up to ${trace.followUp.days} days after the sale` : `within ${trace.historyHours} hours of the sale`}. One address may represent several people, and the same asset can come from an existing balance.</p>
     <details className="analytics-details">
       <summary>See later buys by token and payment asset</summary>
       <table className="analytics-table">

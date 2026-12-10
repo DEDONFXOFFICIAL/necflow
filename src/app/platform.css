@@ -2223,3 +2223,29 @@
   font-size: 12px;
   text-align: center;
 }
+.life-story {
+  margin-top: 10px;
+  color: var(--text);
+  font-size: 14px;
+  line-height: 1.55;
+}
+.technical-read {
+  margin-top: 8px;
+  color: var(--secondary);
+  font-size: 13.5px;
+  line-height: 1.55;
+}
+.pressure-pools {
+  display: grid;
+  gap: 4px;
+  margin: 2px 0 6px;
+  list-style: none;
+  font-size: 12px;
+}
+.pressure-pools li {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  color: var(--secondary);
+  font-variant-numeric: tabular-nums;
+}

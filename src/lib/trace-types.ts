@@ -16,7 +16,13 @@ export type LaterBuy = {
   asset: TraceAsset; paidWith: TraceAsset; payoutAsset?: TraceAsset; amount: number; observedUsd: number | null; at: number;
   source: 'CoinGecko' | 'Helius';
   matchesPayoutAsset?: boolean;
+  // Hours between the reviewed sale and this first later buy.
+  afterHours?: number;
 };
+// How far each reviewed seller was followed after the sale, and how many bought something.
+export type TraceFollowUp = { sellers: number; bought: number; withinDay: number; days: number; capped: number };
+// Buy and sell value of the sampled trades in one slice of the 30-day window.
+export type TraceSlice = { start: number; end: number; buyUsd: number; sellUsd: number; buys: number; sells: number };
 export type TraceCoverage = {
   trades: number; wallets: number; attempted: number; matched: number;
   sampleUsd: number; matchedUsd: number; unpriced: number;
@@ -68,6 +74,8 @@ export type MigrationTrace = {
   // '30d' samples every pool across the window; '24h' reads the main pool's latest trades.
   window?: TraceWindow;
   sample?: { since: number; slices: number; minUsd: number };
+  followUp?: TraceFollowUp;
+  trend?: TraceSlice[];
   limitReason?: string; reason?: string;
 };
 export type HolderSplit = {
@@ -85,6 +93,7 @@ export const traceRangeSlices = 10;
 export const traceRangeHistoryHours = 24;
 export const traceRangeCacheSeconds = 900;
 export const traceRangeTimeoutMs = 50_000;
+export const traceFollowDays = 30;
 export const traceWindowHours = 24;
 export const traceHistoryHours = 2;
 export const traceCacheSeconds = 180;

@@ -27,6 +27,7 @@ import {
 import { CommunityPreviews } from './community-previews';
 import type { MigrationTrace, TokenSecurity } from '../lib/trace-types';
 import { EvidenceState, LaterBuyRows, type EvidenceLoad } from './migration-evidence';
+import { CommunityVerdict } from './migration-story-view';
 import { percent, roundedShares } from './migration-data';
 import { computeHealthRead, healthRules } from './overview-insights';
 import {
@@ -111,10 +112,46 @@ export function lifePhases(points: [number, number][], limitDays?: number): Char
   return phases.filter((marker, index) => phases.findIndex(other => other.time === marker.time) === index);
 }
 
+const fullDate = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' });
+
+// The price life of a token in one or two sentences, from its phase markers.
+// Two technical points a non-specialist can act on: how much supply is still to come, and how busy trading is.
+function technicalRead(token: TokenProfile) {
+  const lines: string[] = [];
+  if (token.cap && token.fdv && token.fdv > token.cap * 1.1) {
+    const circulating = token.cap / token.fdv;
+    lines.push(`About ${Math.round(circulating * 100)}% of the full supply is in circulation. The other ${Math.round((1 - circulating) * 100)}% can still reach the market and add selling pressure as it unlocks.`);
+  }
+  if (token.cap && token.volume) {
+    const turnover = token.volume / token.cap;
+    const pace = turnover >= 0.25 ? 'very heavy, usually a sign of short-term speculation'
+      : turnover >= 0.05 ? 'active' : turnover >= 0.01 ? 'moderate' : 'thin, so larger orders can move the price';
+    lines.push(`A day's trading equals ${changePercent(turnover * 100).replace(/^\+/, '')} of its market cap: ${pace}.`);
+  }
+  return lines;
+}
+
+function lifeStory(markers: ChartMarker[], format: (value: number) => string, symbol: string) {
+  const start = markers[0];
+  const peak = markers.find(marker => marker.phase === 'peak');
+  const decline = markers.find(marker => marker.phase === 'decline');
+  const recent = markers.find(marker => marker.phase === 'recent');
+  if (!start || !recent) return '';
+  const opening = `${symbol} ${start.label === 'Launch' ? 'launched' : 'was first recorded'} at ${format(start.value)} on ${fullDate.format(start.time)}`;
+  if (!peak || peak.time === start.time) {
+    const move = start.value > 0 ? (recent.value - start.value) / start.value * 100 : 0;
+    return `${opening} and has not traded higher since. It is now ${changePercent(move).replace(/^-/, '')} ${move < 0 ? 'below' : 'above'} that level.`;
+  }
+  const gain = start.value > 0 ? ` (${changePercent((peak.value - start.value) / start.value * 100)})` : '';
+  const fell = decline ? `, then fell below half of that peak by ${fullDate.format(decline.time)}` : '';
+  const fromPeak = peak.value > 0 ? (recent.value - peak.value) / peak.value * 100 : 0;
+  const now = peak.time === recent.time ? 'It is trading at that peak now.'
+    : `It now trades at ${format(recent.value)}, ${changePercent(fromPeak).replace(/^-/, '')} below the peak.`;
+  return `${opening}, peaked at ${format(peak.value)} on ${fullDate.format(peak.time)}${gain}${fell}. ${now}`;
+}
+
 function LifePhases({ markers, format, symbol, tokenId }: { markers: ChartMarker[]; format: (value: number) => string; symbol: string; tokenId: string }) {
   if (!markers.length) return null;
-  const peak = markers.find(marker => marker.phase === 'peak');
-  const recent = markers.find(marker => marker.phase === 'recent');
   return (
     <div className="life-phases">
       <ol aria-label={`${symbol} life phases`}>
@@ -126,10 +163,9 @@ function LifePhases({ markers, format, symbol, tokenId }: { markers: ChartMarker
           </li>
         ))}
       </ol>
+      <p className="life-story">{lifeStory(markers, format, symbol)}</p>
       <p className="research-note">
-        {peak && recent && peak.value > 0 && peak.time !== recent.time && `${symbol} is ${changePercent(((recent.value - peak.value) / peak.value) * 100).replace(/^\+/, '')} from its recorded peak. `}
-        Phase markers are context from CoinGecko price history. The migration flow covers the Recent phase only:
-        CoinGecko’s on-chain trade feed returns the latest trades for each pool.{' '}
+        Phase markers come from CoinGecko price history. The migration flow covers the last 30 days.{' '}
         <WorkspaceLink className="text-link" view="migration-timeline" token={tokenId}>
           Open the migration flow
         </WorkspaceLink>
@@ -842,8 +878,10 @@ export function Overview({ token }: { token: TokenProfile }) {
         </div>
         <p>
           {token.description ||
-            'An issuer description is unavailable for this listing.'}
+            (token.categories?.length ? `Listed under ${token.categories.join(', ')}. No project description is published.`
+              : 'No project description is published on CoinGecko or GeckoTerminal.')}
         </p>
+        {technicalRead(token).map(line => <p key={line} className="technical-read">{line}</p>)}
         <dl className="brief-facts">
           <div>
             <dt>CoinGecko rank</dt>
@@ -913,9 +951,10 @@ export function CommunityAnalysis({
           <span className="panel-icon"><Users size={18} aria-hidden="true" /></span>
           <div>
             <h2>Community migration</h2>
-            <p>What reviewed sellers bought after selling {token.symbol}</p>
+            <p>Whether money is coming into {token.symbol} or leaving, and where it goes</p>
           </div>
         </div>
+        {traceState.data && <CommunityVerdict trace={traceState.data} symbol={token.symbol} description={token.description} categories={token.categories} />}
         {traceState.data ? <LaterBuyRows trace={traceState.data} symbol={token.symbol} /> :
           <EvidenceState loading={traceState.loading} reason={traceState.error ?? 'No Solana mint address is available for this token.'}
             retry={traceState.error ? traceState.retry : undefined} />}

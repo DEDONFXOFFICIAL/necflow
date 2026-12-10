@@ -33,7 +33,7 @@ export function HeatStrip({ trace }: { trace: MigrationTrace }) {
   return (
     <section className="heat-strip" aria-label="Where reviewed sell value ended up">
       <p className="heat-strip-title">
-        Where sell value ended up <span>within {trace.historyHours}h of each sale{sampleLabel(trace) ? ` · ${sampleLabel(trace)}` : ''}</span>
+        Where sell value ended up <span>{trace.followUp ? `first buy after each sale, followed up to ${trace.followUp.days} days` : `within ${trace.historyHours}h of each sale`}{sampleLabel(trace) ? ` · ${sampleLabel(trace)}` : ''}</span>
       </p>
       {trace.heat ? <HeatBar trace={trace} /> : (
         <p className="heat-strip-empty">

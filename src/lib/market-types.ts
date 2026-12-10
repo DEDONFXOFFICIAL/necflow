@@ -22,6 +22,7 @@ export type TokenProfile = MarketAsset & {
   fdv?: number | null;
   changeScope?: 'pool';
   description: string;
+  categories?: string[];
   rank: number | null;
   supply: number | null;
   source: 'CoinGecko' | 'GeckoTerminal';

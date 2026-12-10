@@ -104,13 +104,20 @@ function PressureNeedle({ score }: { score: number }) {
   );
 }
 
-function describePressure(score: number, symbol: string, basis: MigrationIndexReading['basis']) {
-  const sides = basis === 'usd' ? 'Buy and sell volume' : 'Buy and sell counts';
-  const exit = basis === 'usd' ? 'Sell volume led for ' : 'Sell swaps outnumbered buys for ';
-  const entry = basis === 'usd' ? 'Buy volume led for ' : 'Buy swaps outnumbered sells for ';
-  if (score < 45) return { tone: 'exit', label: score <= 25 ? 'Exit dominance' : 'Exit lean', detail: exit + symbol + ' in this window.' };
-  if (score > 55) return { tone: 'entry', label: score >= 75 ? 'Entry dominance' : 'Entry lean', detail: entry + symbol + ' in this window.' };
-  return { tone: 'neutral', label: 'Two-way flow', detail: sides + ' were close for ' + symbol + ' in this window.' };
+function describePressure(reading: MigrationIndexReading, symbol: string) {
+  const { score, basis, entries, exits, windowMinutes } = reading;
+  const span = windowMinutes === 60 ? 'hour' : `${windowMinutes} minutes`;
+  const amount = (value: number) => basis === 'usd' ? usd(value) : `${number.format(value)} swaps`;
+  const flows = basis === 'usd'
+    ? `In the last ${span}, buyers put ${amount(entries)} into ${symbol} and sellers took out ${amount(exits)}.`
+    : `In the last ${span}, ${symbol} had ${number.format(entries)} buys and ${number.format(exits)} sells.`;
+  const light = basis === 'usd' && entries + exits < 1_000 ? ' Trading is light, so a few trades can swing this reading.' : '';
+  const s = score ?? 50;
+  if (s < 45) return { tone: 'exit', label: s <= 25 ? 'Exit dominance' : 'Exit lean',
+    detail: `${flows} Sellers are in control: ${100 - s}% of the ${basis === 'usd' ? 'volume' : 'swaps'} was selling.${light}` };
+  if (s > 55) return { tone: 'entry', label: s >= 75 ? 'Entry dominance' : 'Entry lean',
+    detail: `${flows} Buyers are in control: ${s}% of the ${basis === 'usd' ? 'volume' : 'swaps'} was buying.${light}` };
+  return { tone: 'neutral', label: 'Two-way flow', detail: `${flows} Buying and selling are roughly even.${light}` };
 }
 
 function PressureDial({ score, label }: { score: number | null; label?: string }) {
@@ -147,7 +154,7 @@ const tradeTime = new Intl.DateTimeFormat('en-US', { dateStyle: 'medium', timeSt
 function IndexReading({ reading, symbol }: { reading: MigrationIndexReading; symbol: string }) {
   const { basis, entries, exits, poolName, sampleSize, score, latestTradeAt, earliestTradeAt, coverage, truncated } = reading;
   const format = (amount: number) => basis === 'usd' ? usd(amount) : number.format(amount);
-  const pressure = score === null ? null : describePressure(score, symbol, basis);
+  const pressure = score === null ? null : describePressure(reading, symbol);
   const latestTrade = latestTradeAt ? new Date(latestTradeAt) : null;
 
   return (
@@ -170,6 +177,10 @@ function IndexReading({ reading, symbol }: { reading: MigrationIndexReading; sym
       </dl>
       <div className="migration-index-source">
         <p>{number.format(sampleSize)} {coverage === 'sample' ? 'retrieved' : 'reported'} swaps in {poolName}.</p>
+        {reading.pools && reading.pools.length > 1 && <ul className="pressure-pools">
+          {reading.pools.map(pool => <li key={pool.name}><span>{pool.name}</span>
+            <span>{format(pool.entries)} in · {format(pool.exits)} out</span></li>)}
+        </ul>}
         {coverage === 'sample' && earliestTradeAt && latestTrade && (
           <p>{truncated ? 'Partial window. ' : ''}Trades span {tradeTime.format(earliestTradeAt)} to {tradeTime.format(latestTrade)} UTC.</p>
         )}

@@ -377,6 +377,7 @@ async function getOnchainProfile(address: string): Promise<TokenProfile> {
     rank: null,
     supply: null,
     description: description(details?.description ?? prices?.description),
+    categories: (details?.categories ?? prices?.categories)?.filter(Boolean).slice(0, 4),
     source: 'GeckoTerminal',
     sourceUrl: `https://www.geckoterminal.com/solana/tokens/${address}`,
   };
@@ -636,11 +637,15 @@ export const getProfile = unstable_cache(
     const listedPrice = numeric(data?.current_price?.usd);
     const fallback = listed.address && (listedChange === null || listedCap === null || listedPrice === null)
       ? await getOnchainProfile(listed.address).catch(() => null) : null;
+    // Some listings have no CoinGecko description; GeckoTerminal's token info often does.
+    const about = description(row.description?.en) || fallback?.description
+      || (listed.address ? description((await onchainInfo(listed.address).catch(() => undefined))?.description) : '');
     return {
       ...listed,
       kind: kind(listed.id, row.categories),
       logo: logo(row.image?.small) ?? logo(row.image?.large),
-      description: description(row.description?.en),
+      description: about,
+      categories: row.categories?.filter(Boolean).slice(0, 4),
       price: listedPrice ?? fallback?.price ?? null,
       cap: listedCap ?? fallback?.cap ?? null,
       fdv: numeric(data?.fully_diluted_valuation?.usd) ?? fallback?.fdv,
@@ -654,7 +659,7 @@ export const getProfile = unstable_cache(
       sourceUrl: `https://www.coingecko.com/en/coins/${encodeURIComponent(listed.id)}`,
     };
   },
-  ['solana-profile-v3'],
+  ['solana-profile-v4'],
   { revalidate: 300 },
 );
 
@@ -934,6 +939,15 @@ export async function getTraceWalletActivity(wallet: string, from: number, to: n
   };
 }
 
+// One page of a wallet's swaps between two times, used to find a seller's next buy days later.
+export async function getTraceWalletTrades(wallet: string, from: number, to: number) {
+  const params = new URLSearchParams({ from: String(Math.floor(from / 1000)), to: String(Math.floor(to / 1000)), per_page: '300' });
+  const page = await paidTrace<{ data: { id: string; attributes: OnchainTrade }[]; meta: { next_cursor: string | null } }>(
+    `/onchain/networks/solana/wallets/${wallet}/trades?${params}`, 'wallet-trades');
+  if (!page) return null;
+  return { trades: page.data.map(({ id, attributes }) => ({ ...attributes, id })), capped: Boolean(page.meta?.next_cursor) };
+}
+
 export async function getTraceTopHolders(mint: string) {
   const response = await paidTrace<{ data: { attributes: { last_updated_at?: string; holders: {
     address: string; amount: string; label: string | null;
@@ -1003,6 +1017,11 @@ const pressurePool = unstable_cache(async (address: string) => {
 }, ['solana-pressure-pool'], { revalidate: pro() ? 30 : 60 });
 
 function reportedPoolWindow(snapshot: Awaited<ReturnType<typeof pressurePool>> | null, mint: string, minutes: MigrationWindowMinutes) {
+  const counts = reportedPoolCounts(snapshot, mint, minutes);
+  return counts && migrationScore(counts.buys, counts.sells, counts.buyUsd, counts.sellUsd);
+}
+
+function reportedPoolCounts(snapshot: Awaited<ReturnType<typeof pressurePool>> | null, mint: string, minutes: MigrationWindowMinutes) {
   const stats = snapshot?.pool;
   const side = stats && poolTokenSide(stats, mint);
   const window = minutes === migrationIndexMinutes ? 'm15' : 'h1';
@@ -1017,7 +1036,7 @@ function reportedPoolWindow(snapshot: Awaited<ReturnType<typeof pressurePool>> |
     [buys, sells] = [sells, buys];
     [buyUsd, sellUsd] = [sellUsd, buyUsd];
   }
-  return migrationScore(buys, sells, buyUsd, sellUsd);
+  return { buys, sells, buyUsd, sellUsd };
 }
 
 export async function getTraderPoolWindows(mint: string) {
@@ -1041,10 +1060,24 @@ export async function getMigrationIndex(address: string, windowMinutes: Migratio
   const pool = pools[0]?.attributes;
   if (!pool) return null;
   const poolRef = { poolAddress: pool.address, poolName: pool.name, windowHours: windowMinutes === 60 ? 1 as const : undefined };
-  const snapshot = await pressurePool(pool.address).catch(() => null);
-  const reported = reportedPoolWindow(snapshot, address, windowMinutes);
-  if (snapshot && reported)
-    return { ...poolRef, ...reported, windowMinutes, coverage: 'pool', asOf: snapshot.asOf };
+  // Add up the reported window of the token's main pools, so one quiet pool does not stand in for the market.
+  const snapshots = await Promise.all(pools.map(entry => pressurePool(entry.attributes.address).catch(() => null)));
+  const reportedPools = snapshots.flatMap((snap, index) => {
+    const counts = reportedPoolCounts(snap, address, windowMinutes);
+    return snap && counts ? [{ name: pools[index].attributes.name, asOf: snap.asOf, ...counts }] : [];
+  });
+  if (snapshots[0] && reportedPools.length) {
+    const sum = (pick: (row: typeof reportedPools[number]) => number | null) => {
+      const values = reportedPools.map(pick);
+      return values.every(value => value !== null) ? values.reduce<number>((total, value) => total + value!, 0) : null;
+    };
+    const reported = migrationScore(sum(row => row.buys)!, sum(row => row.sells)!, sum(row => row.buyUsd), sum(row => row.sellUsd));
+    const usdBasis = reported.basis === 'usd';
+    return { ...poolRef, ...reported, windowMinutes, coverage: 'pool', asOf: Math.min(...reportedPools.map(row => row.asOf)),
+      poolName: reportedPools.length > 1 ? `${reportedPools.length} main pools` : pool.name,
+      pools: reportedPools.map(row => ({ name: row.name, sampleSize: row.buys + row.sells,
+        entries: usdBasis ? row.buyUsd ?? 0 : row.buys, exits: usdBasis ? row.sellUsd ?? 0 : row.sells })) };
+  }
   const first = await getPoolSwapPage(pool.address, address).catch((error: unknown) => {
     if (isMissing(error)) return null;
     throw error;
