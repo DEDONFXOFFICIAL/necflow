@@ -19,7 +19,7 @@ import {
 import { useParams, useRouter, useSearchParams } from 'next/navigation';
 import { Fragment, useEffect, useRef, useState, type ReactNode } from 'react';
 import { readLocalData, sidebarData, writeLocalData } from '../lib/local-data';
-import type { MigrationTrace } from '../lib/trace-types';
+import type { MigrationTrace, TraceWindow } from '../lib/trace-types';
 import {
   changePercent,
   defaultToken,
@@ -37,7 +37,7 @@ import { Graveyard, MigrationRadar, TokenExplorer } from './live-discovery';
 import { CommunityAnalysis, DataStatus, Overview } from './market-analysis';
 import { Coverage, EvidenceState, MigrationEvidence } from './migration-evidence';
 import { MigrationIndex } from './migration-index';
-import { Timeline } from './timeline';
+import { Timeline, WindowToggle } from './timeline';
 import { TokenSearch } from './token-search';
 import { TokenTrade } from './token-trade';
 import { nativeSol, TokenIcon } from './tokens';
@@ -377,8 +377,10 @@ function Workspace({
       : { op: 'token', token: tokenRef },
   );
   const token = profile.data ?? (profile.loading ? knownToken : undefined);
+  // The flow opens on the 30-day sample; 24H reads the main pool's latest trades.
+  const [traceWindow, setTraceWindow] = useState<TraceWindow>('30d');
   const traceState = useMarket<MigrationTrace>(token?.address && (section === 'migration-timeline' || section === 'community-intelligence')
-    ? { op: 'migration-evidence', token: token.address } : null);
+    ? { op: 'migration-evidence', token: token.address, window: traceWindow } : null);
   const trace = traceState.data;
 
   useEffect(() => {
@@ -486,6 +488,8 @@ function Workspace({
                 {trace && (trace.buys.matched > 0 || trace.sells.matched > 0) ? <Timeline
                   token={token}
                   trace={trace}
+                  window={traceWindow}
+                  onWindow={setTraceWindow}
                   onToken={(next, keyboard) => {
                     if (next.id === token.id) return;
                     focusAfterRefocus.current = keyboard ? next.id : null;
@@ -495,8 +499,8 @@ function Workspace({
                     });
                   }}
                 /> : <section className="timeline glass-panel timeline-shell research-panel">
-                  <div className="research-heading"><h2>Migration flow map</h2></div>
-                  <EvidenceState loading={traceState.loading} reason={traceState.error ?? trace?.reason ?? 'No Solana mint is available for this token.'} retry={traceState.error ? traceState.retry : undefined} />
+                  <div className="research-heading"><h2>Migration flow map</h2><WindowToggle value={traceWindow} onChange={setTraceWindow} /></div>
+                  <EvidenceState loading={traceState.loading} loadingText={traceWindow === '30d' ? 'Reviewing 30 days of CoinGecko trades. This can take up to a minute…' : undefined} reason={traceState.error ?? trace?.reason ?? 'No Solana mint is available for this token.'} retry={traceState.error ? traceState.retry : undefined} />
                   {trace?.pool && <><Coverage trace={trace} side="buy" /><Coverage trace={trace} side="sell" /></>}
                 </section>}
                 <MigrationEvidence token={token} state={traceState} />

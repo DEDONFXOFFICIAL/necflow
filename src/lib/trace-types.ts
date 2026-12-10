@@ -65,6 +65,9 @@ export type MigrationTrace = {
   laterBuys: LaterBuy[]; exits: { rank: number; usd: number; trades: number }[];
   historySources: ('CoinGecko' | 'Helius')[];
   heat?: MigrationHeat;
+  // '30d' samples every pool across the window; '24h' reads the main pool's latest trades.
+  window?: TraceWindow;
+  sample?: { since: number; slices: number; minUsd: number };
   limitReason?: string; reason?: string;
 };
 export type HolderSplit = {
@@ -75,6 +78,13 @@ export type HolderSplit = {
 export type HolderSnapshot = { split?: HolderSplit; reason?: string; limitReason?: string };
 export type TokenSecurity = { mintAuthority: boolean | null; freezeAuthority: boolean | null; honeypot: boolean | null; verified: boolean | null };
 export type WalletPnlSignal = { checked: number; usable: number; positive: number; bought: number; sold: number; wallets: number };
+export const traceWindows = ['30d', '24h'] as const;
+export type TraceWindow = (typeof traceWindows)[number];
+export const traceRangeDays = 30;
+export const traceRangeSlices = 10;
+export const traceRangeHistoryHours = 24;
+export const traceRangeCacheSeconds = 900;
+export const traceRangeTimeoutMs = 50_000;
 export const traceWindowHours = 24;
 export const traceHistoryHours = 2;
 export const traceCacheSeconds = 180;
@@ -86,7 +96,8 @@ export function coverageText(data: MigrationTrace, side: 'buy' | 'sell') {
   const share = sample.sampleUsd > 0 ? new Intl.NumberFormat('en-US', { style: 'percent', maximumFractionDigits: 1 })
     .format(sample.matchedUsd / sample.sampleUsd) : null;
   const actor = side === 'buy' ? 'buyers' : 'sellers';
-  return `Reviewed one trade each from ${sample.matched} of ${sample.wallets} ${actor} in this pool sample. ` +
+  const scope = data.window === '30d' ? 'across the 30-day sample' : 'in this pool sample';
+  return `Reviewed one trade each from ${sample.matched} of ${sample.wallets} ${actor} ${scope}. ` +
     `${share === null ? 'USD coverage is unavailable.' : `Those trades cover ${share} of sampled ${side} volume with a USD value.`} ` +
     `${sample.trades} ${side} trades were sampled${sample.unpriced ? `, including ${sample.unpriced} without USD volume` : ''}. ` +
     `Usable wallet records covered ${sample.historyWallets} selected trades.`;

@@ -787,3 +787,41 @@
     display: none;
   }
 }
+
+/* 30D / 24H switch for the migration review window. */
+.window-toggle {
+  display: inline-flex;
+  gap: 2px;
+  padding: 2px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--raised);
+}
+.window-toggle button {
+  min-height: 28px;
+  padding: 0 10px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--secondary);
+  font-size: 12px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.window-toggle button[aria-pressed='true'] {
+  background: var(--positive-bg);
+  border-color: var(--positive-border);
+  color: var(--accent-ink);
+}
+.window-toggle button:active {
+  scale: 0.96;
+}
+.snapshot-controls:has(.window-toggle) {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.research-heading:has(.window-toggle) {
+  justify-content: space-between;
+}

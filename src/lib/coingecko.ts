@@ -1,7 +1,7 @@
 import 'server-only';
 import { unstable_cache } from 'next/cache';
 import { migrationIndexMinutes, migrationRefreshSeconds, migrationScore, summarizeMigrationSwaps, type MigrationIndexReading, type MigrationWindowMinutes } from './migration-index';
-import { traceTradeLimit, type PoolSample, type SampleTrade, type TokenSecurity } from './trace-types';
+import { traceRangeSlices, traceTradeLimit, type PoolSample, type SampleTrade, type TokenSecurity } from './trace-types';
 import { bundledTokenLogo, coinGeckoLogo as logo } from './token-logos';
 import {
   graveyardCapLimits,
@@ -834,6 +834,55 @@ export const getMigrationPoolSample = unstable_cache(async (mint: string): Promi
   return { address, name, trades };
 }, ['solana-trace-main-pool-v1'], { revalidate: 180 });
 
+export type RangeSample = PoolSample & { since: number; slices: number; minUsd: number };
+
+// Spreads paid range requests across the token's last 30 days (or its life, if younger),
+// so the review sees buyers and sellers from every part of the window.
+export const getMigrationRangeSample = unstable_cache(async (mint: string, days: number): Promise<RangeSample | null> => {
+  if (!pro()) return null;
+  const pools = await getPricePools(mint).catch((error: unknown) => {
+    if (isMissing(error)) return [];
+    throw error;
+  });
+  if (!pools.length) return null;
+  const now = Date.now() - 60_000;
+  const created = pools.map(pool => Date.parse(pool.attributes.pool_created_at ?? '')).filter(Number.isFinite);
+  const since = Math.max(now - days * 86_400_000, created.length ? Math.min(...created) : 0);
+  const span = now - since;
+  const slices = Math.max(1, Math.min(traceRangeSlices, Math.ceil(span / 21_600_000)));
+  const volume = pools.reduce((sum, pool) => sum + (numeric(pool.attributes.volume_usd?.h24) ?? 0), 0);
+  // Busy tokens would fill each page with dust trades; the floor keeps pages on trades that move capital.
+  const minUsd = Math.round(Math.min(1_000, Math.max(10, volume / 5_000)));
+  const pages = await Promise.allSettled(Array.from({ length: slices }, (_, index) => {
+    const from = Math.floor((since + (span * index) / slices) / 1000);
+    const to = Math.floor((since + (span * (index + 1)) / slices) / 1000);
+    const params = new URLSearchParams({ from: String(from), to: String(to), per_page: '300', trade_volume_in_usd_greater_than: String(minUsd) });
+    return paidTrace<{ data: { id: string; attributes: OnchainTrade }[] }>(
+      `/onchain/networks/solana/tokens/${mint}/trades/range?${params}`, 'token-trade-range');
+  }));
+  const loaded = pages.flatMap(page => page.status === 'fulfilled' && page.value ? [page.value] : []);
+  if (!loaded.length) {
+    const failed = pages.find(page => page.status === 'rejected');
+    if (failed) throw failed.reason;
+    return null;
+  }
+  const seen = new Set<string>();
+  const trades: SampleTrade[] = [];
+  for (const { id, attributes } of loaded.flatMap(page => page.data)) {
+    const at = Date.parse(attributes.block_timestamp);
+    const sell = attributes.from_token_address === mint;
+    const buy = attributes.to_token_address === mint;
+    if (seen.has(id) || !Number.isFinite(at) || sell === buy || !/^[1-9A-HJ-NP-Za-km-z]{64,88}$/.test(attributes.tx_hash)) continue;
+    seen.add(id);
+    const volume = numeric(attributes.volume_in_usd);
+    const { from_token_address: from, to_token_address: to, tx_from_address: wallet } = attributes;
+    trades.push({ signature: attributes.tx_hash, at, side: sell ? 'sell' : 'buy', wallet: wallet && isMint(wallet) ? wallet : null,
+      usd: volume !== null && volume > 0 ? volume : null, fromMint: from && isMint(from) ? from : null, toMint: to && isMint(to) ? to : null,
+      fromAmount: numeric(attributes.from_token_amount), toAmount: numeric(attributes.to_token_amount) });
+  }
+  return { address: pools[0].attributes.address, name: 'All Solana pools', trades, since, slices, minUsd };
+}, ['solana-trace-range-v1'], { revalidate: 600 });
+
 const unsupportedTrace = new Map<string, number>();
 async function paidTrace<T>(endpoint: string, slug: string): Promise<T | null> {
   if (!pro() || (unsupportedTrace.get(slug) ?? 0) > Date.now()) return null;
@@ -866,8 +915,8 @@ export const getPositionTradeSample = unstable_cache(async (mint: string) => {
   });
 }, ['solana-position-trades'], { revalidate: 180 });
 
-export async function getTraceWalletActivity(wallet: string, from: number, to: number, paymentMint: string) {
-  const params = new URLSearchParams({ from: String(Math.floor(from / 1000)), to: String(Math.floor(to / 1000)), per_page: '50' });
+export async function getTraceWalletActivity(wallet: string, from: number, to: number, paymentMint: string, perPage = 50) {
+  const params = new URLSearchParams({ from: String(Math.floor(from / 1000)), to: String(Math.floor(to / 1000)), per_page: String(perPage) });
   const root = `/onchain/networks/solana/wallets/${wallet}`;
   const [trades, transfers] = await Promise.allSettled([
     paidTrace<{ data: { id: string; attributes: OnchainTrade }[]; meta: { next_cursor: string | null } }>(`${root}/trades?${params}`, 'wallet-trades'),

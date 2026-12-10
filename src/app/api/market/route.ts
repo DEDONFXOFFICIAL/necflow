@@ -16,7 +16,10 @@ import {
 import { graveyardCapLimits, historyRanges, isMint, isTokenRef } from '../../../lib/market-types';
 import { migrationIndexMinutes, migrationRefreshSeconds } from '../../../lib/migration-index';
 import { getHolderSnapshot, getMigrationTrace, getWalletPnlSignal } from '../../../lib/migration-trace';
-import { traceCacheSeconds } from '../../../lib/trace-types';
+import { traceCacheSeconds, traceRangeCacheSeconds, traceWindows, type TraceWindow } from '../../../lib/trace-types';
+
+// The 30-day migration review follows up to 24 wallets through CoinGecko.
+export const maxDuration = 60;
 
 const radarCors = { 'Access-Control-Allow-Origin': '*' };
 
@@ -85,10 +88,13 @@ export async function GET(request: Request) {
       return read(await getLandingTokens(), 21_600);
     if (operation === 'migration-evidence' || operation === 'holder-balances' || operation === 'wallet-pnl-signal' || operation === 'token-security') {
       if (!isMint(ref)) throw new MarketProblem(400, 'A Solana mint address is required.');
-      const data = operation === 'migration-evidence' ? await getMigrationTrace(ref)
+      const window = (params.get('window') ?? '24h') as TraceWindow;
+      if (operation === 'migration-evidence' && !traceWindows.includes(window)) throw new MarketProblem(400, 'Invalid migration window.');
+      const seconds = operation === 'migration-evidence' && window === '30d' ? traceRangeCacheSeconds : traceCacheSeconds;
+      const data = operation === 'migration-evidence' ? await getMigrationTrace(ref, window)
         : operation === 'holder-balances' ? await getHolderSnapshot(ref)
         : operation === 'wallet-pnl-signal' ? await getWalletPnlSignal(ref) : await getTokenSecurity(ref);
-      return read(data, traceCacheSeconds, { 'Cache-Control': `public, max-age=0, s-maxage=${traceCacheSeconds}` });
+      return read(data, seconds, { 'Cache-Control': `public, max-age=0, s-maxage=${seconds}` });
     }
     if (operation === 'pool-activity' || operation === 'migration-index') {
       if (!isMint(ref))

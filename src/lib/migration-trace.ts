@@ -1,17 +1,17 @@
 import 'server-only';
-import { getMigrationPoolSample, getTracePurchasePrices, getTokenMetadata, getTraceTopHolders, getTraceWalletActivity, getTraceWalletPnl, MarketProblem } from './coingecko';
+import { getMigrationPoolSample, getMigrationRangeSample, getTracePurchasePrices, getTokenMetadata, getTraceTopHolders, getTraceWalletActivity, getTraceWalletPnl, MarketProblem } from './coingecko';
 import { hasHeliusKey, heliusReason, heliusRpc, missingHelius, swapLegs, transfers, walletHistory, walletSolConversions, type EnhancedTransaction } from './helius';
 import { isMint } from './market-types';
 import { solMint } from './swap-types';
 import { bridgeLabels, exchangeLabels, retained, traceAsset, unresolved, unwrapSol, walletTransfer, wrapSol } from './trace-labels';
-import { migrationHeat, traceCacheSeconds, traceHistoryHours, traceWindowHours, type HolderSnapshot, type LaterBuy, type MigrationTrace, type ReviewedSell, type SampleTrade, type TraceAsset, type TraceCoverage, type TraceRoute, type WalletPnlSignal } from './trace-types';
+import { migrationHeat, traceCacheSeconds, traceHistoryHours, traceRangeCacheSeconds, traceRangeDays, traceRangeHistoryHours, traceWindowHours, type HolderSnapshot, type LaterBuy, type MigrationTrace, type ReviewedSell, type SampleTrade, type TraceAsset, type TraceCoverage, type TraceRoute, type TraceWindow, type WalletPnlSignal } from './trace-types';
 
 const hourMs = 3_600_000;
-const historyMs = traceHistoryHours * hourMs;
 const walletsPerSide = 8;
+const rangeWalletsPerSide = 12;
 const maxCachedTokens = 96;
 
-function cached<T>(load: (key: string) => Promise<T>) {
+function cached<T>(load: (key: string) => Promise<T>, seconds = traceCacheSeconds) {
   const entries = new Map<string, { expires: number; result: Promise<T> }>();
   return (key: string) => {
     const entry = entries.get(key);
@@ -23,7 +23,7 @@ function cached<T>(load: (key: string) => Promise<T>) {
       if (entries.get(key)?.result === result) entries.delete(key);
       throw error;
     });
-    entries.set(key, { expires: Date.now() + traceCacheSeconds * 1000, result });
+    entries.set(key, { expires: Date.now() + seconds * 1000, result });
     return result;
   };
 }
@@ -37,10 +37,10 @@ function withinBudget<T>(work: Promise<T>, budget: AbortSignal): Promise<T> {
   });
 }
 
-async function concurrent<T, R>(items: T[], run: (item: T) => Promise<R>) {
+async function concurrent<T, R>(items: T[], run: (item: T) => Promise<R>, workers = 4) {
   const results: R[] = [];
   let index = 0;
-  await Promise.all(Array.from({ length: Math.min(4, items.length) }, async () => {
+  await Promise.all(Array.from({ length: Math.min(workers, items.length) }, async () => {
     while (index < items.length) {
       const next = index++;
       results[next] = await run(items[next]);
@@ -54,7 +54,7 @@ type WalletTrade = SampleTrade & { wallet: string; usd: number };
 type InternalBuy = LaterBuy & { wallet: string; signature: string };
 const emptyCoverage = (): TraceCoverage => ({ trades: 0, wallets: 0, attempted: 0, matched: 0, sampleUsd: 0, matchedUsd: 0, unpriced: 0, historyWallets: 0, historyUsd: 0 });
 
-function sideSample(trades: SampleTrade[], side: 'buy' | 'sell') {
+function sideSample(trades: SampleTrade[], side: 'buy' | 'sell', limit = walletsPerSide) {
   const rows = trades.filter(trade => trade.side === side);
   const wallets = new Map<string, { total: number; trades: number; largest?: WalletTrade }>();
   const signatures = new Set<string>();
@@ -72,13 +72,33 @@ function sideSample(trades: SampleTrade[], side: 'buy' | 'sell') {
   const ranked = [...wallets.entries()].sort((a, b) => b[1].total - a[1].total || a[0].localeCompare(b[0]));
   const selected: WalletTrade[] = [];
   for (const [, { largest }] of ranked) {
-    if (selected.length === walletsPerSide) break;
+    if (selected.length === limit) break;
     if (!largest || signatures.has(largest.signature)) continue;
     signatures.add(largest.signature);
     selected.push(largest);
   }
   return { selected, ranked, summary: { ...emptyCoverage(), trades: rows.length, wallets: wallets.size,
     sampleUsd: rows.reduce((sum, row) => sum + (row.usd ?? 0), 0), unpriced: rows.filter(row => row.usd === null).length } };
+}
+
+// Picks the largest trade per wallet from each time slice in turn, so a 30-day review
+// is not dominated by one busy day.
+function spreadSample(trades: SampleTrade[], side: 'buy' | 'sell', since: number, until: number, slices: number) {
+  const whole = sideSample(trades, side, Infinity);
+  const width = Math.max(1, (until - since) / slices);
+  const bySlice = Array.from({ length: slices }, (_, slice) => sideSample(trades.filter(trade =>
+    Math.min(slices - 1, Math.max(0, Math.floor((trade.at - since) / width))) === slice), side, Infinity).selected);
+  const selected: WalletTrade[] = [];
+  const wallets = new Set<string>();
+  for (let round = 0; selected.length < rangeWalletsPerSide && bySlice.some(list => list.length > round); round++) {
+    for (let slice = slices - 1; slice >= 0 && selected.length < rangeWalletsPerSide; slice--) {
+      const trade = bySlice[slice].slice(round).find(row => !wallets.has(row.wallet));
+      if (!trade) continue;
+      wallets.add(trade.wallet);
+      selected.push(trade);
+    }
+  }
+  return { ...whole, selected };
 }
 
 function venue(tx: EnhancedTransaction, counterparties: string[]) {
@@ -198,7 +218,7 @@ function geckoTransactions(activity: GeckoActivity, wallet: string) {
   return [...transactions.values()];
 }
 
-async function checkTrade(trade: WalletTrade, mint: string, asOf: number, budget: AbortSignal): Promise<{
+async function checkTrade(trade: WalletTrade, mint: string, asOf: number, budget: AbortSignal, historyMs: number, perPage: number): Promise<{
   capped?: boolean; reason?: string; routes?: TraceRoute[]; later?: InternalBuy[]; providers?: MigrationTrace['historySources'];
 }> {
   const buy = trade.side === 'buy';
@@ -208,7 +228,7 @@ async function checkTrade(trade: WalletTrade, mint: string, asOf: number, budget
   if (!payment || amount === null || amount <= 0) return baseline;
   const from = buy ? trade.at - historyMs : trade.at;
   const to = buy ? trade.at : Math.min(trade.at + historyMs, asOf);
-  const gecko = await withinBudget(getTraceWalletActivity(trade.wallet, from, to, payment), budget).catch(() => null);
+  const gecko = await withinBudget(getTraceWalletActivity(trade.wallet, from, to, payment, perPage), budget).catch(() => null);
   const providers: MigrationTrace['historySources'] = gecko ? ['CoinGecko'] : [];
   let history = gecko ? geckoTransactions(gecko, trade.wallet) : [];
   let capped = Boolean(gecko?.capped);
@@ -273,26 +293,53 @@ async function checkTrade(trade: WalletTrade, mint: string, asOf: number, budget
     providers.includes('Helius') ? 'Helius' : 'CoinGecko') };
 }
 
-export const getMigrationTrace = cached(async (mint): Promise<MigrationTrace> => {
-  const budget = AbortSignal.timeout(22_000);
+const rangeUnavailable = 'The 30-day review needs CoinGecko Analyst range trades; this is the latest-trades view.';
+
+export function getMigrationTrace(mint: string, window: TraceWindow = '24h') {
+  return window === '30d' ? rangeTrace(mint) : latestTrace(mint);
+}
+
+const latestTrace = cached(mint => buildTrace(mint, '24h'));
+const rangeTrace = cached(async mint => {
+  const trace = await buildTrace(mint, '30d');
+  if (trace.window === '30d') return trace;
+  // No range data (for example on a Demo key): fall back to the latest trades and say so.
+  const latest = await latestTrace(mint);
+  return { ...latest, limitReason: [rangeUnavailable, latest.limitReason].filter(Boolean).join(' ') };
+}, traceRangeCacheSeconds);
+
+async function buildTrace(mint: string, window: TraceWindow): Promise<MigrationTrace> {
+  const range = window === '30d';
+  const budget = AbortSignal.timeout(range ? 42_000 : 22_000);
+  const historyHours = range ? traceRangeHistoryHours : traceHistoryHours;
+  const historyMs = historyHours * hourMs;
   const asOf = Date.now();
-  const result: MigrationTrace = { asOf, windowHours: traceWindowHours, historyHours: traceHistoryHours, pool: null,
+  const result: MigrationTrace = { asOf, windowHours: traceWindowHours, historyHours, pool: null, window: '24h',
     buys: emptyCoverage(), sells: emptyCoverage(), origins: [], destinations: [], laterBuys: [], exits: [], historySources: [] };
   try {
-    const sample = await withinBudget(getMigrationPoolSample(mint), budget);
+    const rangeSample = range ? await withinBudget(getMigrationRangeSample(mint, traceRangeDays), budget) : null;
+    if (range && !rangeSample?.trades.length) return { ...result, reason: rangeUnavailable };
+    const sample = rangeSample ?? await withinBudget(getMigrationPoolSample(mint), budget);
     if (!sample) return { ...result, reason: 'GeckoTerminal could not identify a main Solana pool for this mint.' };
     result.pool = { address: sample.address, name: sample.name };
-    const recent = sample.trades.filter(trade => trade.at >= asOf - traceWindowHours * hourMs && trade.at <= asOf);
-    const buys = sideSample(recent, 'buy');
-    const sells = sideSample(recent, 'sell');
+    const since = rangeSample ? rangeSample.since : asOf - traceWindowHours * hourMs;
+    if (rangeSample) {
+      result.window = '30d';
+      result.windowHours = Math.max(1, Math.round((asOf - since) / hourMs));
+      result.sample = { since, slices: rangeSample.slices, minUsd: rangeSample.minUsd };
+    }
+    const recent = sample.trades.filter(trade => trade.at >= since && trade.at <= asOf);
+    const buys = rangeSample ? spreadSample(recent, 'buy', since, asOf, rangeSample.slices) : sideSample(recent, 'buy');
+    const sells = rangeSample ? spreadSample(recent, 'sell', since, asOf, rangeSample.slices) : sideSample(recent, 'sell');
     result.buys = buys.summary;
     result.sells = sells.summary;
     result.exits = sells.ranked.filter(([, entry]) => entry.total > 0).slice(0, 8)
       .map(([, entry], index) => ({ rank: index + 1, usd: entry.total, trades: entry.trades }));
-    if (!recent.length) return { ...result, reason: 'GeckoTerminal returned no recent trades for this pool.' };
+    if (!recent.length) return { ...result, reason: range ? 'CoinGecko returned no trades for this token in the 30-day window.' : 'GeckoTerminal returned no recent trades for this pool.' };
     result.span = { first: Math.min(...recent.map(row => row.at)), last: Math.max(...recent.map(row => row.at)) };
     const selected = [...sells.selected, ...buys.selected];
-    const outcomes = await concurrent(selected, trade => checkTrade(trade, mint, asOf, budget));
+    const perPage = range ? 300 : 50;
+    const outcomes = await concurrent(selected, trade => checkTrade(trade, mint, asOf, budget, historyMs, perPage), range ? 6 : 4);
     const limits = new Set<string>();
     const sources = new Set<MigrationTrace['historySources'][number]>();
     const later: InternalBuy[] = [];
@@ -304,7 +351,7 @@ export const getMigrationTrace = cached(async (mint): Promise<MigrationTrace> =>
       const coverage = buy ? result.buys : result.sells;
       coverage.attempted++;
       if (outcome.reason) limits.add(outcome.reason);
-      if (outcome.capped) limits.add('Some wallet histories reached the 50-transaction cap.');
+      if (outcome.capped) limits.add(`Some wallet histories reached the ${perPage}-transaction cap.`);
       if (outcome.providers?.length) {
         coverage.historyWallets++;
         coverage.historyUsd += trade.usd;
@@ -351,7 +398,7 @@ export const getMigrationTrace = cached(async (mint): Promise<MigrationTrace> =>
   } catch (error) {
     return { ...result, reason: error instanceof MarketProblem ? error.message : 'The GeckoTerminal sample could not load in time.' };
   }
-});
+}
 
 const system = '11111111111111111111111111111111';
 const accountsPerPage = 200;

@@ -7,7 +7,7 @@ import {
   X,
 } from 'lucide-react';
 import { useId, useRef, useState } from 'react';
-import type { MigrationTrace } from '../lib/trace-types';
+import { traceWindows, type MigrationTrace, type TraceWindow } from '../lib/trace-types';
 import { flowTime, projectTrace } from './migration-data';
 import { Coverage, SampleWindow } from './migration-evidence';
 import { HeatStrip, MigrationStats } from './migration-heat';
@@ -29,14 +29,42 @@ const stageDescriptions = [
   'Priced first buys of another asset made with that payout.',
 ];
 
+const windowLabels: Record<TraceWindow, string> = { '30d': '30D', '24h': '24H' };
+
+/** Switches the migration review between the 30-day sample and the latest trades. */
+export function WindowToggle({ value, onChange }: { value: TraceWindow; onChange: (window: TraceWindow) => void }) {
+  return (
+    <div className="window-toggle" role="group" aria-label="Migration window">
+      {traceWindows.map(id => (
+        <button type="button" key={id} aria-pressed={value === id} onClick={() => onChange(id)}
+          title={id === '30d' ? 'Trades sampled across the last 30 days, or since launch' : 'Latest trades from the main pool'}>
+          {windowLabels[id]}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+function windowCaption(trace: MigrationTrace) {
+  if (trace.window === '30d' && trace.sample) {
+    const days = Math.max(1, Math.round((trace.asOf - trace.sample.since) / 86_400_000));
+    return days < 30 ? `Since launch · ${days}D` : 'Last 30 days';
+  }
+  return `Latest trades · ${flowTime.format(trace.asOf)} UTC`;
+}
+
 export function Timeline({
   token,
   onToken,
   trace,
+  window,
+  onWindow,
 }: {
   token: Token;
   onToken: (token: Token, keyboard: boolean) => void;
   trace: MigrationTrace;
+  window: TraceWindow;
+  onWindow: (window: TraceWindow) => void;
 }) {
   const [filter, setFilter] = useState<FlowFilter>('all');
   const [fullscreen, setFullscreen] = useState(false);
@@ -71,13 +99,18 @@ export function Timeline({
       <MigrationMap
         token={token}
         asOf={trace.asOf}
+        historyHours={trace.historyHours}
+        range={trace.window === '30d'}
         data={data}
         filter={filter}
         fullscreen={fullscreen}
         onToken={onToken}
         controls={
           <>
-            <div className="history-controls snapshot-controls"><span className="technical-label" title={trace.pool ? `Main pool: ${trace.pool.name}` : undefined}>Latest trades · {flowTime.format(trace.asOf)} UTC</span></div>
+            <div className="history-controls snapshot-controls">
+              <WindowToggle value={window} onChange={onWindow} />
+              <span className="technical-label" title={trace.pool ? `Source: ${trace.pool.name} · updated ${flowTime.format(trace.asOf)} UTC` : undefined}>{windowCaption(trace)}</span>
+            </div>
             <div
               className="flow-filters"
               role="group"

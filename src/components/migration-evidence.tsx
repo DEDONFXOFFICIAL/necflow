@@ -11,9 +11,9 @@ import { WorkspaceLink } from './workspace-link';
 
 export type EvidenceLoad<T> = { data?: T; error?: string; loading: boolean; retry: () => void };
 
-export function EvidenceState({ loading, reason, retry }: { loading?: boolean; reason?: string; retry?: () => void }) {
+export function EvidenceState({ loading, loadingText, reason, retry }: { loading?: boolean; loadingText?: string; reason?: string; retry?: () => void }) {
   return <div className="research-note" role="status">
-    {loading ? 'Loading evidence…' : reason ?? 'No matching records were returned.'}
+    {loading ? loadingText ?? 'Loading evidence…' : reason ?? 'No matching records were returned.'}
     {!loading && retry && <button className="subtle-button" type="button" onClick={retry}>Try again</button>}
   </div>;
 }
@@ -23,6 +23,10 @@ export function Coverage({ trace, side }: { trace: MigrationTrace; side: 'buy' |
 }
 
 export function SampleWindow({ trace }: { trace: MigrationTrace }) {
+  if (trace.window === '30d' && trace.sample) return <p className="research-note">
+    Trades of at least {money.format(trace.sample.minUsd)} across all Solana pools, sampled in {trace.sample.slices} equal slices
+    from {flowTime.format(trace.sample.since)} to {flowTime.format(trace.asOf)} UTC. Wallets are picked from every slice, newest first.
+    {trace.span && ` Sampled trades span ${flowTime.format(trace.span.first)} to ${flowTime.format(trace.span.last)} UTC.`}</p>;
   return <p className="research-note">Up to {traceTradeLimit} recent trades from this pool within the past {trace.windowHours} hours.
     {trace.span && ` This sample spans ${flowTime.format(trace.span.first)} to ${flowTime.format(trace.span.last)} UTC.`}</p>;
 }

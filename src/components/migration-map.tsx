@@ -12,7 +12,6 @@ import {
   type ReactNode,
 } from 'react';
 import { getMediaQuery } from '../lib/browser-media';
-import { traceHistoryHours } from '../lib/trace-types';
 import {
   evidenceName,
   flowTime,
@@ -36,12 +35,12 @@ import { GroupGlyph, PathwayDetails } from './pathway-details';
 import { hasTokenLogo, TokenIcon, type Token } from './tokens';
 
 export type FlowFilter = 'all' | Evidence;
-// Wallet activity is checked for a few hours around each reviewed trade, not days.
-const columnLabels = [
-  ['Funding', `≤${traceHistoryHours}h before`],
-  ['Pool trades', 'latest sample'],
+// Wallet activity is checked for a set number of hours around each reviewed trade.
+const mapColumns = (historyHours: number, range: boolean) => [
+  ['Funding', `≤${historyHours}h before`],
+  [range ? 'Trades' : 'Pool trades', range ? '30-day sample' : 'latest sample'],
   ['Payout', 'after the sale'],
-  ['Next buy', `≤${traceHistoryHours}h after`],
+  ['Next buy', `≤${historyHours}h after`],
 ] as const;
 type Tip = {
   lines: Flow[];
@@ -72,6 +71,8 @@ function MapGlyph({ node }: { node: Node }) {
 export function MigrationMap({
   token,
   asOf,
+  historyHours,
+  range,
   data,
   filter,
   fullscreen,
@@ -81,6 +82,8 @@ export function MigrationMap({
 }: {
   token: Token;
   asOf: number;
+  historyHours: number;
+  range: boolean;
   data: Migration;
   filter: FlowFilter;
   fullscreen: boolean;
@@ -89,6 +92,7 @@ export function MigrationMap({
   actions: ReactNode;
 }) {
   const { nodes, links } = useMemo(() => projectMigration(data), [data]);
+  const columnLabels = mapColumns(historyHours, range);
   const scroller = useRef<HTMLDivElement>(null);
   const wrapper = useRef<HTMLDivElement>(null);
   const categoryTrigger = useRef<HTMLButtonElement>(null);
