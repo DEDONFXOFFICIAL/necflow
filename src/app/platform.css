@@ -623,9 +623,6 @@
   .landing-copy > .live-search { animation-delay: 240ms; }
   .landing-copy > .landing-mint-hint { animation-delay: 290ms; }
   .landing-copy > .landing-discovery { animation-delay: 340ms; }
-  .landing-flow-shot[data-landing-reveal='entered'] img {
-    animation: landing-shot-in 820ms cubic-bezier(0.16, 1, 0.3, 1) backwards;
-  }
   .landing-section[data-landing-reveal='entered'] :is(.landing-step, .landing-preview) {
     animation: landing-rise 520ms cubic-bezier(0.16, 1, 0.3, 1) backwards;
   }
@@ -669,10 +666,6 @@
 @keyframes landing-rise {
   from { opacity: 0.68; transform: translateY(9px); }
   to { opacity: 1; transform: translateY(0); }
-}
-@keyframes landing-shot-in {
-  from { opacity: 0; transform: translateY(22px) scale(0.975); }
-  to { opacity: 1; transform: none; }
 }
 @keyframes landing-preview-route {
   from { transform: scaleX(0); }
@@ -2308,33 +2301,6 @@
   text-underline-offset: 2px;
 }
 
-.landing-flow-shot {
-  margin-block: clamp(18px, 4dvh, 40px);
-}
-.landing-flow-shot img {
-  display: block;
-  width: 100%;
-  max-width: 1100px;
-  height: auto;
-  margin-inline: auto;
-  border: 1px solid var(--line-strong);
-  border-radius: 18px;
-  box-shadow: var(--shadow);
-}
-.landing-flow-shot img.landing-shot-light,
-html[data-theme='light'] .landing-flow-shot img.landing-shot-dark {
-  display: none;
-}
-html[data-theme='light'] .landing-flow-shot img.landing-shot-light {
-  display: block;
-}
-.landing-flow-shot figcaption {
-  max-width: 70ch;
-  margin: 10px auto 0;
-  color: var(--muted);
-  font-size: 12px;
-  text-align: center;
-}
 .life-story {
   margin-top: 10px;
   color: var(--text);

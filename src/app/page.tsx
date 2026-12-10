@@ -1,4 +1,3 @@
-import Image from 'next/image';
 import Link from 'next/link';
 import { ArrowRight, ChevronDown } from 'lucide-react';
 import { Attribution, ThemeToggle, Wordmark } from '../components/brand';
@@ -61,29 +60,6 @@ export default function Home() {
           </div>
           <LandingFlow />
         </section>
-        <figure className="landing-flow-shot frame" data-landing-reveal="">
-          {/* One capture per theme; CSS shows the one matching the active theme. */}
-          <Image
-            className="landing-shot-dark"
-            src="/landing/migration-flow-dark.png"
-            alt="NecFlow Migration Timeline for PENGU over the last 30 days: buyers paid mostly with stablecoins, sellers were paid mostly in stablecoins and SOL, and their next buys went 73% into other tokens and 26.9% into SOL."
-            width={1414}
-            height={609}
-            sizes="(max-width: 1100px) 100vw, 1100px"
-          />
-          <Image
-            className="landing-shot-light"
-            src="/landing/migration-flow-light.png"
-            alt="NecFlow Migration Timeline for PENGU over the last 30 days: buyers paid mostly with stablecoins, sellers were paid mostly in stablecoins and SOL, and their next buys went 73% into other tokens and 26.9% into SOL."
-            width={1414}
-            height={609}
-            sizes="(max-width: 1100px) 100vw, 1100px"
-          />
-          <figcaption>
-            PENGU on December 10, 2026, across the last 30 days of CoinGecko trades. Each seller is followed up to 30 days
-            after the sale to their next buy, grouped into SOL, Stablecoins, Other tokens and Unresolved.
-          </figcaption>
-        </figure>
         <div className="landing-scroll-strip">
           <a
             className="landing-scroll-cue"
