@@ -1,7 +1,8 @@
 'use client';
 
-import { ArrowRight, Wallet as WalletIcon, X } from 'lucide-react';
+import { ArrowLeft, ArrowRight, QrCode, Smartphone, Wallet as WalletIcon, X } from 'lucide-react';
 import type { Wallet, WalletAccount } from '@wallet-standard/base';
+import QRCode from 'qrcode';
 import { useEffect, useId, useRef, useState } from 'react';
 import { isMint } from '../lib/market-types';
 import { decimalAmount, shareAmount, solanaMainnet, solMint, type SwapQuote, type WalletHolding } from '../lib/swap-types';
@@ -15,6 +16,11 @@ type Holdings = { rows: WalletHolding[]; partial: boolean };
 type Receipt = { signature?: string; failed?: boolean };
 export type TradeSide = 'buy' | 'sell';
 type PairSide = 'base' | 'counter';
+// Not connected: choose to connect a wallet here or scan into NecTrader. The swap only shows once a wallet is connected.
+type Stage = 'choose' | 'wallets' | 'qr' | 'swap';
+// The connected wallet stays connected for the rest of the visit, so the next Follow goes straight to the swap.
+let remembered: Session | null = null;
+const nectraderDownload = 'https://github.com/DEDONFXOFFICIAL/nectrader/releases';
 
 export type FollowTradeSheetProps = {
   source: FollowToken;
@@ -69,9 +75,10 @@ export function FollowTradeSheet({ source, destination, initialSide = 'sell', on
   const [side, setSide] = useState<TradeSide>(initialSide);
   const [pair, setPair] = useState({ base: source, counter: destination });
   const [picking, setPicking] = useState<PairSide>();
-  const [connecting, setConnecting] = useState(true);
   const wallets = useSolanaWallets();
-  const [session, setSession] = useState<Session | null>(null);
+  const [session, setSession] = useState<Session | null>(() => remembered);
+  const [stage, setStage] = useState<Stage>(() => remembered ? 'swap' : 'choose');
+  const [qr, setQr] = useState('');
   const [holdings, setHoldings] = useState<{ owner: string; data?: Holdings; error?: string }>();
   const [amount, setAmount] = useState('');
   const [mode, setMode] = useState<(typeof options)[number]['id']>('full');
@@ -95,6 +102,21 @@ export function FollowTradeSheet({ source, destination, initialSide = 'sell', on
   const walletData = holdings?.owner === owner ? holdings : undefined;
   const otherMint = picking === paySide ? output : input;
   const available = walletData?.data?.rows.filter(({ mint }) => mint !== otherMint) ?? [];
+  // Opens NecTrader on the token being left (if it is a token) and follows into the token being bought.
+  const appLink = (() => {
+    const params = new URLSearchParams();
+    if (payToken.kind === 'tokens' && isMint(input)) params.set('from', input);
+    if (isMint(output)) params.set('to', output);
+    return (typeof window === 'undefined' ? 'https://necflow.vercel.app' : window.location.origin) + '/follow?' + params;
+  })();
+
+  useEffect(() => {
+    if (stage !== 'qr') return;
+    let live = true;
+    void QRCode.toDataURL(appLink, { margin: 1, width: 440, color: { dark: '#111111', light: '#ffffff' } })
+      .then(url => { if (live) setQr(url); }).catch(() => { if (live) setError('The QR code could not be drawn.'); });
+    return () => { live = false; };
+  }, [stage, appLink]);
 
   useEffect(() => {
     const panel = dialog.current;
@@ -113,7 +135,9 @@ export function FollowTradeSheet({ source, destination, initialSide = 'sell', on
       const account = mainnetAccount(accounts);
       const next = account ? { wallet, account } : null;
       current.current = next;
+      remembered = next;
       setSession(next);
+      if (!next) setStage('choose');
       setQuote(undefined);
     });
   }, [session?.wallet]);
@@ -161,8 +185,9 @@ export function FollowTradeSheet({ source, destination, initialSide = 'sell', on
       const account = mainnetAccount(result.accounts);
       if (!account) throw new Error('Choose a Solana mainnet account that can approve swaps.');
       current.current = { wallet, account };
+      remembered = current.current;
       setSession(current.current);
-      setConnecting(false);
+      setStage('swap');
       setQuote(undefined);
     } catch (failure) {
       setError(failure instanceof Error ? failure.message : 'The wallet did not connect.');
@@ -247,6 +272,29 @@ export function FollowTradeSheet({ source, destination, initialSide = 'sell', on
           <X size={17} aria-hidden="true" />
         </button>
       </header>
+      {stage !== 'swap' && <button className="subtle-button follow-back" type="button" hidden={stage === 'choose'} disabled={Boolean(busy)}
+        onClick={() => { setStage('choose'); setError(''); }}><ArrowLeft size={15} aria-hidden="true" /> Back</button>}
+      {stage === 'choose' && <div className="follow-choice">
+        <button type="button" className="follow-choice-option" onClick={() => setStage('wallets')}>
+          <WalletIcon size={22} aria-hidden="true" />
+          <span><strong>Connect wallet</strong><small>Follow here with your Solana wallet</small></span>
+        </button>
+        <button type="button" className="follow-choice-option" onClick={() => setStage('qr')}>
+          <QrCode size={22} aria-hidden="true" />
+          <span><strong>Scan with NecTrader</strong><small>Follow from the NecTrader app</small></span>
+        </button>
+      </div>}
+      {stage === 'wallets' && <WalletChooser wallets={wallets} busy={Boolean(busy)} onConnect={(wallet) => void connect(wallet)} />}
+      {stage === 'qr' && <div className="follow-qr">
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        {qr ? <img src={qr} alt={`QR code to follow into ${receiveToken.symbol} in NecTrader`} width={220} height={220} /> : <span className="follow-qr-blank" aria-hidden="true" />}
+        <p>Scan with your phone camera to open NecTrader and follow into {receiveToken.symbol}.</p>
+        <div className="follow-wallet-tools">
+          <a className="subtle-button" href={appLink}><Smartphone size={15} aria-hidden="true" /> Open on this phone</a>
+          <a className="text-link" href={nectraderDownload} target="_blank" rel="noreferrer">Get NecTrader for Android</a>
+        </div>
+      </div>}
+      {stage === 'swap' && <>
       <div className="flow-filters follow-direction" role="group" aria-label="Follow or exit">
         {(['buy', 'sell'] as const).map(direction => (
           <button key={direction} type="button" disabled={Boolean(busy)} aria-pressed={side === direction}
@@ -260,23 +308,18 @@ export function FollowTradeSheet({ source, destination, initialSide = 'sell', on
         ))}
       </div>
       <div className="follow-wallet-tools">
-        {owner ? (
+        {owner && (
           <>
             <span className="signal-pill wallet-connected">
               {/* eslint-disable-next-line @next/next/no-img-element */}
               {session?.wallet.icon ? <img src={session.wallet.icon} alt="" width={16} height={16} /> : <WalletIcon size={14} aria-hidden="true" />}
               {session?.wallet.name} · {mintLabel(owner)}</span>
             <button className="subtle-button" type="button" disabled={Boolean(busy)} onClick={() => {
-              current.current = null; setSession(null); setQuote(undefined); setHoldings(undefined);
+              current.current = null; remembered = null; setSession(null); setQuote(undefined); setHoldings(undefined); setStage('choose');
             }}>Disconnect</button>
           </>
-        ) : (
-          <button className="subtle-button" type="button" disabled={Boolean(busy)} aria-expanded={connecting} onClick={() => setConnecting(value => !value)}>
-            <WalletIcon size={15} aria-hidden="true" /> Connect wallet
-          </button>
         )}
       </div>
-      {connecting && !owner && <WalletChooser wallets={wallets} busy={Boolean(busy)} onConnect={(wallet) => void connect(wallet)} />}
       <div className="follow-sheet-pair">
         <div>
           <span>You pay</span>
@@ -369,11 +412,6 @@ export function FollowTradeSheet({ source, destination, initialSide = 'sell', on
             <button className="subtle-button" type="button" disabled={!effective || Number(effective) <= 0 || Boolean(busy)} onClick={() => void getQuote()}>
               {busy === 'quote' ? 'Getting quote…' : quote ? 'Refresh quote' : 'Get quote'}
             </button>
-            {quote && !quote.transaction && !owner && (
-              <button className="follow-primary" type="button" onClick={() => setConnecting(true)}>
-                <WalletIcon size={15} aria-hidden="true" /> Connect wallet to {side === 'buy' ? 'follow' : 'exit'}
-              </button>
-            )}
             {quote?.transaction && (
               <button className="follow-primary" type="button" disabled={Boolean(busy)} onClick={() => void signSwap()}>
                 {busy === 'sign' ? 'Approve in your wallet…' : busy === 'submit' ? 'Submitting swap…'
@@ -383,6 +421,7 @@ export function FollowTradeSheet({ source, destination, initialSide = 'sell', on
           </div>
         </>
       )}
+      </>}
       {error && <p className="research-note" role="alert">{error}</p>}
       {receipt?.signature && <a className="text-link" href={'https://solscan.io/tx/' + receipt.signature} target="_blank" rel="noreferrer">{receipt.failed ? 'View failed transaction' : 'View confirmed swap'}</a>}
     </dialog>
