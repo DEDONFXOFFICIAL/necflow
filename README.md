@@ -2,7 +2,7 @@
 
 **Capital migration intelligence for Solana tokens.**
 
-When a community leaves a Solana token, where do they go next? NecFlow answers that from the token's last 30 days of on-chain trades, or every day since launch for younger tokens. It samples trades from every Solana pool through the CoinGecko API, follows each reviewed seller's payout to the next asset they buy, and groups the result into four buckets: **SOL, Stablecoins, Other tokens, and Unresolved**. Every result states how much of the sampled volume it covers.
+When a token dies, where does its community go next? NecFlow answers that from the token's last 30 days of on-chain trades, or every day since launch for younger tokens. It samples trades from every Solana pool through the CoinGecko API, follows each reviewed seller's payout to the next asset they buy, and groups the result into four buckets: **SOL, Stablecoins, Other tokens, and Unresolved**. Every result states how much of the sampled volume it covers.
 
 **Live app:** [necflow.vercel.app](https://necflow.vercel.app/)
 

@@ -32,13 +32,16 @@ export default function Home() {
             <p className="landing-kicker">
               <span>Solana</span> Community Migration Intelligence
             </p>
-            <h1 id="landing-title" className="landing-title-question">
-              When a community leaves a Solana token, <em>where do they go next?</em>
+            <h1 id="landing-title">
+              Tokens die.
+              <br />
+              <em>Communities move.</em>
             </h1>
+            <p className="landing-question">
+              When a token dies, where does its community go next?
+            </p>
             <p className="landing-description">
-              NecFlow follows the holders who sell a token to the next community
-              they join, using CoinGecko’s on-chain trades and wallet activity.
-              Every result shows how many people and how much of the sample it covers.
+              Follow sellers to the next Solana token they buy, live from CoinGecko on-chain data.
             </p>
             <TokenSearch
               prominent

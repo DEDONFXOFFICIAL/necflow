@@ -12,7 +12,7 @@ import './platform.css';
 export const metadata: Metadata = {
   title: 'NecFlow · Community Migration Intelligence',
   description:
-    'When a community leaves a Solana token, see where they go next. A community migration intelligence workspace for Solana.',
+    'When a token dies, where does its community go next? Follow sellers to the next Solana token they buy.',
   icons: { icon: '/necflow-icon.png' },
 };
 
