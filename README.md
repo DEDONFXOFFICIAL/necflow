@@ -26,7 +26,7 @@ The research views work without connecting a wallet. They publish aggregate find
 
 | Migration Timeline | Migration Radar | Graveyard |
 | --- | --- | --- |
-| ![Migration Timeline for PENGU](docs/screenshots/migration-timeline.png) | ![Migration Radar](docs/screenshots/migration-radar.png) | ![Graveyard ledger](docs/screenshots/graveyard.png) |
+| ![30-day Migration Timeline for PENGU](docs/screenshots/migration-timeline.png) | ![Migration Radar](docs/screenshots/migration-radar.png) | ![Graveyard ledger](docs/screenshots/graveyard.png) |
 
 ## How CoinGecko API is used
 
