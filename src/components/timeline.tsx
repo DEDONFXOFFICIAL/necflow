@@ -8,11 +8,11 @@ import {
 } from 'lucide-react';
 import { useId, useRef, useState } from 'react';
 import { sampleDays, sampleLabel, traceRangeDays, traceWindows, type MigrationTrace, type TraceWindow } from '../lib/trace-types';
-import { flowTime, projectTrace } from './migration-data';
+import { flowTime, projectCommunity, projectTrace } from './migration-data';
 import { Coverage, SampleWindow } from './migration-evidence';
 import { HeatStrip, MigrationStats } from './migration-heat';
 import { MigrationMap, type FlowFilter } from './migration-map';
-import { StoryCard } from './migration-story-view';
+import { CommunityRead, StoryCard } from './migration-story-view';
 import { stages } from './migration-projection';
 import type { Token } from './tokens';
 
@@ -83,7 +83,9 @@ export function Timeline({
     fullscreenButton.current?.focus({ preventScroll: true });
   }
 
-  const data = projectTrace(token, trace);
+  // Community shows the same trace by people: every reviewed trader counts once.
+  const people = filter === 'community';
+  const data = people ? projectCommunity(token, trace) : projectTrace(token, trace);
   const pricedBuys = trace.laterBuys.filter(row => row.observedUsd !== null).length;
 
   return (
@@ -103,7 +105,8 @@ export function Timeline({
         historyHours={trace.historyHours}
         sample={sampleLabel(trace)}
         data={data}
-        filter={filter}
+        filter={people ? 'all' : filter}
+        unit={people ? 'wallets' : 'usd'}
         fullscreen={fullscreen}
         onToken={onToken}
         controls={
@@ -200,7 +203,7 @@ export function Timeline({
           <i /> Reviewed flow
         </span>
         <span>
-          <i /> Priced later buys
+          <i /> {people ? 'Next buys, one per wallet' : 'Priced later buys'}
         </span>
         <span>
           <i /> Unresolved destination
@@ -218,6 +221,7 @@ export function Timeline({
         </span>
       </div>
 
+      {people && <CommunityRead trace={trace} symbol={token.symbol} />}
       <HeatStrip trace={trace} />
       <MigrationStats trace={trace} />
       <StoryCard trace={trace} symbol={token.symbol} onDeep={onDeep} />

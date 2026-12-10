@@ -10,9 +10,9 @@ import '../agent/agent.css';
 import './platform.css';
 
 export const metadata: Metadata = {
-  title: 'NecFlow · Capital Migration Intelligence',
+  title: 'NecFlow · Community Migration Intelligence',
   description:
-    'Follow what happens after a token is sold. A capital migration intelligence workspace for Solana.',
+    'When a community leaves a Solana token, see where they go next. A community migration intelligence workspace for Solana.',
   icons: { icon: '/necflow-icon.png' },
 };
 

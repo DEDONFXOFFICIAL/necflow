@@ -15,15 +15,16 @@ import {
 } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import {
+  amountLabel,
   count,
   evidenceName,
   flowTime,
-  money,
   percent,
   roundedShares,
   type Asset,
   type Evidence,
   type Group,
+  type Unit,
 } from './migration-data';
 import { stages, type Node } from './migration-projection';
 import { nativeSol, TokenIcon, type Token } from './tokens';
@@ -48,11 +49,13 @@ export function GroupGlyph({ group }: { group: Group }) {
 
 export function PathwayDetails({
   node,
+  unit = 'usd',
   date,
   onDismiss,
   onToken,
 }: {
   node: Node;
+  unit?: Unit;
   date: number;
   onDismiss: () => void;
   onToken: (token: Token, keyboard: boolean) => void;
@@ -141,7 +144,7 @@ export function PathwayDetails({
         </button>
       </div>
       <p className="pathway-scope">
-        {node.label} holds {percent.format(node.share)} of the reviewed value at this stage. Each row shows its share of the group and of all reviewed value.
+        {node.label} holds {percent.format(node.share)} of the reviewed {unit === 'wallets' ? 'traders' : 'value'} at this stage. Each row shows its share of the group and of all reviewed {unit === 'wallets' ? 'traders' : 'value'}.
       </p>
       {entries.size > perPage && (
         <label className="catalog-search pathway-search">
@@ -177,7 +180,7 @@ export function PathwayDetails({
                 <small>{evidenceName[evidence]}</small>
               </span>
               <span className="pathway-values" title={`${time} UTC`}>
-                <strong>{money.format(amount)}</strong>
+                <strong>{amountLabel(amount, unit)}</strong>
                 <small>
                   {percent.format(displayed.get(`${asset.id}:${evidence}`) ?? 0)} of group
                   {node.stage !== 1 && <> · {percent.format((displayed.get(`${asset.id}:${evidence}`) ?? 0) * node.share)} of reviewed</>}
@@ -191,7 +194,7 @@ export function PathwayDetails({
               {asset.token ? (
                 <button
                   type="button"
-                  aria-label={`Refocus on ${asset.token.symbol}, ${evidenceName[evidence]}, ${money.format(amount)}`}
+                  aria-label={`Refocus on ${asset.token.symbol}, ${evidenceName[evidence]}, ${amountLabel(amount, unit)}`}
                   onClick={(event) => onToken(asset.token!, event.detail === 0)}
                 >
                   {content}

@@ -865,6 +865,30 @@ html[data-theme='light'] {
   color: var(--muted);
   font-size: 12px;
 }
+.community-stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 8px;
+  margin: 4px 0 2px;
+}
+.community-stats div {
+  display: grid;
+  gap: 2px;
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+.community-stats dt {
+  color: var(--muted);
+  font-size: 11.5px;
+  line-height: 1.3;
+}
+.community-stats dd {
+  margin: 0;
+  color: var(--text);
+  font: 650 18px/1.2 var(--display);
+  font-variant-numeric: tabular-nums;
+}
 .verdict-pill {
   padding: 3px 9px;
   border: 1px solid var(--line-strong);

@@ -38,6 +38,47 @@ export function projectTrace(token: Token, data: MigrationTrace): Migration {
   return { focal, origins, destinations, nextWave, inflow: totalAmount(origins) };
 }
 
+/** What the map's amounts count: dollars, or people (each reviewed trader once). */
+export type Unit = 'usd' | 'wallets';
+export const amountLabel = (amount: number, unit: Unit) => {
+  if (unit === 'usd') return money.format(amount);
+  const count = Math.max(amount > 0 ? 1 : 0, Math.round(amount));
+  return `${count} ${count === 1 ? 'wallet' : 'wallets'}`;
+};
+
+/** Counts people, not dollars: each reviewed trader weighs one, split across their routes by value. */
+export function peopleWeights(routes: TraceRoute[]) {
+  const totals = new Map<number, number>();
+  for (const row of routes) if (row.party !== undefined) totals.set(row.party, (totals.get(row.party) ?? 0) + row.usd);
+  return routes.map(row => {
+    const total = row.party === undefined ? 0 : totals.get(row.party) ?? 0;
+    return total > 0 ? row.usd / total : 1;
+  });
+}
+
+/** The same trace weighted by people: every reviewed buyer and seller counts once, and every next buy is one wallet. */
+export function projectCommunity(token: Token, data: MigrationTrace): Migration {
+  const focal = { id: token.id, label: token.symbol, group: token.kind, token };
+  const asset = (item: TraceAsset): Asset => ({ ...item, group: flowBucket(item.group), source: item.group, token: destinationToken(item) });
+  const flows = (routes: TraceRoute[], before: boolean) => {
+    const weight = peopleWeights(routes);
+    return routes.map((row, index): Flow => {
+      const endpoint = asset(row.asset);
+      return { from: before ? endpoint : focal, to: before ? focal : endpoint,
+        evidence: ['bridges', 'exchanges', 'wallets', 'wraps'].includes(routeGroup(row)) ? 'transfer' : 'capital',
+        amount: weight[index], hour: (row.at - data.asOf) / 3_600_000 };
+    });
+  };
+  const origins = flows(data.origins, true);
+  const destinations = flows(data.destinations, false);
+  const nextWave = data.laterBuys.flatMap((row): Flow[] => {
+    const from = asset(row.paidWith);
+    return destinations.some(item => item.to.group === from.group)
+      ? [{ from, to: asset(row.asset), evidence: 'community', amount: 1, hour: (row.at - data.asOf) / 3_600_000 }] : [];
+  });
+  return { focal, origins, destinations, nextWave, inflow: totalAmount(origins) };
+}
+
 export function routeGroup(route: TraceRoute): Group {
   return route.via === 'swap' ? 'swaps' : route.asset.group;
 }

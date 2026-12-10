@@ -13,14 +13,15 @@ import {
 } from 'react';
 import { getMediaQuery } from '../lib/browser-media';
 import {
+  amountLabel,
   evidenceName,
   flowTime,
-  money,
   percent,
   totalAmount,
   type Evidence,
   type Flow,
   type Migration,
+  type Unit,
 } from './migration-data';
 import {
   columns,
@@ -76,6 +77,7 @@ export function MigrationMap({
   sample,
   data,
   filter,
+  unit = 'usd',
   fullscreen,
   onToken,
   controls,
@@ -87,6 +89,7 @@ export function MigrationMap({
   sample: string | null;
   data: Migration;
   filter: FlowFilter;
+  unit?: Unit;
   fullscreen: boolean;
   onToken: (token: Token, keyboard: boolean) => void;
   controls: ReactNode;
@@ -514,7 +517,7 @@ export function MigrationMap({
                           d={svgPath}
                           role="button"
                           tabIndex={0}
-                          aria-label={`${title}, ${evidenceName[evidence]}, ${money.format(amount)}, ${percent.format(share)}`}
+                          aria-label={`${title}, ${evidenceName[evidence]}, ${amountLabel(amount, unit)}, ${percent.format(share)}`}
                           onPointerEnter={(event) => {
                             if (event.pointerType === 'mouse')
                               show(
@@ -640,6 +643,7 @@ export function MigrationMap({
           <PathwayDetails
             key={expanded.id}
             node={expanded}
+            unit={unit}
             date={date}
             onDismiss={closeCategory}
             onToken={refocus}
@@ -653,7 +657,7 @@ export function MigrationMap({
           >
             <strong>{tip.title}</strong>
             <div className="map-tooltip-values">
-              <span>{money.format(tipAmount)}</span>
+              <span>{amountLabel(tipAmount, unit)}</span>
               <span>
                 {percent.format(tip.share)} of this stage
               </span>
@@ -668,7 +672,9 @@ export function MigrationMap({
             {tip.lines.some(({ from, to }) => from.group === 'wallets' || to.group === 'wallets') && (
               <small>A transfer to or from another address was linked.</small>
             )}
-            {tip.lines[0].evidence === 'community' && (
+            {unit === 'wallets' ? (
+              <small>Each reviewed trader counts once, whatever the size of their trade.</small>
+            ) : tip.lines[0].evidence === 'community' && (
               <small>
                 Same-wallet later purchase. USD is the observed value of that later trade.
               </small>

@@ -1,6 +1,6 @@
-import type { MigrationTrace } from '../lib/trace-types';
+import { flowBucket, type MigrationTrace } from '../lib/trace-types';
 import { money } from './migration-data';
-import { migrationStory, verdictLabels, type Verdict } from './migration-story';
+import { crowd, migrationStory, verdictLabels, type Verdict } from './migration-story';
 
 const day = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' });
 const compact = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', notation: 'compact', maximumFractionDigits: 1 });
@@ -26,6 +26,37 @@ export function StoryCard({ trace, symbol, onDeep }: { trace: MigrationTrace; sy
           Review more wallets (50 buyers and 50 sellers)
         </button>
       )}
+    </section>
+  );
+}
+
+/** The community view of the map: where the people came from and where they went, counted once each. */
+export function CommunityRead({ trace, symbol }: { trace: MigrationTrace; symbol: string }) {
+  const story = migrationStory(trace, symbol);
+  const people = crowd(trace);
+  const joined = trace.laterBuys.filter(row => flowBucket(row.asset.group) === 'tokens').length;
+  const parked = trace.laterBuys.length - joined;
+  const follow = trace.followUp;
+  const waiting = follow ? Math.max(0, follow.sellers - follow.bought) : 0;
+  const stats = [
+    people && { label: 'Buys in the sample (arriving)', value: people.buyers },
+    people && { label: 'Sells in the sample (leaving)', value: people.sellers },
+    { label: 'Sellers who joined other tokens', value: joined },
+    { label: 'Sellers who parked in SOL or stablecoins', value: parked },
+    follow && { label: 'Sellers still holding the payout', value: waiting },
+  ].filter(Boolean) as { label: string; value: number }[];
+  return (
+    <section className="story-card community-read" aria-label="Community view in plain English">
+      <div className="story-heading">
+        <h3>The community view</h3>
+        <VerdictPill verdict={story.verdict} />
+      </div>
+      <p className="story-headline">{story.headline}</p>
+      <dl className="community-stats">
+        {stats.map(row => <div key={row.label}><dt>{row.label}</dt><dd>{row.value}</dd></div>)}
+      </dl>
+      {[story.parts.inflow, story.parts.payout, story.parts.next].filter(Boolean).map(line => <p key={line}>{line}</p>)}
+      <p className="story-basis">On this view every reviewed trader counts once, so a small holder weighs the same as a whale. Switch to Capital to weigh by dollars.</p>
     </section>
   );
 }

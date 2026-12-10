@@ -430,7 +430,9 @@ async function buildTrace(mint: string, window: TraceWindow, depth: TraceDepth =
       coverage.matched++;
       coverage.matchedUsd += trade.usd;
       // A token never funds itself: a source equal to the focal token falls back to the payment asset.
-      const routes = buy && trade.fromMint ? outcome.routes.map(row => row.asset.mint === mint ? { ...row, asset: paymentAsset(trade.fromMint!) } : row) : outcome.routes;
+      const routes = (buy && trade.fromMint ? outcome.routes.map(row => row.asset.mint === mint ? { ...row, asset: paymentAsset(trade.fromMint!) } : row) : outcome.routes)
+        // An anonymous index lets the page count each reviewed trader once, however their trade split.
+        .map(row => ({ ...row, party: index }));
       (buy ? result.origins : result.destinations).push(...routes);
       later.push(...(outcome.later ?? []));
       if (!buy && outcome.providers?.length) reviewedSells.push({ usd: trade.usd, routes: outcome.routes, later: outcome.later ?? [] });

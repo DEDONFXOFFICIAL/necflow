@@ -1,5 +1,5 @@
-import { bucketLabels, flowBucket, sampleDays, traceRangeDays, type FlowBucket, type MigrationTrace, type TraceRoute } from '../lib/trace-types';
-import { percent } from './migration-data';
+import { bucketLabels, flowBucket, sampleDays, traceRangeDays, type FlowBucket, type MigrationTrace, type TraceAsset, type TraceRoute } from '../lib/trace-types';
+import { peopleWeights, percent } from './migration-data';
 
 // Plain-English reading of a migration trace. Every sentence comes from rules over the
 // trace's own numbers, so it never states more than the sample shows.
@@ -38,25 +38,52 @@ function buckets(routes: TraceRoute[]) {
 }
 
 const bucketName = (bucket: FlowBucket) => bucket === 'tokens' ? 'other tokens' : bucket === 'unresolved' ? 'untraced sources' : bucketLabels[bucket].replace('Stablecoins', 'stablecoins');
+const plural = (count: number, one: string, many = one + 's') => `${count} ${count === 1 ? one : many}`;
+
+function people(routes: TraceRoute[]) {
+  const weights = peopleWeights(routes);
+  const sums = new Map<FlowBucket, number>();
+  const tokens = new Map<string, number>();
+  routes.forEach((row, index) => {
+    const bucket = flowBucket(row.asset.group);
+    sums.set(bucket, (sums.get(bucket) ?? 0) + weights[index]);
+    if (bucket === 'tokens') tokens.set(row.asset.label, (tokens.get(row.asset.label) ?? 0) + weights[index]);
+  });
+  const total = Math.round(weights.reduce((sum, weight) => sum + weight, 0));
+  const ranked = [...sums.entries()].map(([bucket, count]) => ({ bucket, count: Math.max(1, Math.round(count)) }))
+    .sort((a, b) => b.count - a.count);
+  const named = [...tokens.entries()].sort((a, b) => b[1] - a[1]).slice(0, 3).map(([label, count]) => ({ label, count: Math.max(1, Math.round(count)) }));
+  return { total, ranked, named };
+}
+
+/** Large buys and sells in the sample: the crowd arriving and leaving. */
+export function crowd(trace: MigrationTrace) {
+  const slices = trace.trend ?? [];
+  const buyers = slices.length ? slices.reduce((sum, row) => sum + row.buys, 0) : trace.buys.trades;
+  const sellers = slices.length ? slices.reduce((sum, row) => sum + row.sells, 0) : trace.sells.trades;
+  return buyers + sellers > 0 ? { buyers, sellers } : null;
+}
 
 function inflow(trace: MigrationTrace, symbol: string, window: string) {
-  const { ranked, named } = buckets(trace.origins);
-  const known = ranked.filter(row => row.bucket !== 'unresolved');
+  const crowdIn = people(trace.origins);
+  const money = buckets(trace.origins);
+  const known = crowdIn.ranked.filter(row => row.bucket !== 'unresolved');
   if (!known.length) return null;
   const [lead, next] = known;
-  let text = `Most money coming into ${symbol} ${window} came from ${bucketName(lead.bucket)} (${pct(lead.share)})`;
-  text += next ? `, then ${bucketName(next.bucket)} (${pct(next.share)}).` : '.';
-  if (named.length) text += ` Some buyers came from other tokens first: ${list.format(named.map(row => `${row.label} (${pct(row.share)})`))}.`;
-  const untraced = ranked.find(row => row.bucket === 'unresolved')?.share ?? 0;
-  if (untraced >= 0.15) text += ` The source of ${pct(untraced)} could not be traced.`;
+  const value = money.ranked.find(row => row.bucket === lead.bucket)?.share;
+  let text = `Most new holders ${window} arrived with ${bucketName(lead.bucket)}: ${lead.count} of the ${plural(crowdIn.total, 'buyer')} we reviewed${value ? ` (${pct(value)} of the money)` : ''}`;
+  text += next ? `, then ${bucketName(next.bucket)} (${next.count}).` : '.';
+  if (crowdIn.named.length) text += ` Some came over from other communities first: ${list.format(crowdIn.named.map(row => `${row.label} (${row.count})`))}.`;
+  const untraced = crowdIn.ranked.find(row => row.bucket === 'unresolved')?.count ?? 0;
+  if (untraced && untraced / Math.max(1, crowdIn.total) >= 0.15) text += ` Where ${plural(untraced, 'buyer')} came from could not be traced.`;
   return text;
 }
 
 function payout(trace: MigrationTrace) {
-  const { ranked } = buckets(trace.destinations);
-  const known = ranked.filter(row => row.bucket !== 'unresolved').slice(0, 2);
+  const crowdOut = people(trace.destinations);
+  const known = crowdOut.ranked.filter(row => row.bucket !== 'unresolved').slice(0, 2);
   if (!known.length) return null;
-  return `Sellers were paid mostly in ${list.format(known.map(row => `${bucketName(row.bucket)} (${pct(row.share)})`))}.`;
+  return `Sellers took their exit mostly in ${list.format(known.map(row => `${bucketName(row.bucket)} (${row.count} of ${crowdOut.total})`))}.`;
 }
 
 function nextMoves(trace: MigrationTrace) {
@@ -121,23 +148,45 @@ export function migrationVerdict(trace: MigrationTrace): Verdict {
 
 function headline(trace: MigrationTrace, symbol: string, verdict: Verdict) {
   const flow = netFlow(trace);
-  const rotated = [...new Set(trace.laterBuys.filter(row => flowBucket(row.asset.group) === 'tokens').map(row => row.asset.label))].slice(0, 2);
-  const into = rotated.length ? `, mainly into ${list.format(rotated)}` : '';
-  const sold = flow ? pct(share(flow.sell, flow.buy + flow.sell)) : '';
+  const people = crowd(trace);
+  const rotated = trace.laterBuys.filter(row => flowBucket(row.asset.group) === 'tokens');
+  const names = [...new Set(rotated.map(row => row.asset.label))].slice(0, 2);
+  const into = names.length ? `, mainly ${list.format(names)}` : '';
+  const moneyIn = flow ? pct(share(flow.buy, flow.buy + flow.sell)) : '';
+  const moneyOut = flow ? pct(share(flow.sell, flow.buy + flow.sell)) : '';
+  const counts = people ? `${plural(people.buyers, 'buy')} against ${plural(people.sellers, 'sell')}` : '';
+  const moreIn = people ? people.buyers >= people.sellers : true;
   switch (verdict) {
-    case 'accumulating': return `More money is coming into ${symbol} than leaving it. Buyers made up ${flow ? pct(share(flow.buy, flow.buy + flow.sell)) : 'most'} of the large trades.`;
+    case 'accumulating': return moreIn
+      ? `More holders are arriving in ${symbol} than leaving: ${counts}, bringing ${moneyIn} of the money.`
+      : `Fewer people are buying ${symbol} than selling (${counts}), but the buyers bring more money: ${moneyIn} of the value.`;
     case 'rotating': {
-      const lead = !flow || Math.abs(flow.net) < 0.1 ? `Buying and selling of ${symbol} are roughly balanced, but`
-        : flow.net > 0 ? `More money is coming into ${symbol} than leaving, but` : `More money is leaving ${symbol} than coming in, and`;
-      return `${lead} ${pct(trace.heat?.score ?? 0)} of the reviewed sell value moved into other tokens${into}.`;
+      const followed = trace.followUp?.sellers ?? trace.sells.matched;
+      const lead = !people || Math.abs(people.buyers - people.sellers) <= 0.1 * (people.buyers + people.sellers)
+        ? `About as many holders are arriving in ${symbol} as leaving, but`
+        : moreIn ? `More holders are arriving in ${symbol} than leaving, but` : `More holders are leaving ${symbol} than arriving, and`;
+      return `${lead} ${rotated.length} of the ${plural(followed, 'seller')} we followed joined other communities${into}.`;
     }
-    case 'exiting': return `More money is leaving ${symbol} than coming in (${sold} of large trades were sells). So far, the sellers we followed mostly stayed in SOL or stablecoins rather than buying a new coin.`;
-    case 'balanced': return `Money is moving into and out of ${symbol} at about the same rate.`;
-    default: return `There is not enough reviewed trading to read ${symbol}'s flows yet.`;
+    case 'exiting': return moreIn
+      ? `More people are buying ${symbol} than selling (${counts}), but the sellers move more money: ${moneyOut} of the value left.`
+      : `More holders are leaving ${symbol} than arriving: ${counts}. Most sellers we followed parked in SOL or stablecoins rather than joining a new community.`;
+    case 'balanced': return people
+      ? `About as many people are arriving in ${symbol} as leaving (${counts}), and the money is balanced too.`
+      : `Money is moving into and out of ${symbol} at about the same rate.`;
+    default: return `There is not enough reviewed trading to read ${symbol}'s community yet.`;
   }
 }
 
-export function migrationStory(trace: MigrationTrace, symbol: string): Story {
+/** Another token can share this one's ticker; name it in full so a reader never sees "BONK came from BONK". */
+function distinctNames(trace: MigrationTrace, symbol: string): MigrationTrace {
+  const ticker = symbol.toLowerCase();
+  const rename = <T extends { asset: TraceAsset }>(row: T): T =>
+    row.asset.label.toLowerCase() === ticker && row.asset.name ? { ...row, asset: { ...row.asset, label: row.asset.name } } : row;
+  return { ...trace, origins: trace.origins.map(rename), destinations: trace.destinations.map(rename), laterBuys: trace.laterBuys.map(rename) };
+}
+
+export function migrationStory(source: MigrationTrace, symbol: string): Story {
+  const trace = distinctNames(source, symbol);
   const window = windowPhrase(trace);
   const verdict = migrationVerdict(trace);
   const parts = { inflow: inflow(trace, symbol, window), payout: payout(trace), next: nextMoves(trace), trend: trendLine(trace) };

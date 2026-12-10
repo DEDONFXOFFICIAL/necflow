@@ -11,6 +11,8 @@ export type TraceRoute = {
   source: 'CoinGecko' | 'Helius';
   phase: TracePhase;
   via?: 'swap';
+  // Anonymous per-trade index: routes with the same party came from one reviewed trader.
+  party?: number;
 };
 export type LaterBuy = {
   asset: TraceAsset; paidWith: TraceAsset; payoutAsset?: TraceAsset; amount: number; observedUsd: number | null; at: number;

@@ -30,15 +30,15 @@ export default function Home() {
         <section className="landing-hero" aria-labelledby="landing-title">
           <div className="landing-copy">
             <p className="landing-kicker">
-              <span>Solana</span> Capital Migration Intelligence
+              <span>Solana</span> Community Migration Intelligence
             </p>
             <h1 id="landing-title" className="landing-title-question">
-              When capital leaves a Solana token, <em>where does it go next?</em>
+              When a community leaves a Solana token, <em>where do they go next?</em>
             </h1>
             <p className="landing-description">
-              NecFlow follows sellers from a token’s main pool to the next asset
-              they buy, using CoinGecko’s on-chain trades and wallet activity.
-              Every result shows how much of the sample it covers.
+              NecFlow follows the holders who sell a token to the next community
+              they join, using CoinGecko’s on-chain trades and wallet activity.
+              Every result shows how many people and how much of the sample it covers.
             </p>
             <TokenSearch
               prominent
@@ -58,7 +58,7 @@ export default function Home() {
           </div>
           <LandingFlow />
         </section>
-        <figure className="landing-flow-shot frame">
+        <figure className="landing-flow-shot frame" data-landing-reveal="">
           {/* One capture per theme; CSS shows the one matching the active theme. */}
           <Image
             className="landing-shot-dark"
