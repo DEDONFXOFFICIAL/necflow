@@ -54,8 +54,12 @@ export type PoolSwap = {
   volume: number | null;
 };
 
-export const historyRanges = [1, 7, 30, 90] as const;
+// 365 is the "Life" range: the longest history the configured plan returns
+// (all of it on paid plans, up to 365 days on Demo, up to 1,000 daily pool candles on-chain).
+export const lifeRange = 365;
+export const historyRanges = [1, 7, 30, 90, lifeRange] as const;
 export type HistoryRange = (typeof historyRanges)[number];
+export const rangeLabel = (days: HistoryRange) => days === lifeRange ? 'Life' : days === 1 ? '24H' : `${days}D`;
 
 export type HolderCoverage = {
   count: number | null;

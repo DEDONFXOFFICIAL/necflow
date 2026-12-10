@@ -1,3 +1,4 @@
+import Image from 'next/image';
 import Link from 'next/link';
 import { ArrowRight, ChevronDown } from 'lucide-react';
 import { Attribution, ThemeToggle, Wordmark } from '../components/brand';
@@ -29,19 +30,15 @@ export default function Home() {
         <section className="landing-hero" aria-labelledby="landing-title">
           <div className="landing-copy">
             <p className="landing-kicker">
-              <span>Solana</span> Capital Intelligence
+              <span>Solana</span> Capital Migration Intelligence
             </p>
-            <h1 id="landing-title">
-              Tokens die.
-              <br />
-              <em>Capital moves.</em>
+            <h1 id="landing-title" className="landing-title-question">
+              When capital leaves a Solana token, <em>where does it go next?</em>
             </h1>
-            <p className="landing-question">
-              When a token dies, where does its community go next?
-            </p>
             <p className="landing-description">
-              Explore Solana token markets, holder coverage, and on-chain pool
-              activity in NecFlow.
+              NecFlow follows sellers from a token’s main pool to the next asset
+              they buy, using CoinGecko’s on-chain trades and wallet activity.
+              Every result shows how much of the sample it covers.
             </p>
             <TokenSearch
               prominent
@@ -61,6 +58,19 @@ export default function Home() {
           </div>
           <LandingFlow />
         </section>
+        <figure className="landing-flow-shot frame">
+          <Image
+            src="/landing/migration-flow.png"
+            alt="NecFlow Migration Timeline for PENGU: buyers paid mostly with SOL, sellers received SOL, and their next buys split 60.9% into other tokens and 39.1% into stablecoins."
+            width={1697}
+            height={731}
+            sizes="(max-width: 1100px) 100vw, 1100px"
+          />
+          <figcaption>
+            PENGU on December 10, 2026, from the latest CoinGecko trades. Sellers’ SOL payouts are followed
+            to their next buy and grouped into SOL, Stablecoins, Other tokens and Unresolved.
+          </figcaption>
+        </figure>
         <div className="landing-scroll-strip">
           <a
             className="landing-scroll-cue"

@@ -46,10 +46,10 @@ export function Attribution({ showSource = true }: { showSource?: boolean }) {
   return (
     <footer className="product-footer">
       <a href="https://www.coingecko.com/en/api" target="_blank" rel="noreferrer">
-        CoinGecko <ArrowUpRight size={13} />
+        Data by CoinGecko API <ArrowUpRight size={13} />
       </a>
       <a href="https://www.geckoterminal.com" target="_blank" rel="noreferrer">
-        GeckoTerminal <ArrowUpRight size={13} />
+        On-chain data by GeckoTerminal <ArrowUpRight size={13} />
       </a>
       {showSource && (
         <a
@@ -57,9 +57,21 @@ export function Attribution({ showSource = true }: { showSource?: boolean }) {
           target="_blank"
           rel="noreferrer"
         >
-          Open source on GitHub <ArrowUpRight size={13} />
+          GitHub <ArrowUpRight size={13} />
         </a>
       )}
     </footer>
+  );
+}
+
+/** Source line shown under each data view, per the CoinGecko attribution guide. */
+export function DataCredit({ detail }: { detail: string }) {
+  return (
+    <p className="data-credit">
+      {detail} · Data by{' '}
+      <a href="https://www.coingecko.com/en/api" target="_blank" rel="noreferrer">CoinGecko API</a>
+      {' '}· On-chain data by{' '}
+      <a href="https://www.geckoterminal.com" target="_blank" rel="noreferrer">GeckoTerminal</a>
+    </p>
   );
 }

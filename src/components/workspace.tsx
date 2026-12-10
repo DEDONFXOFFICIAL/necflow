@@ -32,7 +32,7 @@ import {
   type TokenProfile,
 } from '../lib/market-types';
 import { AskNecFlow } from '../agent/ask-necflow';
-import { Attribution, ThemeToggle, Wordmark } from './brand';
+import { Attribution, DataCredit, ThemeToggle, Wordmark } from './brand';
 import { Graveyard, MigrationRadar, TokenExplorer } from './live-discovery';
 import { CommunityAnalysis, DataStatus, Overview } from './market-analysis';
 import { Coverage, EvidenceState, MigrationEvidence } from './migration-evidence';
@@ -46,16 +46,16 @@ import { scrollToWorkspaceStart, WorkspaceLink } from './workspace-link';
 
 const tokenViews = [
   {
-    id: 'migration-index',
-    label: 'Migration Index',
-    shortLabel: 'Index',
-    icon: Gauge,
-  },
-  {
     id: 'migration-timeline',
     label: 'Migration Timeline',
     shortLabel: 'Timeline',
     icon: Route,
+  },
+  {
+    id: 'migration-index',
+    label: 'Flow Pressure',
+    shortLabel: 'Pressure',
+    icon: Gauge,
   },
   {
     id: 'community-intelligence',
@@ -79,19 +79,29 @@ const discovery = [
     detail: 'Watch active pools and emerging on-chain trading venues.',
   },
   {
-    id: 'token-explorer',
-    label: 'Token Explorer',
-    icon: Compass,
-    detail: 'Search, rank and compare genuine Solana token markets.',
-  },
-  {
     id: 'graveyard',
     label: 'Graveyard',
     icon: TrendingDown,
     detail:
       'Explore Solana tokens that fell below $5,000 after peaking at $800,000 or more.',
   },
+  {
+    id: 'token-explorer',
+    label: 'Token Explorer',
+    icon: Compass,
+    detail: 'Find a Solana token market to trace. Each row opens its migration flow.',
+  },
 ] as const;
+
+const dataSources: Record<Section, string> = {
+  'migration-timeline': 'Main-pool trades, wallet trades and token metadata',
+  'migration-index': 'Main-pool trades and USD volume',
+  'community-intelligence': 'Wallet trades, top holders and holder counts',
+  overview: 'Prices, market caps, volume and token info',
+  'migration-radar': 'Trending Solana pools',
+  'token-explorer': 'Solana token markets',
+  graveyard: 'Market-cap history',
+};
 
 function TokenNavigation({
   section,
@@ -151,10 +161,10 @@ function Sidebar({
       <p className="technical-label sidebar-label">Research workspace</p>
       <nav className="workspace-nav" aria-label="Platform navigation">
         <WorkspaceLink
-          view="migration-index"
+          view="migration-timeline"
           token={token}
           aria-current={
-            section === 'migration-index'
+            section === 'migration-timeline'
               ? 'page'
               : tokenViews.some(({ id }) => id === section)
                 ? 'location'
@@ -445,7 +455,7 @@ function Workspace({
               <p>{currentDiscovery.detail}</p>
               <WorkspaceLink
                 className="discovery-return text-link"
-                view="migration-index"
+                view="migration-timeline"
                 token={tokenRef}
               >
                 <LayoutGrid size={15} aria-hidden="true" /> Token analysis
@@ -498,6 +508,7 @@ function Workspace({
             {section === 'token-explorer' && <TokenExplorer />}
             {section === 'migration-radar' && <MigrationRadar />}
             {section === 'graveyard' && <Graveyard />}
+            <DataCredit detail={dataSources[section]} />
           </div>
         </main>
         <Attribution />

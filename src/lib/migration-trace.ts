@@ -4,7 +4,7 @@ import { hasHeliusKey, heliusReason, heliusRpc, missingHelius, swapLegs, transfe
 import { isMint } from './market-types';
 import { solMint } from './swap-types';
 import { bridgeLabels, exchangeLabels, retained, traceAsset, unresolved, unwrapSol, walletTransfer, wrapSol } from './trace-labels';
-import { traceCacheSeconds, traceHistoryHours, traceWindowHours, type HolderSnapshot, type LaterBuy, type MigrationTrace, type SampleTrade, type TraceAsset, type TraceCoverage, type TraceRoute, type WalletPnlSignal } from './trace-types';
+import { migrationHeat, traceCacheSeconds, traceHistoryHours, traceWindowHours, type HolderSnapshot, type LaterBuy, type MigrationTrace, type ReviewedSell, type SampleTrade, type TraceAsset, type TraceCoverage, type TraceRoute, type WalletPnlSignal } from './trace-types';
 
 const hourMs = 3_600_000;
 const historyMs = traceHistoryHours * hourMs;
@@ -50,6 +50,7 @@ async function concurrent<T, R>(items: T[], run: (item: T) => Promise<R>) {
 }
 
 type WalletTrade = SampleTrade & { wallet: string; usd: number };
+
 type InternalBuy = LaterBuy & { wallet: string; signature: string };
 const emptyCoverage = (): TraceCoverage => ({ trades: 0, wallets: 0, attempted: 0, matched: 0, sampleUsd: 0, matchedUsd: 0, unpriced: 0, historyWallets: 0, historyUsd: 0 });
 
@@ -152,8 +153,11 @@ function afterSale(trade: WalletTrade, mint: string, output: { mint: string; amo
     if (movements.length || spendsPayoutAsset || (output.mint === solMint && tx.solConversion)) touched = true;
   }
   const remainder = trade.usd - routes.reduce((sum, item) => sum + item.usd, 0);
-  if (remainder > 0) routes.push(!touched && complete ? { ...route(trade, { ...retained, id: `retained-${received.id}`,
-    label: `${received.label} retained in window` }, undefined, remainder), source: historySource } : route(trade, received, undefined, remainder));
+  if (remainder > 0 && !touched && complete) {
+    const kept = route(trade, { ...retained, id: `retained-${received.id}`, label: `${received.label} retained in window` }, undefined, remainder);
+    // The phase stays "retained"; the asset keeps the payout's group so the map buckets it with SOL or stablecoins.
+    routes.push({ ...kept, asset: { ...kept.asset, group: received.group }, source: historySource });
+  } else if (remainder > 0) routes.push(route(trade, received, undefined, remainder));
   return { routes, later };
 }
 
@@ -292,6 +296,8 @@ export const getMigrationTrace = cached(async (mint): Promise<MigrationTrace> =>
     const limits = new Set<string>();
     const sources = new Set<MigrationTrace['historySources'][number]>();
     const later: InternalBuy[] = [];
+    // Only sells whose wallet activity was checked can show where the payout went next.
+    const reviewedSells: ReviewedSell[] = [];
     outcomes.forEach((outcome, index) => {
       const trade = selected[index];
       const buy = trade.side === 'buy';
@@ -309,11 +315,13 @@ export const getMigrationTrace = cached(async (mint): Promise<MigrationTrace> =>
       coverage.matchedUsd += trade.usd;
       (buy ? result.origins : result.destinations).push(...outcome.routes);
       later.push(...(outcome.later ?? []));
+      if (!buy && outcome.providers?.length) reviewedSells.push({ usd: trade.usd, routes: outcome.routes, later: outcome.later ?? [] });
     });
     result.historySources = [...sources];
     result.laterBuys = later.map(({ wallet: _wallet, signature: _signature, ...row }) => row);
     if (limits.size) result.limitReason = [...limits].join(' ');
     if (!result.buys.matched && !result.sells.matched) result.reason = 'The pool sample did not contain priced trades with a sender address to review.';
+    result.heat = migrationHeat(reviewedSells, result.sells.sampleUsd);
     if (budget.aborted) return result;
     const assets = [...result.origins.map(row => row.asset), ...result.destinations.map(row => row.asset),
       ...result.laterBuys.flatMap(row => row.payoutAsset ? [row.asset, row.paidWith, row.payoutAsset] : [row.asset, row.paidWith])];
@@ -337,6 +345,8 @@ export const getMigrationTrace = cached(async (mint): Promise<MigrationTrace> =>
         }
       })),
     ]);
+    // Token metadata can reclassify a later buy (for example as a stablecoin), so score again.
+    result.heat = migrationHeat(reviewedSells, result.sells.sampleUsd);
     return result;
   } catch (error) {
     return { ...result, reason: error instanceof MarketProblem ? error.message : 'The GeckoTerminal sample could not load in time.' };

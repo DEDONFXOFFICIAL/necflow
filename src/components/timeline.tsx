@@ -10,6 +10,7 @@ import { useId, useRef, useState } from 'react';
 import type { MigrationTrace } from '../lib/trace-types';
 import { flowTime, projectTrace } from './migration-data';
 import { Coverage, SampleWindow } from './migration-evidence';
+import { MigrationSummary } from './migration-heat';
 import { MigrationMap, type FlowFilter } from './migration-map';
 import { stages } from './migration-projection';
 import type { Token } from './tokens';
@@ -24,8 +25,8 @@ const filters = [
 const stageDescriptions = [
   'Assets used to buy the token and sources linked before the buy.',
   'The asset at the center of the map. Choose another token to refocus.',
-  'Assets received or identifiable transfers after matched sells.',
-  'Priced later buys that used the same asset as a payout shown on the map.',
+  'What sellers received at the pool, and any transfer linked afterward.',
+  'Priced first buys of another asset made with that payout.',
 ];
 
 export function Timeline({
@@ -67,6 +68,7 @@ export function Timeline({
         setExplorationMode(false);
       }}
     >
+      <MigrationSummary trace={trace} symbol={token.symbol} />
       <MigrationMap
         token={token}
         asOf={trace.asOf}
@@ -76,7 +78,7 @@ export function Timeline({
         onToken={onToken}
         controls={
           <>
-            <div className="history-controls snapshot-controls"><span className="technical-label">Sample as of {flowTime.format(trace.asOf)} UTC</span></div>
+            <div className="history-controls snapshot-controls"><span className="technical-label" title={trace.pool ? `Main pool: ${trace.pool.name}` : undefined}>Latest trades · {flowTime.format(trace.asOf)} UTC</span></div>
             <div
               className="flow-filters"
               role="group"
@@ -183,7 +185,7 @@ export function Timeline({
         </span>
       </div>
 
-      <p className="migration-note">Each column divides its own reviewed value. Select a group to see how its share is split.</p>
+      <p className="migration-note">Each column divides its own reviewed value into SOL, Stablecoins, Other tokens and Unresolved. Select a group to see its tokens.</p>
       <details className="analytics-details migration-note">
         <summary>Review coverage</summary>
         <SampleWindow trace={trace} />

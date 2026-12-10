@@ -13,7 +13,9 @@ import { useId, useState, type ReactNode } from 'react';
 import {
   changePercent,
   historyRanges,
+  lifeRange,
   number,
+  rangeLabel,
   usd,
   type History,
   type HistoryRange,
@@ -84,6 +86,58 @@ const secondsLabel = new Intl.DateTimeFormat('en-US', {
 const chartLeft = 98;
 const chartRight = 600;
 
+export type ChartMarker = { phase: 'launch' | 'peak' | 'decline' | 'recent'; label: string; time: number; value: number };
+
+/**
+ * Life phases read from a price series: first record (Launch), the highest close (Peak),
+ * the first close at half the peak or lower after it (Decline), and the latest close (Recent).
+ * When the series starts at the plan's history limit, the first point is labelled "First record".
+ */
+export function lifePhases(points: [number, number][], limitDays?: number): ChartMarker[] {
+  if (points.length < 3) return [];
+  const [start] = points;
+  const last = points.at(-1)!;
+  const peak = points.reduce((high, point) => point[1] > high[1] ? point : high, start);
+  const decline = points.find(([time, price]) => time > peak[0] && price <= peak[1] / 2);
+  // A span that matches the plan limit means older history may exist before the first point.
+  const capped = limitDays !== undefined && Math.abs((last[0] - start[0]) / 86_400_000 - limitDays) <= 2;
+  const phases: ChartMarker[] = [
+    { phase: 'launch', label: capped ? 'First record' : 'Launch', time: start[0], value: start[1] },
+    { phase: 'peak', label: 'Peak', time: peak[0], value: peak[1] },
+    ...(decline ? [{ phase: 'decline' as const, label: 'Decline', time: decline[0], value: decline[1] }] : []),
+    { phase: 'recent', label: 'Recent', time: last[0], value: last[1] },
+  ];
+  // Drop a phase that lands on the same point as an earlier one (for example a peak at launch).
+  return phases.filter((marker, index) => phases.findIndex(other => other.time === marker.time) === index);
+}
+
+function LifePhases({ markers, format, symbol, tokenId }: { markers: ChartMarker[]; format: (value: number) => string; symbol: string; tokenId: string }) {
+  if (!markers.length) return null;
+  const peak = markers.find(marker => marker.phase === 'peak');
+  const recent = markers.find(marker => marker.phase === 'recent');
+  return (
+    <div className="life-phases">
+      <ol aria-label={`${symbol} life phases`}>
+        {markers.map(marker => (
+          <li key={marker.phase} data-phase={marker.phase}>
+            <span>{marker.label}</span>
+            <strong>{format(marker.value)}</strong>
+            <small>{dateLabel.format(marker.time)}{marker.phase !== 'recent' && `, ${new Date(marker.time).getUTCFullYear()}`}</small>
+          </li>
+        ))}
+      </ol>
+      <p className="research-note">
+        {peak && recent && peak.value > 0 && peak.time !== recent.time && `${symbol} is ${changePercent(((recent.value - peak.value) / peak.value) * 100).replace(/^\+/, '')} from its recorded peak. `}
+        Phase markers are context from CoinGecko price history. The migration flow covers the Recent phase only:
+        CoinGecko’s on-chain trade feed returns the latest trades for each pool.{' '}
+        <WorkspaceLink className="text-link" view="migration-timeline" token={tokenId}>
+          Open the migration flow
+        </WorkspaceLink>
+      </p>
+    </div>
+  );
+}
+
 export function SeriesChart({
   points,
   format,
@@ -91,6 +145,7 @@ export function SeriesChart({
   name,
   intervalMs,
   empty,
+  markers = [],
 }: {
   points: [number, number][];
   format: (value: number) => string;
@@ -98,6 +153,7 @@ export function SeriesChart({
   name: string;
   intervalMs?: number;
   empty?: string;
+  markers?: ChartMarker[];
 }) {
   const [active, setActive] = useState<number | null>(null);
   const gradient = useId().replace(/[^\w-]/g, '');
@@ -232,6 +288,19 @@ export function SeriesChart({
           y1="16"
           y2="170"
         />
+        {markers.map((marker, position) => (
+          <g key={marker.phase} className="phase-marker" data-phase={marker.phase}>
+            <line x1={x(marker.time)} x2={x(marker.time)} y1="16" y2="170" />
+            <circle cx={x(marker.time)} cy={y(marker.value)} r="3.2" />
+            <text
+              x={x(marker.time)}
+              y={position % 2 ? 26 : 12}
+              textAnchor={x(marker.time) > chartRight - 40 ? 'end' : x(marker.time) < chartLeft + 40 ? 'start' : 'middle'}
+            >
+              {marker.label}
+            </text>
+          </g>
+        ))}
         <circle className="holder-dot" cx={x(time)} cy={y(value)} r="4" />
         {hasSeries ? (
           <>
@@ -676,14 +745,14 @@ function HealthRead({
 
 export function Overview({ token }: { token: TokenProfile }) {
   const security = useMarket<TokenSecurity>(token.address ? { op: 'token-security', token: token.address } : null);
-  const [days, setDays] = useState<HistoryRange>(
-    token.source === 'GeckoTerminal' ? 1 : 30,
-  );
+  const [days, setDays] = useState<HistoryRange>(lifeRange);
   const history = useMarket<History>({
     op: 'chart',
     token: token.id,
     days: String(days),
   });
+  const phases = days === lifeRange && history.data
+    ? lifePhases(history.data.points, history.data.source.startsWith('GeckoTerminal') ? 1_000 : lifeRange) : [];
   return (
     <>
       <section
@@ -710,7 +779,7 @@ export function Overview({ token }: { token: TokenProfile }) {
                 aria-pressed={range === days}
                 onClick={() => setDays(range)}
               >
-                {range === 1 ? '24H' : range + 'D'}
+                {rangeLabel(range)}
               </button>
             ))}
           </div>
@@ -726,9 +795,11 @@ export function Overview({ token }: { token: TokenProfile }) {
               name={`${token.symbol} price`}
               intervalMs={history.data?.intervalMs}
               empty="CoinGecko has no recorded price history in this range."
+              markers={phases}
             />
           )}
         </div>
+        <LifePhases markers={phases} format={usd} symbol={token.symbol} tokenId={token.id} />
         <dl
           className="market-metrics overview-chart-metrics"
           aria-label="Latest market statistics"

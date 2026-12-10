@@ -110,7 +110,7 @@ function FollowFlows({ token, trace, state }: { token: Token; trace?: MigrationT
       const route: WatchRoute = { from: token.id, fromSymbol: token.symbol, to: destination.id, toSymbol: destination.symbol };
       const saved = routes.some(item => item.from === route.from && item.to === route.to);
       return <li key={destination.id}>
-        <WorkspaceLink className="flow-destination" view="migration-index" token={destination.id}>
+        <WorkspaceLink className="flow-destination" view="migration-timeline" token={destination.id}>
           <TokenIcon token={destination} /><strong>{destination.symbol}</strong><span>{percent.format(share)}</span>
         </WorkspaceLink>
         <meter aria-label={`${destination.symbol} share of reviewed sell volume`} min={0} max={1} value={Math.min(1, share)} />
@@ -124,7 +124,7 @@ function FollowFlows({ token, trace, state }: { token: Token; trace?: MigrationT
     <p className="sr-only" role="status">{message}</p>
     <details className="analytics-details"><summary>Watchlist ({routes.length})</summary>
       {routes.length ? <ul className="watch-routes">{routes.map(route => <li key={`${route.from}:${route.to}`}>
-        <WorkspaceLink className="analytics-link" view="migration-index" token={route.to}>{route.fromSymbol} <ArrowRight size={13} aria-hidden="true" /> {route.toSymbol}</WorkspaceLink>
+        <WorkspaceLink className="analytics-link" view="migration-timeline" token={route.to}>{route.fromSymbol} <ArrowRight size={13} aria-hidden="true" /> {route.toSymbol}</WorkspaceLink>
         <span>{route.savedAt ? `Saved ${flowTime.format(new Date(route.savedAt))} UTC` : 'Saved watchlist entry'}</span>
         <button className="subtle-button" type="button" aria-label={`Remove ${route.toSymbol} from watchlist`} onClick={() => watch(route, false)}>Remove</button>
       </li>)}</ul> : <p className="research-note">Save a destination to keep it here.</p>}

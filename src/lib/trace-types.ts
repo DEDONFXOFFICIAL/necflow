@@ -22,12 +22,49 @@ export type TraceCoverage = {
   sampleUsd: number; matchedUsd: number; unpriced: number;
   historyWallets: number; historyUsd: number;
 };
+// Every route lands in one of four buckets on the migration map.
+export const flowBuckets = ['sol', 'stablecoins', 'tokens', 'unresolved'] as const;
+export type FlowBucket = (typeof flowBuckets)[number];
+export const bucketLabels: Record<FlowBucket, string> = { sol: 'SOL', stablecoins: 'Stablecoins', tokens: 'Other tokens', unresolved: 'Unresolved' };
+export function flowBucket(group: TraceGroup): FlowBucket {
+  if (group === 'sol' || group === 'wraps') return 'sol';
+  if (group === 'stablecoins' || group === 'tokens') return group;
+  return 'unresolved';
+}
+// Migration Heat: where reviewed sell value ended up after its pool payout.
+// A seller counts toward the bucket of their first later buy paid with the payout asset,
+// otherwise toward the bucket of the payout or transfer itself.
+export type MigrationHeat = {
+  score: number; sellers: number; reviewedUsd: number; sampleUsd: number;
+  buckets: { bucket: FlowBucket; usd: number; share: number }[];
+};
+export type ReviewedSell = {
+  usd: number;
+  routes: { asset: { group: TraceGroup }; usd: number }[];
+  later: { asset: { group: TraceGroup }; matchesPayoutAsset?: boolean }[];
+};
+
+export function migrationHeat(sells: ReviewedSell[], sampleUsd: number): MigrationHeat | undefined {
+  const totals = new Map<FlowBucket, number>(flowBuckets.map(bucket => [bucket, 0]));
+  const add = (bucket: FlowBucket, usd: number) => totals.set(bucket, totals.get(bucket)! + usd);
+  for (const sell of sells) {
+    const next = sell.later[0];
+    if (next?.matchesPayoutAsset) add(flowBucket(next.asset.group), sell.usd);
+    else for (const item of sell.routes) add(flowBucket(item.asset.group), item.usd);
+  }
+  const reviewedUsd = [...totals.values()].reduce((sum, usd) => sum + usd, 0);
+  if (!sells.length || reviewedUsd <= 0) return undefined;
+  const buckets = flowBuckets.map(bucket => ({ bucket, usd: totals.get(bucket)!, share: totals.get(bucket)! / reviewedUsd }));
+  return { score: totals.get('tokens')! / reviewedUsd, sellers: sells.length, reviewedUsd, sampleUsd, buckets };
+}
+
 export type MigrationTrace = {
   asOf: number; windowHours: number; historyHours: number; pool: Omit<PoolSample, 'trades'> | null;
   span?: { first: number; last: number };
   buys: TraceCoverage; sells: TraceCoverage; origins: TraceRoute[]; destinations: TraceRoute[];
   laterBuys: LaterBuy[]; exits: { rank: number; usd: number; trades: number }[];
   historySources: ('CoinGecko' | 'Helius')[];
+  heat?: MigrationHeat;
   limitReason?: string; reason?: string;
 };
 export type HolderSplit = {

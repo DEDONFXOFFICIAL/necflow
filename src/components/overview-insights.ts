@@ -1,6 +1,7 @@
 import {
   changePercent,
   number,
+  rangeLabel,
   usd,
   type History,
   type HistoryRange,
@@ -155,7 +156,7 @@ export function computeHealthRead({
   const drawdown =
     latest && peak && windowMs ? ((peak - latest[1]) / peak) * 100 : null;
   const priceSource = history
-    ? `${history.source} · ${days === 1 ? '24h' : `${days}d`} chart`
+    ? `${history.source} · ${rangeLabel(days)} chart`
     : '';
   add('trend', returnPercent, changePercent(returnPercent), priceSource);
   add(

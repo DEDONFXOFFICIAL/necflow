@@ -18,7 +18,7 @@ import { useMarket } from './use-market';
 
 const steps = [
   { Icon: ClipboardPaste, text: 'Paste a token.' },
-  { Icon: Route, text: 'Explore where capital might flow.' },
+  { Icon: Route, text: 'See where sellers’ capital went next: SOL, stablecoins or other tokens.' },
   {
     Icon: BookmarkPlus,
     text: 'Follow the destination or add it to your watchlist.',

@@ -2,7 +2,7 @@
 
 **Capital migration intelligence for Solana tokens.**
 
-Tokens die. Capital moves. NecFlow is a research workspace that follows the money around a Solana token: what buyers paid with, what sellers received, which tokens those sellers bought next, and where the community is heading. Open any token by mint address, name, or symbol, and NecFlow reads its pools and trades through CoinGecko and GeckoTerminal to build the picture. Every view has a shareable URL.
+When capital leaves a Solana token, where does it go next? NecFlow answers that from the token's latest on-chain trades. It samples the main pool through the CoinGecko API, follows each reviewed seller's payout to the next asset they buy, and groups the result into four buckets: **SOL, Stablecoins, Other tokens, and Unresolved**. Every result states how much of the sampled volume it covers.
 
 **Live app:** [necflow.vercel.app](https://necflow.vercel.app/)
 
@@ -10,38 +10,85 @@ Tokens die. Capital moves. NecFlow is a research workspace that follows the mone
 
 ## Features
 
-- **Migration Timeline.** Maps a token's sampled trades over time. It shows what buyers spent in the 24 hours before a sale and what sellers received at the sale. It then follows the sellers over the next 48 hours to see where that capital went. Each destination shows its share of the reviewed value, and the review reports how much of the sample it covers.
-- **Flow Pressure (Migration Index).** A dial that compares buy and sell volume in the token's main pool over the last 15 minutes.
-- **Community Intelligence.** Shows what reviewed sellers bought after leaving a token, the most common route they took, and how concentrated the top holders are.
-- **Migration Radar.** Lists trending Solana pools by 24-hour volume, liquidity, and price move, showing where traders' attention is going.
-- **Token Explorer.** Search, rank, and compare Solana token markets, with separate meme and utility views.
-- **Graveyard.** A ledger of Solana tokens that peaked at a market cap of $800,000 or more and fell below $5,000. Each record shows the peak date and how far the token has fallen.
-- **Nec AI.** A research assistant in every view. It answers questions about price, holders, trading activity, and migration flows from the same live data.
+- **Migration Timeline.** The core view. A flow map with four stages: what buyers paid with, the token's latest main-pool trades, what sellers received, and the first asset each seller bought next with that payout. Every stage is grouped into SOL, Stablecoins, Other tokens, and Unresolved. Select a group to see its tokens with logos, USD value, share of the group, and share of all reviewed value.
+- **Migration Heat.** The share of reviewed sell value that moved into other tokens rather than parking in SOL or stablecoins, shown with the full four-bucket split, the number of sellers reviewed, and the sell volume covered. It appears on the Timeline and in the Graveyard.
+- **Life phases.** The price chart marks Launch, Peak, Decline (the first close at half the peak or lower), and Recent from CoinGecko price history, so the current migration can be read against the token's whole life.
+- **Flow Pressure.** A dial comparing buy and sell volume in the main pool over the last 15 minutes.
+- **Community Intelligence.** What reviewed sellers bought after leaving a token, the most common route they took, and how concentrated the top holders are.
+- **Migration Radar.** Trending Solana pools by 24-hour volume, liquidity, and price move, showing where traders' attention is going.
+- **Graveyard.** Solana tokens that peaked at a market cap of $800,000 or more and fell below $5,000, with peak dates, the decline, and each token's current Migration Heat.
+- **Nec AI.** A research assistant in every view that answers questions about price, holders, trading activity, and migration flows from the same live data.
 - **Buy and sell.** Jupiter quotes and swaps signed by a Wallet Standard wallet, available from any token.
 - **NecTrader API.** Trading research routes: entry-position comparison, observed seller destinations, rotation alerts, and exit-capacity quotes.
+- **Token Explorer.** Find a Solana token market to trace. Each row opens its migration flow.
 
 The research views work without connecting a wallet. They publish aggregate findings and anonymous ranks, never wallet addresses or transaction signatures.
 
 | Migration Timeline | Migration Radar | Graveyard |
 | --- | --- | --- |
-| ![Migration Timeline for WIF](docs/screenshots/migration-timeline.png) | ![Migration Radar](docs/screenshots/migration-radar.png) | ![Graveyard ledger](docs/screenshots/graveyard.png) |
+| ![Migration Timeline for PENGU](docs/screenshots/migration-timeline.png) | ![Migration Radar](docs/screenshots/migration-radar.png) | ![Graveyard ledger](docs/screenshots/graveyard.png) |
 
-## Hackathon
+## How CoinGecko API is used
 
-NecFlow is entered in the CoinGecko API × Superteam Long Tail hackathon. CoinGecko powers token discovery, price and market-cap history, the GeckoTerminal pool and trade feeds, and supported wallet and holder analytics. The app uses Solana mint addresses to identify assets and matches public on-chain activity on the server. The research views publish aggregate findings and anonymous ranks, with no wallet connection required. See the [Long Tail listing](https://superteam.fun/earn/hackathon/long-tail) and the [changelog since December 1, 2026](CHANGELOG.md).
+CoinGecko is the core data source. Every migration flow, score, chart, and ranking starts from a CoinGecko API response, and each view credits CoinGecko and GeckoTerminal under its data.
 
-## Local setup
+| Endpoint | What NecFlow uses it for |
+| --- | --- |
+| `/onchain/networks/solana/tokens/{mint}/pools` | Picks the token's main pool. |
+| `/onchain/networks/solana/pools/{pool}/trades` | The latest 300 main-pool trades: the Migration Timeline sample and Flow Pressure fallback. |
+| `/onchain/networks/solana/wallets/{wallet}/trades` and `/transfers` | Where each reviewed seller's payout went in the 2 hours after the sale, and how each buyer was funded. Drives the payout and next-buy stages and Migration Heat. |
+| `/onchain/networks/solana/tokens/{mint}/trades` | USD values for later buys, and NecTrader position and overlap samples. |
+| `/onchain/networks/solana/pools/{pool}` | Rolling buy and sell totals for Flow Pressure and NecTrader rotation alerts. |
+| `/onchain/networks/solana/pools/{pool}/ohlcv/{timeframe}` | Price history and life phases for tokens without a CoinGecko listing. |
+| `/onchain/networks/solana/trending_pools` | Migration Radar. |
+| `/onchain/networks/solana/tokens/{mint}`, `/info`, `/tokens/multi/{mints}` | Token names, logos, and mint and freeze authority flags. |
+| `/onchain/networks/solana/tokens/{mint}/top_holders` and `/holders_chart` | Holder concentration and holder counts. |
+| `/onchain/wallets/{wallet}/pnl` | Realized PnL for sampled wallets in Community Intelligence. |
+| `/onchain/simple/networks/solana/token_price/{mint}` | 24-hour on-chain price change. |
+| `/onchain/search/pools` | Name and ticker search for on-chain tokens. |
+| `/coins/list?include_platform=true` | Maps Solana mints to CoinGecko coin IDs. |
+| `/coins/markets` | Token Explorer, the landing page, the Graveyard candidate scan, and stablecoin detection. |
+| `/coins/{id}` and `/coins/{id}/market_chart` | Token profiles, price history, life phases, and Graveyard market-cap peaks. |
+
+The migration flow uses only the latest trades CoinGecko returns for each pool. Past phases (Launch, Peak, Decline) are price context; NecFlow does not claim flows for them.
+
+## How Solana is used
+
+- **Mint addresses identify every asset.** Users open a token by its Solana mint, and all lookups, pools, and destinations are matched by mint, never by ticker.
+- **On-chain trades are the evidence.** The Timeline reads Solana DEX swaps from the token's main pool (PumpSwap, Raydium, Orca, Meteora and others, as indexed by GeckoTerminal), including the sender address and the assets on each side.
+- **Wallet activity shows where capital went.** For a sample of sellers, NecFlow checks their Solana swaps and SPL token transfers after the sale to find the next asset bought. Addresses are used on the server only; responses contain counts, amounts, and anonymous ranks.
+- **Wallet connection and transactions.** Buy and Sell use Wallet Standard wallets (Phantom, Solflare, Backpack and others). NecFlow requests a Jupiter quote, the user signs the swap transaction in their wallet, and NecFlow submits it to Solana.
+- **Optional Helius.** With `HELIUS_API_KEY`, NecFlow can also check native SOL transfers and wraps, and fill wallet-history and holder gaps.
+
+## Run it locally
 
 Use Node.js 22 or later.
-
-Nec AI lives in [`src/agent`](src/agent). The folder contains the conversation UI, movable launcher, reply logic, and styles.
 
 ```sh
 npm ci
 cp .env.example .env.local
 ```
 
-Set `COINGECKO_API_KEY` in `.env.local`. Use `COINGECKO_PLAN=demo` for the Demo API or `COINGECKO_PLAN=pro` for a paid API key, including an Analyst key. The paid API family is separate from the subscription tier. CoinGecko wallet history, wallet PnL, and top-holder rows require Analyst access or higher. Set `HELIUS_API_KEY` to enable the named Solana coverage fallbacks. Keep the keys server-side. Run `npm run dev` and open `http://localhost:3000`. Use `npm run typecheck` and `npm run build` to verify changes, then `npm run start` to serve the production build locally.
+Put your CoinGecko key in `.env.local` as `COINGECKO_API_KEY`. A free Demo key from [coingecko.com/en/api](https://www.coingecko.com/en/api/pricing) runs every view; keep `COINGECKO_PLAN=demo`. For a paid key, including Analyst, set `COINGECKO_PLAN=pro`.
+
+```sh
+npm run dev          # http://localhost:3000
+npm run build && npm run start   # production build
+```
+
+| Feature | Demo key | Analyst key or higher |
+| --- | --- | --- |
+| Timeline pool sample, Flow Pressure, Radar, Explorer, Graveyard, price history and life phases | Yes | Yes |
+| Seller payouts followed to the next buy, Migration Heat, top holders, wallet PnL | No | Yes |
+| Life range on listed coins | Up to 365 days | Full history |
+
+Without a key the app builds and starts, but every data view shows "Market data is temporarily unavailable." All other variables in `.env.example` are optional. Keep the keys server-side. Use `npm run typecheck` to check types.
+
+Nec AI lives in [`src/agent`](src/agent). The folder contains the conversation UI, movable launcher, reply logic, and styles.
+
+## Hackathon
+
+NecFlow is entered in the CoinGecko API × Superteam Long Tail hackathon. It was built from December 1, 2026 onward. See the [Long Tail listing](https://superteam.fun/earn/hackathon/long-tail) and the [changelog since December 1, 2026](CHANGELOG.md).
 
 ## Vercel production
 

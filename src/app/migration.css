@@ -634,3 +634,57 @@
     padding-inline: 12px;
   }
 }
+
+/* Migration Heat: one colour per flow bucket, shared by the bar, legend and badges. */
+[data-bucket='sol'] { --bucket: #a58bf7; }
+[data-bucket='stablecoins'] { --bucket: var(--plot-community); }
+[data-bucket='tokens'] { --bucket: var(--plot-gold); }
+[data-bucket='unresolved'] { --bucket: var(--muted); }
+.heat-bar {
+  height: 7px;
+}
+.heat-bar i[data-bucket] {
+  flex-basis: 0;
+  min-width: 4px;
+  background: var(--bucket);
+}
+.heat-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  margin: 0 0 6px;
+  padding: 0;
+  list-style: none;
+  color: var(--secondary);
+  font-size: 12px;
+}
+.heat-legend li {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.heat-legend i {
+  width: 8px;
+  height: 8px;
+  border-radius: 99px;
+  background: var(--bucket);
+}
+.heat-legend strong {
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+}
+.migration-metrics small {
+  display: block;
+  margin-top: 2px;
+  color: var(--muted);
+  font-size: 11px;
+}
+.migration-metrics .heat-level[data-level='High'] {
+  color: var(--accent-ink);
+}
+.graveyard-drawer-heat {
+  margin-block: 10px;
+}
+.graveyard-drawer-heat p {
+  margin-bottom: 4px;
+}

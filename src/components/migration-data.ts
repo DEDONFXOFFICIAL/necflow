@@ -1,20 +1,16 @@
-import type { MigrationTrace, TraceAsset, TraceGroup, TracePhase, TraceRoute } from '../lib/trace-types';
+import { bucketLabels, flowBucket, flowBuckets, type MigrationTrace, type TraceAsset, type TraceGroup, type TracePhase, type TraceRoute } from '../lib/trace-types';
 import type { Token } from './tokens';
 
-export const groups = [
-  { id: 'stablecoins', label: 'Stablecoins' }, { id: 'sol', label: 'SOL' }, { id: 'tokens', label: 'Other tokens' },
-  { id: 'swaps', label: 'DEX swaps' }, { id: 'exchanges', label: 'Centralized exchanges' },
-  { id: 'bridges', label: 'Bridges' }, { id: 'wraps', label: 'SOL wrap or unwrap' }, { id: 'wallets', label: 'Other address transfers' },
-  { id: 'retained', label: 'Retained' }, { id: 'unresolved', label: 'Unresolved' },
-] as const;
+// The map places every route in one of four buckets, in this order from top to bottom.
+export const groups = flowBuckets.map(id => ({ id, label: bucketLabels[id] }));
 
 export type Group = TraceGroup;
 export type Evidence = 'capital' | 'community' | 'transfer';
-export type Asset = TraceAsset & { token?: Token };
+// `source` keeps the route's original group (for example an exchange deposit) after bucketing.
+export type Asset = TraceAsset & { token?: Token; source?: Group };
 export type Flow = { from: Asset; to: Asset; evidence: Evidence; amount: number; hour: number };
 export type Migration = { focal: Asset; origins: Flow[]; destinations: Flow[]; nextWave: Flow[]; inflow: number };
 export const evidenceName: Record<Evidence, string> = { capital: 'Pool legs and swaps', community: 'Priced later buy', transfer: 'Linked transfer' };
-export const groupName = (group: Group) => groups.find(({ id }) => id === group)!.label;
 export const totalAmount = (flows: readonly Flow[]) => flows.reduce((sum, { amount }) => sum + amount, 0);
 
 export function destinationToken(asset: TraceAsset): Token | undefined {
@@ -25,13 +21,12 @@ export function destinationToken(asset: TraceAsset): Token | undefined {
 
 export function projectTrace(token: Token, data: MigrationTrace): Migration {
   const focal = { id: token.id, label: token.symbol, group: token.kind, token };
-  const asset = (item: TraceAsset, group = item.group) => ({ ...item, group, token: destinationToken(item) });
+  const asset = (item: TraceAsset): Asset => ({ ...item, group: flowBucket(item.group), source: item.group, token: destinationToken(item) });
   const flow = (row: TraceRoute, before: boolean): Flow => {
-    const group = routeGroup(row);
-    const endpoint = asset(row.asset, group);
+    const endpoint = asset(row.asset);
     return {
       from: before ? endpoint : focal, to: before ? focal : endpoint,
-      evidence: ['bridges', 'exchanges', 'wallets', 'wraps'].includes(group) ? 'transfer' : 'capital',
+      evidence: ['bridges', 'exchanges', 'wallets', 'wraps'].includes(routeGroup(row)) ? 'transfer' : 'capital',
       amount: row.usd, hour: (row.at - data.asOf) / 3_600_000,
     };
   };
@@ -50,12 +45,12 @@ export function routeGroup(route: TraceRoute): Group {
 export function groupedRoutes(routes: TraceRoute[]) {
   const amounts = new Map<Group, number>();
   for (const route of routes) {
-    const group = routeGroup(route);
+    const group = flowBucket(route.asset.group);
     amounts.set(group, (amounts.get(group) ?? 0) + route.usd);
   }
   const rows = [...amounts].sort((a, b) => b[1] - a[1]);
   const shares = roundedShares(rows.map(([, usd]) => usd));
-  return rows.map(([group, usd], index) => ({ group, label: groupName(group), usd, share: shares[index] }));
+  return rows.map(([group, usd], index) => ({ group, label: bucketLabels[flowBucket(group)], usd, share: shares[index] }));
 }
 
 export function rankRoutes(routes: TraceRoute[]) {

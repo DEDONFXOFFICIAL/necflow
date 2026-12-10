@@ -8,6 +8,7 @@ import {
   graveyardPageSize,
   graveyardPeakCap,
   isMint,
+  lifeRange,
   type Asset,
   type DirectoryPage,
   type GraveyardAsset,
@@ -1063,7 +1064,7 @@ async function getOnchainHistory(
     throw error;
   });
   const now = Date.now();
-  const window = days * dayMs;
+  const window = (days === lifeRange ? 1_000 : days) * dayMs;
   let best: History = { points: [], source: 'GeckoTerminal' };
   let attempts = 0;
 
@@ -1106,9 +1107,16 @@ export const getHistory = unstable_cache(
     let listedHistory: History | undefined;
     if (asset) {
       try {
-        const data = await upstream<{ prices?: [number, number][] }>(
-          `/coins/${encodeURIComponent(asset.id)}/market_chart?vs_currency=usd&days=${days}`,
+        const chart = (span: string) => upstream<{ prices?: [number, number][] }>(
+          `/coins/${encodeURIComponent(asset.id)}/market_chart?vs_currency=usd&days=${span}`,
         );
+        // Demo access refuses days=max, so the Life range falls back to 365 days.
+        const data = days === lifeRange
+          ? await chart('max').catch((error: unknown) => {
+            if (error instanceof MarketProblem && error.status === 403) return chart('365');
+            throw error;
+          })
+          : await chart(String(days));
         listedHistory = {
           points: sortedPoints(data.prices ?? []),
           source: 'CoinGecko USD aggregate',

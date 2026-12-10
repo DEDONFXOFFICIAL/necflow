@@ -141,7 +141,7 @@ export function PathwayDetails({
         </button>
       </div>
       <p className="pathway-scope">
-        These percentages show how the group’s value is split. The full group adds up to 100%.
+        {node.label} holds {percent.format(node.share)} of the reviewed value at this stage. Each row shows its share of the group and of all reviewed value.
       </p>
       {entries.size > perPage && (
         <label className="catalog-search pathway-search">
@@ -169,7 +169,7 @@ export function PathwayDetails({
                 {asset.token ? (
                   <TokenIcon token={asset.token} />
                 ) : (
-                  <GroupGlyph group={asset.group} />
+                  <GroupGlyph group={asset.source ?? asset.group} />
                 )}
               </span>
               <span className="pathway-name">
@@ -179,10 +179,8 @@ export function PathwayDetails({
               <span className="pathway-values" title={`${time} UTC`}>
                 <strong>{money.format(amount)}</strong>
                 <small>
-                  {percent.format(
-                    displayed.get(`${asset.id}:${evidence}`) ?? 0,
-                  )}{' '}
-                  share
+                  {percent.format(displayed.get(`${asset.id}:${evidence}`) ?? 0)} of group
+                  {node.stage !== 1 && <> · {percent.format((displayed.get(`${asset.id}:${evidence}`) ?? 0) * node.share)} of reviewed</>}
                 </small>
               </span>
               {asset.token && <ArrowUpRight size={13} aria-hidden="true" />}

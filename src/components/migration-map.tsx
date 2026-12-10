@@ -12,6 +12,7 @@ import {
   type ReactNode,
 } from 'react';
 import { getMediaQuery } from '../lib/browser-media';
+import { traceHistoryHours } from '../lib/trace-types';
 import {
   evidenceName,
   flowTime,
@@ -35,6 +36,13 @@ import { GroupGlyph, PathwayDetails } from './pathway-details';
 import { hasTokenLogo, TokenIcon, type Token } from './tokens';
 
 export type FlowFilter = 'all' | Evidence;
+// Wallet activity is checked for a few hours around each reviewed trade, not days.
+const columnLabels = [
+  `Funding · up to ${traceHistoryHours}h before`,
+  'Pool trades · latest sample',
+  'Payout · after the sale',
+  `Next buy · within ${traceHistoryHours}h`,
+];
 type Tip = {
   lines: Flow[];
   title: string;
@@ -435,7 +443,7 @@ export function MigrationMap({
                   aria-hidden="true"
                 >
                   <span>
-                    {['−24h to sale', 'Sale event', '+0–24h', '+24–48h'][index]}
+                    {columnLabels[index]}
                   </span>
                 </div>
               ))}

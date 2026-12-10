@@ -106,7 +106,7 @@ export function LandingLiveProof() {
             <li key={token.id}>
               <Link
                 className="live-proof-row"
-                href={workspaceUrl('migration-index', token.id)}
+                href={workspaceUrl('migration-timeline', token.id)}
                 prefetch={false}
               >
                 <TokenIcon token={token} />
@@ -133,7 +133,7 @@ export function LandingLiveProof() {
             <li key={pool.id}>
               <Link
                 className="live-proof-row"
-                href={workspaceUrl('migration-index', pool.token.id)}
+                href={workspaceUrl('migration-timeline', pool.token.id)}
                 prefetch={false}
               >
                 <TokenIcon token={pool.token} />
@@ -150,7 +150,7 @@ export function LandingLiveProof() {
         href={workspaceUrl('token-explorer', defaultToken)}
         prefetch={false}
       >
-        Browse Solana tokens <ArrowRight size={15} aria-hidden="true" />
+        Find a token to trace <ArrowRight size={15} aria-hidden="true" />
       </Link>
     </section>
   );

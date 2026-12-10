@@ -2130,3 +2130,96 @@
     font-size: 14px;
   }
 }
+
+/* Life phases on the price chart: Launch, Peak, Decline, Recent. */
+[data-phase='launch'] { --phase: var(--plot-community); }
+[data-phase='peak'] { --phase: var(--plot-gold); }
+[data-phase='decline'] { --phase: #e5735f; }
+[data-phase='recent'] { --phase: var(--secondary); }
+.phase-marker line {
+  stroke: var(--phase);
+  stroke-dasharray: 3 4;
+  stroke-width: 1;
+  opacity: 0.7;
+  vector-effect: non-scaling-stroke;
+}
+.phase-marker circle {
+  fill: var(--phase);
+}
+.market-chart .phase-marker text {
+  fill: var(--phase);
+  font-weight: 650;
+}
+.life-phases {
+  margin-top: 10px;
+}
+.life-phases ol {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+  gap: 8px;
+  margin: 0 0 8px;
+  padding: 0;
+  list-style: none;
+}
+.life-phases li {
+  display: grid;
+  gap: 2px;
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-left: 3px solid var(--phase);
+  border-radius: 10px;
+  background: var(--raised);
+}
+.life-phases li span {
+  color: var(--phase);
+  font-size: 11px;
+  font-weight: 650;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+.life-phases li strong {
+  font-variant-numeric: tabular-nums;
+}
+.life-phases li small {
+  color: var(--muted);
+  font-size: 11px;
+}
+
+.data-credit {
+  margin: 14px 2px 0;
+  color: var(--muted);
+  font-size: 11px;
+}
+.data-credit a {
+  color: var(--secondary);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+/* Landing: the migration question leads, followed by a real flow map. */
+.landing-copy h1.landing-title-question {
+  max-width: 15ch;
+  font-size: clamp(32px, min(5vw, 8.4dvh, 11cqw), 74px);
+  line-height: 1.02;
+  letter-spacing: -0.06em;
+}
+.landing-flow-shot {
+  margin-block: clamp(18px, 4dvh, 40px);
+}
+.landing-flow-shot img {
+  display: block;
+  width: 100%;
+  max-width: 1100px;
+  height: auto;
+  margin-inline: auto;
+  border: 1px solid var(--line-strong);
+  border-radius: 18px;
+  box-shadow: var(--shadow);
+}
+.landing-flow-shot figcaption {
+  max-width: 70ch;
+  margin: 10px auto 0;
+  color: var(--muted);
+  font-size: 12px;
+  text-align: center;
+}

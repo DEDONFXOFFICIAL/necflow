@@ -28,6 +28,7 @@ import type { MigrationTrace } from '../lib/trace-types';
 import { DataStatus } from './market-analysis';
 import { destinationToken, percent, rankRoutes } from './migration-data';
 import { Coverage, EvidenceState } from './migration-evidence';
+import { HeatBar, heatLevel } from './migration-heat';
 import { EvidenceTag } from './signals';
 import { TokenSearch } from './token-search';
 import { TokenIcon } from './tokens';
@@ -152,7 +153,7 @@ export function TokenExplorer() {
                   <th scope="row">
                     <WorkspaceLink
                       prefetch={false}
-                      view="migration-index"
+                      view="migration-timeline"
                       token={token.id}
                       className="catalog-row-link"
                     >
@@ -218,7 +219,7 @@ function GraveyardDrawer({
   const title = useId();
   const state = useMarket<MigrationTrace>(token.address ? { op: 'migration-evidence', token: token.address } : null);
   const trace = state.data;
-  const destinations = rankRoutes(trace?.destinations ?? []).filter(({ asset }) => asset.group !== 'retained' && asset.group !== 'unresolved').slice(0, 3);
+  const destinations = rankRoutes((trace?.destinations ?? []).filter(route => route.phase !== 'retained' && route.asset.group !== 'unresolved')).slice(0, 3);
 
   useEffect(() => {
     const drawer = dialog.current;
@@ -289,6 +290,10 @@ function GraveyardDrawer({
         </div>
         <p><EvidenceTag status="Unavailable" /> Historical wallet destinations at the recorded peak require trade and wallet coverage from that period.</p>
         {trace?.pool && <Coverage trace={trace} side="sell" />}
+        {trace?.heat && <div className="graveyard-drawer-heat">
+          <p><strong>Migration Heat {percent.format(trace.heat.score)}</strong> · {heatLevel(trace.heat.score)} rotation into other tokens among {trace.heat.sellers} recent sellers.</p>
+          <HeatBar trace={trace} />
+        </div>}
         {destinations.length && trace ? <>
           <p>These destinations come from recent pool trades. Tracing the historical market-cap decline requires historical trades and wallet histories.</p>
           <ul className="graveyard-drawer-destinations">{destinations.map(({ asset, usd }) => {
@@ -300,11 +305,11 @@ function GraveyardDrawer({
       </div>
       <WorkspaceLink
         prefetch={false}
-        view="migration-index"
+        view="migration-timeline"
         token={token.id}
         className="subtle-button graveyard-open-analysis"
       >
-        Open analysis <ArrowUpRight size={16} aria-hidden="true" />
+        Open migration flow <ArrowUpRight size={16} aria-hidden="true" />
       </WorkspaceLink>
     </dialog>
   );
@@ -513,7 +518,7 @@ export function MigrationRadar() {
                 key={pool.id}
                 className="pool-card"
                 prefetch={false}
-                view="migration-index"
+                view="migration-timeline"
                 token={pool.token.id}
               >
                 <div className="pool-title">
