@@ -178,7 +178,7 @@ function IndexReading({ reading, symbol }: { reading: MigrationIndexReading; sym
       <div className="migration-index-source">
         <p>{number.format(sampleSize)} {coverage === 'sample' ? 'retrieved' : 'reported'} swaps in {poolName}.</p>
         {reading.pools && reading.pools.length > 1 && <ul className="pressure-pools">
-          {reading.pools.map(pool => <li key={pool.name}><span>{pool.name}</span>
+          {reading.pools.map((pool, index) => <li key={index}><span>{pool.name}</span>
             <span>{format(pool.entries)} in · {format(pool.exits)} out</span></li>)}
         </ul>}
         {coverage === 'sample' && earliestTradeAt && latestTrade && (

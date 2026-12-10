@@ -1064,7 +1064,8 @@ export async function getMigrationIndex(address: string, windowMinutes: Migratio
   const snapshots = await Promise.all(pools.map(entry => pressurePool(entry.attributes.address).catch(() => null)));
   const reportedPools = snapshots.flatMap((snap, index) => {
     const counts = reportedPoolCounts(snap, address, windowMinutes);
-    return snap && counts ? [{ name: pools[index].attributes.name, asOf: snap.asOf, ...counts }] : [];
+    const dex = pools[index].relationships?.dex?.data?.id?.replace(/[-_]+/g, ' ');
+    return snap && counts ? [{ name: dex ? `${pools[index].attributes.name} · ${dex}` : pools[index].attributes.name, asOf: snap.asOf, ...counts }] : [];
   });
   if (snapshots[0] && reportedPools.length) {
     const sum = (pick: (row: typeof reportedPools[number]) => number | null) => {

@@ -166,8 +166,8 @@ function afterSale(trade: WalletTrade, mint: string, output: { mint: string; amo
     const debits = movements.filter(move => move.from === trade.wallet);
     const swap = swapLegs(tx, trade.wallet);
     const spendsPayoutAsset = swap?.input.mint === output.mint;
-    // A further sale of the same token is not a new buy.
-    if (swap && swap.output.mint !== mint && swap.input.mint !== mint && !later.length) {
+    // Only a buy paid with the payout asset follows the sale's money; a further sale of the token is not a buy.
+    if (swap && spendsPayoutAsset && swap.output.mint !== mint && !later.length) {
       const priced = tx.pricedLegs?.filter(leg => leg.from === swap.input.mint && leg.to === swap.output.mint
         && Math.abs(leg.amount - swap.output.amount) <= swap.output.amount * 0.000001);
       later.push({ asset: traceAsset(swap.output.mint), paidWith: traceAsset(swap.input.mint), payoutAsset: received, amount: swap.output.amount,
@@ -232,7 +232,7 @@ function geckoTransactions(activity: GeckoActivity, wallet: string) {
 
 type FollowResult = { buy?: InternalBuy; capped: boolean };
 
-// Finds a seller's first buy of another asset between two times. When a page is full, the earlier
+// Finds a seller's first buy paid with the payout asset between two times. When a page is full, the earlier
 // half is searched first so the earliest buy is not missed; the depth keeps the calls bounded.
 async function firstLaterBuy(trade: WalletTrade, mint: string, payout: TraceAsset, from: number, to: number,
   budget: AbortSignal, depth = 0): Promise<FollowResult | null> {
@@ -250,7 +250,7 @@ async function firstLaterBuy(trade: WalletTrade, mint: string, payout: TraceAsse
     const at = Date.parse(row.block_timestamp);
     const amount = Number(row.to_token_amount);
     if (row.tx_from_address !== trade.wallet || !Number.isFinite(at) || at <= trade.at || !isMint(row.to_token_address)
-      || !isMint(row.from_token_address) || row.to_token_address === mint || row.from_token_address === mint
+      || row.from_token_address !== payout.mint || row.to_token_address === mint
       || row.to_token_address === row.from_token_address || !(amount > 0)) return [];
     return [{ row, at, amount }];
   }).sort((a, b) => a.at - b.at);
