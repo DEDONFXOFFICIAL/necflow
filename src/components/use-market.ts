@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { traceRangeTimeoutMs, traceTimeoutMs } from '../lib/trace-types';
+import { traceDeepTimeoutMs, traceRangeTimeoutMs, traceTimeoutMs } from '../lib/trace-types';
 
 export async function marketRequest<T>(
   query: Record<string, string>,
@@ -12,7 +12,7 @@ export async function marketRequest<T>(
   const abort = () => timeout?.abort();
   if (signal?.aborted) abort();
   signal?.addEventListener('abort', abort, { once: true });
-  const timer = timeout ? setTimeout(abort, query.window === '30d' ? traceRangeTimeoutMs : traceTimeoutMs) : undefined;
+  const timer = timeout ? setTimeout(abort, query.depth === 'deep' ? traceDeepTimeoutMs : query.window === '30d' ? traceRangeTimeoutMs : traceTimeoutMs) : undefined;
   try {
     return await fetchMarket<T>(query, timeout?.signal ?? signal);
   } catch (error) {

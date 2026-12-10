@@ -992,3 +992,7 @@ html[data-theme='light'] {
 .community-about {
   color: var(--secondary);
 }
+.story-deep {
+  justify-self: start;
+  margin-top: 2px;
+}

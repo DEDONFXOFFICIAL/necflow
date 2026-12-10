@@ -4,11 +4,10 @@ import { hasHeliusKey, heliusReason, heliusRpc, missingHelius, swapLegs, transfe
 import { isMint } from './market-types';
 import { solMint } from './swap-types';
 import { bridgeLabels, exchangeLabels, retained, traceAsset, unresolved, unwrapSol, walletTransfer, wrapSol } from './trace-labels';
-import { migrationHeat, traceCacheSeconds, traceFollowDays, traceHistoryHours, traceRangeCacheSeconds, traceRangeDays, traceRangeHistoryHours, traceWindowHours, type HolderSnapshot, type LaterBuy, type MigrationTrace, type ReviewedSell, type SampleTrade, type TraceAsset, type TraceCoverage, type TraceRoute, type TraceSlice, type TraceWindow, type WalletPnlSignal } from './trace-types';
+import { migrationHeat, traceCacheSeconds, traceFollowDays, traceHistoryHours, traceRangeCacheSeconds, traceRangeDays, traceRangeHistoryHours, traceWindowHours, type HolderSnapshot, type LaterBuy, type MigrationTrace, type ReviewedSell, type SampleTrade, type TraceAsset, type TraceCoverage, type TraceDepth, type TraceRoute, type TraceSlice, type TraceWindow, type WalletPnlSignal, traceWalletsPerSide } from './trace-types';
 
 const hourMs = 3_600_000;
 const walletsPerSide = 8;
-const rangeWalletsPerSide = 12;
 const maxCachedTokens = 96;
 
 function cached<T>(load: (key: string) => Promise<T>, seconds = traceCacheSeconds) {
@@ -83,15 +82,15 @@ function sideSample(trades: SampleTrade[], side: 'buy' | 'sell', limit = wallets
 
 // Picks the largest trade per wallet from each time slice in turn, so a 30-day review
 // is not dominated by one busy day.
-function spreadSample(trades: SampleTrade[], side: 'buy' | 'sell', since: number, until: number, slices: number) {
+function spreadSample(trades: SampleTrade[], side: 'buy' | 'sell', since: number, until: number, slices: number, limit: number) {
   const whole = sideSample(trades, side, Infinity);
   const width = Math.max(1, (until - since) / slices);
   const bySlice = Array.from({ length: slices }, (_, slice) => sideSample(trades.filter(trade =>
     Math.min(slices - 1, Math.max(0, Math.floor((trade.at - since) / width))) === slice), side, Infinity).selected);
   const selected: WalletTrade[] = [];
   const wallets = new Set<string>();
-  for (let round = 0; selected.length < rangeWalletsPerSide && bySlice.some(list => list.length > round); round++) {
-    for (let slice = slices - 1; slice >= 0 && selected.length < rangeWalletsPerSide; slice--) {
+  for (let round = 0; selected.length < limit && bySlice.some(list => list.length > round); round++) {
+    for (let slice = slices - 1; slice >= 0 && selected.length < limit; slice--) {
       const trade = bySlice[slice].slice(round).find(row => !wallets.has(row.wallet));
       if (!trade) continue;
       wallets.add(trade.wallet);
@@ -266,8 +265,10 @@ async function firstLaterBuy(trade: WalletTrade, mint: string, payout: TraceAsse
 
 async function checkTrade(trade: WalletTrade, mint: string, asOf: number, budget: AbortSignal, historyMs: number, perPage: number): Promise<{
   capped?: boolean; reason?: string; routes?: TraceRoute[]; later?: InternalBuy[]; providers?: MigrationTrace['historySources'];
-  followed?: boolean; followCapped?: boolean;
+  followed?: boolean; followCapped?: boolean; skipped?: boolean;
 }> {
+  // Out of time: leave the wallet out of the review rather than counting it as checked.
+  if (budget.aborted) return { skipped: true };
   const buy = trade.side === 'buy';
   const payment = buy ? trade.fromMint : trade.toMint;
   const amount = buy ? trade.fromAmount : trade.toAmount;
@@ -348,22 +349,29 @@ async function checkTrade(trade: WalletTrade, mint: string, asOf: number, budget
 
 const rangeUnavailable = 'The 30-day review needs CoinGecko Analyst range trades; this is the latest-trades view.';
 
-export function getMigrationTrace(mint: string, window: TraceWindow = '24h') {
-  return window === '30d' ? rangeTrace(mint) : latestTrace(mint);
+export function getMigrationTrace(mint: string, window: TraceWindow = '24h', depth: TraceDepth = 'standard') {
+  return window === '24h' ? latestTrace(mint) : depth === 'deep' ? deepTrace(mint) : rangeTrace(mint);
 }
 
 const latestTrace = cached(mint => buildTrace(mint, '24h'));
-const rangeTrace = cached(async mint => {
-  const trace = await buildTrace(mint, '30d');
+const rangeTrace = cached(mint => rangeOrLatest(mint, 'standard'), traceRangeCacheSeconds);
+const deepTrace = cached(mint => rangeOrLatest(mint, 'deep'), traceRangeCacheSeconds);
+
+async function rangeOrLatest(mint: string, depth: TraceDepth) {
+  const trace = await buildTrace(mint, '30d', depth);
   if (trace.window === '30d') return trace;
   // No range data (for example on a Demo key): fall back to the latest trades and say so.
   const latest = await latestTrace(mint);
   return { ...latest, limitReason: [rangeUnavailable, latest.limitReason].filter(Boolean).join(' ') };
-}, traceRangeCacheSeconds);
+}
 
-async function buildTrace(mint: string, window: TraceWindow): Promise<MigrationTrace> {
+async function buildTrace(mint: string, window: TraceWindow, depth: TraceDepth = 'standard'): Promise<MigrationTrace> {
   const range = window === '30d';
-  const budget = AbortSignal.timeout(range ? 42_000 : 22_000);
+  const deep = range && depth === 'deep';
+  const budget = AbortSignal.timeout(deep ? 55_000 : range ? 45_000 : 22_000);
+  // Wallet checks stop early enough to leave time for token names and logos.
+  const walletBudget = AbortSignal.any([budget, AbortSignal.timeout(deep ? 46_000 : range ? 37_000 : 22_000)]);
+  const perSide = traceWalletsPerSide[depth];
   const historyHours = range ? traceRangeHistoryHours : traceHistoryHours;
   const historyMs = historyHours * hourMs;
   const asOf = Date.now();
@@ -379,21 +387,23 @@ async function buildTrace(mint: string, window: TraceWindow): Promise<MigrationT
     if (rangeSample) {
       result.window = '30d';
       result.windowHours = Math.max(1, Math.round((asOf - since) / hourMs));
-      result.sample = { since, slices: rangeSample.slices, minUsd: rangeSample.minUsd };
+      result.sample = { since, slices: rangeSample.slices, minUsd: rangeSample.minUsd, walletsPerSide: perSide, depth };
     }
     const recent = sample.trades.filter(trade => trade.at >= since && trade.at <= asOf);
     if (rangeSample) result.trend = sliceTrend(recent, since, asOf, rangeSample.slices);
-    const buys = rangeSample ? spreadSample(recent, 'buy', since, asOf, rangeSample.slices) : sideSample(recent, 'buy');
-    const sells = rangeSample ? spreadSample(recent, 'sell', since, asOf, rangeSample.slices) : sideSample(recent, 'sell');
+    const buys = rangeSample ? spreadSample(recent, 'buy', since, asOf, rangeSample.slices, perSide) : sideSample(recent, 'buy');
+    const sells = rangeSample ? spreadSample(recent, 'sell', since, asOf, rangeSample.slices, perSide) : sideSample(recent, 'sell');
     result.buys = buys.summary;
     result.sells = sells.summary;
     result.exits = sells.ranked.filter(([, entry]) => entry.total > 0).slice(0, 8)
       .map(([, entry], index) => ({ rank: index + 1, usd: entry.total, trades: entry.trades }));
     if (!recent.length) return { ...result, reason: range ? 'CoinGecko returned no trades for this token in the 30-day window.' : 'GeckoTerminal returned no recent trades for this pool.' };
     result.span = { first: Math.min(...recent.map(row => row.at)), last: Math.max(...recent.map(row => row.at)) };
-    const selected = [...sells.selected, ...buys.selected];
+    // Alternate sellers and buyers so a read that runs out of time still covers both sides.
+    const selected = Array.from({ length: Math.max(sells.selected.length, buys.selected.length) },
+      (_, index) => [sells.selected[index], buys.selected[index]]).flat().filter((trade): trade is WalletTrade => Boolean(trade));
     const perPage = range ? 300 : 50;
-    const outcomes = await concurrent(selected, trade => checkTrade(trade, mint, asOf, budget, historyMs, perPage), range ? 6 : 4);
+    const outcomes = await concurrent(selected, trade => checkTrade(trade, mint, asOf, walletBudget, historyMs, perPage), range ? 8 : 4);
     const limits = new Set<string>();
     const sources = new Set<MigrationTrace['historySources'][number]>();
     const later: InternalBuy[] = [];
@@ -404,6 +414,7 @@ async function buildTrace(mint: string, window: TraceWindow): Promise<MigrationT
       const trade = selected[index];
       const buy = trade.side === 'buy';
       const coverage = buy ? result.buys : result.sells;
+      if (outcome.skipped) { limits.add('The review ran out of time before every selected wallet was checked.'); return; }
       coverage.attempted++;
       if (outcome.reason) limits.add(outcome.reason);
       if (outcome.capped) limits.add(`Some wallet histories reached the ${perPage}-transaction cap.`);

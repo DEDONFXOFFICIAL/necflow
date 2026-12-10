@@ -10,7 +10,7 @@ export function VerdictPill({ verdict }: { verdict: Verdict }) {
 }
 
 /** The migration read in plain sentences, shown under the flow map. */
-export function StoryCard({ trace, symbol }: { trace: MigrationTrace; symbol: string }) {
+export function StoryCard({ trace, symbol, onDeep }: { trace: MigrationTrace; symbol: string; onDeep?: () => void }) {
   const story = migrationStory(trace, symbol);
   return (
     <section className="story-card" aria-label="Migration summary in plain English">
@@ -21,6 +21,11 @@ export function StoryCard({ trace, symbol }: { trace: MigrationTrace; symbol: st
       <p className="story-headline">{story.headline}</p>
       {story.lines.map(line => <p key={line}>{line}</p>)}
       <p className="story-basis">{story.basis}</p>
+      {onDeep && trace.window === '30d' && trace.sample?.depth !== 'deep' && (
+        <button type="button" className="subtle-button story-deep" onClick={onDeep}>
+          Review more wallets (50 buyers and 50 sellers)
+        </button>
+      )}
     </section>
   );
 }

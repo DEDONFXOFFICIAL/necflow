@@ -58,12 +58,14 @@ export function Timeline({
   trace,
   window,
   onWindow,
+  onDeep,
 }: {
   token: Token;
   onToken: (token: Token, keyboard: boolean) => void;
   trace: MigrationTrace;
   window: TraceWindow;
   onWindow: (window: TraceWindow) => void;
+  onDeep?: () => void;
 }) {
   const [filter, setFilter] = useState<FlowFilter>('all');
   const [fullscreen, setFullscreen] = useState(false);
@@ -218,7 +220,7 @@ export function Timeline({
 
       <HeatStrip trace={trace} />
       <MigrationStats trace={trace} />
-      <StoryCard trace={trace} symbol={token.symbol} />
+      <StoryCard trace={trace} symbol={token.symbol} onDeep={onDeep} />
       <details className="analytics-details migration-note">
         <summary>Review coverage</summary>
         <SampleWindow trace={trace} />

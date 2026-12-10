@@ -16,9 +16,9 @@ import {
 import { graveyardCapLimits, historyRanges, isMint, isTokenRef } from '../../../lib/market-types';
 import { migrationIndexMinutes, migrationRefreshSeconds } from '../../../lib/migration-index';
 import { getHolderSnapshot, getMigrationTrace, getWalletPnlSignal } from '../../../lib/migration-trace';
-import { traceCacheSeconds, traceRangeCacheSeconds, traceWindows, type TraceWindow } from '../../../lib/trace-types';
+import { traceCacheSeconds, traceDepths, traceRangeCacheSeconds, traceWindows, type TraceDepth, type TraceWindow } from '../../../lib/trace-types';
 
-// The 30-day migration review follows up to 24 wallets through CoinGecko.
+// The 30-day migration review follows up to 100 wallets through CoinGecko.
 export const maxDuration = 60;
 
 const radarCors = { 'Access-Control-Allow-Origin': '*' };
@@ -89,9 +89,10 @@ export async function GET(request: Request) {
     if (operation === 'migration-evidence' || operation === 'holder-balances' || operation === 'wallet-pnl-signal' || operation === 'token-security') {
       if (!isMint(ref)) throw new MarketProblem(400, 'A Solana mint address is required.');
       const window = (params.get('window') ?? '24h') as TraceWindow;
-      if (operation === 'migration-evidence' && !traceWindows.includes(window)) throw new MarketProblem(400, 'Invalid migration window.');
+      const depth = (params.get('depth') ?? 'standard') as TraceDepth;
+      if (operation === 'migration-evidence' && (!traceWindows.includes(window) || !traceDepths.includes(depth))) throw new MarketProblem(400, 'Invalid migration window.');
       const seconds = operation === 'migration-evidence' && window === '30d' ? traceRangeCacheSeconds : traceCacheSeconds;
-      const data = operation === 'migration-evidence' ? await getMigrationTrace(ref, window)
+      const data = operation === 'migration-evidence' ? await getMigrationTrace(ref, window, depth)
         : operation === 'holder-balances' ? await getHolderSnapshot(ref)
         : operation === 'wallet-pnl-signal' ? await getWalletPnlSignal(ref) : await getTokenSecurity(ref);
       return read(data, seconds, { 'Cache-Control': `public, max-age=0, s-maxage=${seconds}` });

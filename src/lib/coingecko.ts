@@ -889,8 +889,20 @@ export const getMigrationRangeSample = unstable_cache(async (mint: string, days:
 }, ['solana-trace-range-v1'], { revalidate: 600 });
 
 const unsupportedTrace = new Map<string, number>();
+// Spaces paid lookups to about 7 a second (420 a minute) so a deep migration read stays under
+// the plan's per-minute limit and leaves room for the rest of the app.
+const paidGapMs = 1000 / 7;
+let nextPaidSlot = 0;
+async function paidSlot() {
+  const now = Date.now();
+  const at = Math.max(now, nextPaidSlot);
+  nextPaidSlot = at + paidGapMs;
+  if (at > now) await new Promise(resolve => setTimeout(resolve, at - now));
+}
+
 async function paidTrace<T>(endpoint: string, slug: string): Promise<T | null> {
   if (!pro() || (unsupportedTrace.get(slug) ?? 0) > Date.now()) return null;
+  await paidSlot();
   try { return await upstream<T>(endpoint); }
   catch (error) {
     if (error instanceof MarketProblem && error.status === 403) { unsupportedTrace.set(slug, Date.now() + 300_000); return null; }
@@ -980,7 +992,9 @@ export async function getTokenMetadata(mints: ReadonlySet<string>) {
   if (!mints.size) return result;
   const [listed, onchain] = await Promise.all([
     index().catch(() => []),
-    onchainTokenMetadata([...mints].slice(0, 20).sort()).catch(() => []),
+    // The multi-token endpoint takes up to 30 addresses per request.
+    Promise.all(Array.from({ length: Math.min(3, Math.ceil(mints.size / 30)) }, (_, index) =>
+      onchainTokenMetadata([...mints].sort().slice(index * 30, index * 30 + 30)).catch(() => []))).then(pages => pages.flat()),
   ]);
   for (const asset of onchain) {
     if (asset.address) result.set(asset.address, asset);

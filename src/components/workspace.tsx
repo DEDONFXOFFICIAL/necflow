@@ -379,8 +379,12 @@ function Workspace({
   const token = profile.data ?? (profile.loading ? knownToken : undefined);
   // The flow opens on the 30-day sample; 24H reads the main pool's latest trades.
   const [traceWindow, setTraceWindow] = useState<TraceWindow>('30d');
+  // A deep read (50 buyers and 50 sellers) runs only for the token it was asked for.
+  const [deepToken, setDeepToken] = useState<string | null>(null);
+  const deep = traceWindow === '30d' && !!token?.address && deepToken === token.address;
   const traceState = useMarket<MigrationTrace>(token?.address && (section === 'migration-timeline' || section === 'community-intelligence')
-    ? { op: 'migration-evidence', token: token.address, window: traceWindow } : null);
+    ? { op: 'migration-evidence', token: token.address, window: traceWindow, ...(deep ? { depth: 'deep' } : {}) } : null);
+  const requestDeep = token?.address ? () => setDeepToken(token.address!) : undefined;
   const trace = traceState.data;
 
   useEffect(() => {
@@ -490,6 +494,7 @@ function Workspace({
                   trace={trace}
                   window={traceWindow}
                   onWindow={setTraceWindow}
+                  onDeep={requestDeep}
                   onToken={(next, keyboard) => {
                     if (next.id === token.id) return;
                     focusAfterRefocus.current = keyboard ? next.id : null;
@@ -500,7 +505,7 @@ function Workspace({
                   }}
                 /> : <section className="timeline glass-panel timeline-shell research-panel">
                   <div className="research-heading"><h2>Migration flow map</h2><WindowToggle value={traceWindow} onChange={setTraceWindow} /></div>
-                  <EvidenceState loading={traceState.loading} loadingText={traceWindow === '30d' ? 'Reviewing 30 days of CoinGecko trades. This can take up to a minute…' : undefined} reason={traceState.error ?? trace?.reason ?? 'No Solana mint is available for this token.'} retry={traceState.error ? traceState.retry : undefined} />
+                  <EvidenceState loading={traceState.loading} loadingText={deep ? 'Reviewing 50 buyers and 50 sellers across 30 days of CoinGecko trades. This takes about a minute…' : traceWindow === '30d' ? 'Reviewing 30 days of CoinGecko trades. This can take up to 45 seconds…' : undefined} reason={traceState.error ?? trace?.reason ?? 'No Solana mint is available for this token.'} retry={traceState.error ? traceState.retry : undefined} />
                   {trace?.pool && <><Coverage trace={trace} side="buy" /><Coverage trace={trace} side="sell" /></>}
                 </section>}
                 <MigrationEvidence token={token} state={traceState} />

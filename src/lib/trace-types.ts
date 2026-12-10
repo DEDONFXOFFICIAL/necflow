@@ -73,7 +73,7 @@ export type MigrationTrace = {
   heat?: MigrationHeat;
   // '30d' samples every pool across the window; '24h' reads the main pool's latest trades.
   window?: TraceWindow;
-  sample?: { since: number; slices: number; minUsd: number };
+  sample?: { since: number; slices: number; minUsd: number; walletsPerSide?: number; depth?: TraceDepth };
   followUp?: TraceFollowUp;
   trend?: TraceSlice[];
   limitReason?: string; reason?: string;
@@ -88,6 +88,11 @@ export type TokenSecurity = { mintAuthority: boolean | null; freezeAuthority: bo
 export type WalletPnlSignal = { checked: number; usable: number; positive: number; bought: number; sold: number; wallets: number };
 export const traceWindows = ['30d', '24h'] as const;
 export type TraceWindow = (typeof traceWindows)[number];
+// The 30-day read reviews 25 buyers and 25 sellers; a deep read, on request, reviews 50 of each.
+export const traceDepths = ['standard', 'deep'] as const;
+export type TraceDepth = (typeof traceDepths)[number];
+export const traceWalletsPerSide: Record<TraceDepth, number> = { standard: 25, deep: 50 };
+export const traceDeepTimeoutMs = 62_000;
 export const traceRangeDays = 30;
 export const traceRangeSlices = 10;
 export const traceRangeHistoryHours = 24;
