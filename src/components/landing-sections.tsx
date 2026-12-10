@@ -43,7 +43,7 @@ function followLine(trace: MigrationTrace) {
   const parts = [
     rotated ? `${rotated} moved into other tokens` : null,
     parked ? `${parked} bought SOL or stablecoins` : null,
-    waiting ? `${waiting} have not bought yet` : null,
+    waiting ? `${waiting} ${waiting === 1 ? 'has' : 'have'} not bought yet` : null,
   ].filter(Boolean);
   return parts.length ? `We followed ${follow.sellers} sellers for up to ${follow.days} days: ${parts.join(', ')}.` : null;
 }
