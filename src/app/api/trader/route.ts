@@ -6,6 +6,9 @@ import { compareGraveyard } from '../../../lib/trader-comparisons';
 import { migrationDestinations, stableDestinations } from '../../../lib/trader-destinations';
 import { quoteExitCapacity } from '../../../lib/follow-swap';
 
+// Migrate reads the 30-day migration sample, which can take up to about 45 seconds when not cached.
+export const maxDuration = 60;
+
 const respond = (data: unknown, status = 200) => Response.json(data, {
   status, headers: { 'Cache-Control': 'private, no-store', 'X-Content-Type-Options': 'nosniff' },
 });

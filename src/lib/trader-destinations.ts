@@ -7,7 +7,12 @@ import type { TraceAsset } from './trace-types';
 type Route = { payout?: TraceAsset; paidWith: TraceAsset; count: number };
 type Destination = {
   mint: string; symbol: string; name: string; logo?: string;
-  count: number; paths: Route[];
+  count: number; paths: Route[]; hours: number[];
+};
+
+const median = (values: number[]) => {
+  const sorted = [...values].sort((a, b) => a - b);
+  return sorted.length ? sorted[Math.floor((sorted.length - 1) / 2)] : null;
 };
 
 export async function stableDestinations(mint: string) {
@@ -16,27 +21,45 @@ export async function stableDestinations(mint: string) {
 }
 
 export async function migrationDestinations(mint: string) {
-  const [trace, stables] = await Promise.all([getMigrationTrace(mint), getSolanaStablecoins()]);
+  // NecTrader reads the 30-day sample, with each seller followed up to 30 days after the sale.
+  const [trace, stables] = await Promise.all([getMigrationTrace(mint, '30d'), getSolanaStablecoins()]);
   const stableMints = new Set(stables.map(asset => asset.mint));
   const destinations = new Map<string, Destination>();
   for (const row of trace.laterBuys) {
     const asset = row.asset;
     if (!asset.mint || !isMint(asset.mint) || asset.mint === mint || asset.group === 'stablecoins' || stableMints.has(asset.mint)) continue;
     const next = destinations.get(asset.mint) ?? {
-      mint: asset.mint, symbol: asset.label, name: asset.name ?? asset.label, logo: asset.logo, count: 0, paths: [],
+      mint: asset.mint, symbol: asset.label, name: asset.name ?? asset.label, logo: asset.logo, count: 0, paths: [], hours: [],
     };
+    if (row.afterHours !== undefined) next.hours.push(row.afterHours);
     const prior = next.paths.find(path => path.payout?.id === row.payoutAsset?.id && path.paidWith.id === row.paidWith.id);
     if (prior) prior.count++;
     else next.paths.push({ payout: row.payoutAsset, paidWith: row.paidWith, count: 1 });
     next.count++;
     destinations.set(asset.mint, next);
   }
+  // What sellers received at the sale itself, by share of reviewed USD.
+  const payoutTotals = new Map<string, { label: string; mint?: string; logo?: string; usd: number }>();
+  for (const row of trace.destinations) {
+    const key = row.asset.mint ?? row.asset.label;
+    const entry = payoutTotals.get(key) ?? { label: row.asset.label.replace(/ retained in window$/, ''), mint: row.asset.mint, logo: row.asset.logo, usd: 0 };
+    entry.usd += row.usd;
+    payoutTotals.set(key, entry);
+  }
+  const payoutUsd = [...payoutTotals.values()].reduce((sum, row) => sum + row.usd, 0);
+  const parked = trace.laterBuys.filter(row => row.asset.group === 'sol' || row.asset.group === 'stablecoins' || (row.asset.mint && stableMints.has(row.asset.mint))).length;
   return {
+    window: trace.window ?? '24h', sampleDays: trace.sample ? Math.max(1, Math.round((trace.asOf - trace.sample.since) / 86_400_000)) : null,
+    followDays: trace.followUp?.days ?? null, followed: trace.followUp?.sellers ?? null, bought: trace.followUp?.bought ?? null,
+    parked, heat: trace.heat?.score ?? null,
+    payouts: payoutUsd > 0 ? [...payoutTotals.values()].sort((a, b) => b.usd - a.usd).slice(0, 3)
+      .map(({ usd, ...row }) => ({ ...row, share: usd / payoutUsd })) : [],
     pool: trace.pool, span: trace.span, hours: trace.historyHours,
     sellers: trace.sells.wallets, reviewed: trace.sells.matched, history: trace.sells.historyWallets,
     sampleTrades: trace.sells.trades, purchases: trace.laterBuys.length,
     sources: trace.historySources, reason: trace.reason, limit: trace.limitReason,
     rows: [...destinations.values()].sort((a, b) => b.count - a.count || a.symbol.localeCompare(b.symbol))
-      .map(row => ({ ...row, share: row.count / trace.laterBuys.length })),
+      .map(({ hours, ...row }) => ({ ...row, share: row.count / trace.laterBuys.length,
+        typicalDays: hours.length ? Math.round((median(hours)! / 24) * 10) / 10 : null })),
   };
 }
