@@ -126,7 +126,11 @@ function headline(trace: MigrationTrace, symbol: string, verdict: Verdict) {
   const sold = flow ? pct(share(flow.sell, flow.buy + flow.sell)) : '';
   switch (verdict) {
     case 'accumulating': return `More money is coming into ${symbol} than leaving it. Buyers made up ${flow ? pct(share(flow.buy, flow.buy + flow.sell)) : 'most'} of the large trades.`;
-    case 'rotating': return `Sellers are leaving ${symbol} for other tokens${into}.`;
+    case 'rotating': {
+      const lead = !flow || Math.abs(flow.net) < 0.1 ? `Buying and selling of ${symbol} are roughly balanced, but`
+        : flow.net > 0 ? `More money is coming into ${symbol} than leaving, but` : `More money is leaving ${symbol} than coming in, and`;
+      return `${lead} ${pct(trace.heat?.score ?? 0)} of the reviewed sell value moved into other tokens${into}.`;
+    }
     case 'exiting': return `More money is leaving ${symbol} than coming in (${sold} of large trades were sells). So far, the sellers we followed mostly stayed in SOL or stablecoins rather than buying a new coin.`;
     case 'balanced': return `Money is moving into and out of ${symbol} at about the same rate.`;
     default: return `There is not enough reviewed trading to read ${symbol}'s flows yet.`;
