@@ -445,7 +445,7 @@
   flex-wrap: wrap;
   gap: 5px 14px;
   min-height: 41px;
-  padding-block: 6px;
+  padding: 6px 20px;
   border-block: 1px solid var(--line);
   color: var(--secondary);
   font-size: 11px;
