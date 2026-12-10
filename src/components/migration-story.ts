@@ -73,7 +73,7 @@ function nextMoves(trace: MigrationTrace) {
     parked ? `${parked} bought SOL or stablecoins` : null,
     waiting ? `${waiting} ${waiting === 1 ? 'has' : 'have'} not bought anything since (still holding the payout, or moved it elsewhere)` : null,
   ].filter(Boolean) as string[];
-  let text = `We followed ${followed} sellers for up to ${follow?.days ?? traceRangeDays} days after the sale: ${list.format(parts)}.`;
+  let text = `We followed ${followed} sellers from their sale until today (up to ${follow?.days ?? traceRangeDays} days): ${list.format(parts)}.`;
   const later = buys.map(row => row.afterHours).filter((hours): hours is number => hours !== undefined);
   const slow = later.filter(hours => hours > 24);
   if (slow.length) {
