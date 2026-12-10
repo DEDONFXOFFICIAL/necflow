@@ -27,7 +27,9 @@ export async function migrationDestinations(mint: string) {
   const destinations = new Map<string, Destination>();
   for (const row of trace.laterBuys) {
     const asset = row.asset;
-    if (!asset.mint || !isMint(asset.mint) || asset.mint === mint || asset.group === 'stablecoins' || stableMints.has(asset.mint)) continue;
+    // SOL and stablecoins are parking, counted in `parked`, not a token to migrate into.
+    if (!asset.mint || !isMint(asset.mint) || asset.mint === mint || asset.group === 'stablecoins' || asset.group === 'sol'
+      || asset.group === 'wraps' || stableMints.has(asset.mint)) continue;
     const next = destinations.get(asset.mint) ?? {
       mint: asset.mint, symbol: asset.label, name: asset.name ?? asset.label, logo: asset.logo, count: 0, paths: [], hours: [],
     };
@@ -47,7 +49,8 @@ export async function migrationDestinations(mint: string) {
     payoutTotals.set(key, entry);
   }
   const payoutUsd = [...payoutTotals.values()].reduce((sum, row) => sum + row.usd, 0);
-  const parked = trace.laterBuys.filter(row => row.asset.group === 'sol' || row.asset.group === 'stablecoins' || (row.asset.mint && stableMints.has(row.asset.mint))).length;
+  const parked = trace.laterBuys.filter(row => row.asset.group === 'sol' || row.asset.group === 'wraps' || row.asset.group === 'stablecoins'
+    || (row.asset.mint && stableMints.has(row.asset.mint))).length;
   return {
     window: trace.window ?? '24h', sampleDays: trace.sample ? Math.max(1, Math.round((trace.asOf - trace.sample.since) / 86_400_000)) : null,
     followDays: trace.followUp?.days ?? null, followed: trace.followUp?.sellers ?? null, bought: trace.followUp?.bought ?? null,
