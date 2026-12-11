@@ -1951,7 +1951,8 @@ output.swap-amount.loading {
 /* Trending on Solana now: a ranked top 10, matching NecTrader */
 .trending-list {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  /* Two columns only when each card has room for its buys and sells, e.g. not beside the Nec AI panel. */
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 470px), 1fr));
   gap: 6px 12px;
   margin: 0;
   padding: 0;
