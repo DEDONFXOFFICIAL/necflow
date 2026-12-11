@@ -77,7 +77,7 @@ const discovery = [
     id: 'migration-radar',
     label: 'Migration Radar',
     icon: Radar,
-    detail: 'Watch active pools and emerging on-chain trading venues.',
+    detail: 'Find Solana tokens where new money keeps flowing in: more buying than selling, real liquidity, no rollover.',
   },
   {
     id: 'graveyard',
@@ -90,7 +90,7 @@ const discovery = [
     id: 'token-explorer',
     label: 'Token Explorer',
     icon: Compass,
-    detail: 'Find a Solana token market to trace. Each row opens its migration flow.',
+    detail: 'Browse live Solana token markets, by 24h volume or market cap. Each row opens its migration flow.',
   },
 ] as const;
 
@@ -99,7 +99,7 @@ const dataSources: Record<Section, string> = {
   'migration-index': 'Main-pool trades and USD volume',
   'community-intelligence': 'Wallet trades, top holders and holder counts',
   overview: 'Prices, market caps, volume and token info',
-  'migration-radar': 'Trending Solana pools',
+  'migration-radar': 'Trending and most-traded Solana pools, with buy and sell volume',
   'token-explorer': 'Solana token markets',
   graveyard: 'Market-cap history',
 };

@@ -4,6 +4,8 @@ This log covers NecFlow work from December 1, 2026, the Long Tail hackathon star
 
 ## 2026-12-11
 
+- Migration Radar is now "Where new money is flowing": Solana tokens where more dollars bought than sold over 24 hours and 6 hours, with more buyers than sellers, at least $20K liquidity, and no rollover (down 35% in 24h or 25% in 6h). Bot-like pools (almost no sellers, volume over 40 times liquidity, or dust-sized trades) and stablecoins and wrapped coins are left out, and the page says how many were left out and why. Tokens under 3 days old or up more than 100% today are listed apart as unproven. Market cap does not matter: tokens rank by net inflow against pool size. Refreshed every 5 minutes.
+- Token Explorer opens sorted by 24h volume instead of market cap, so the order follows today's trading.
 - The connected wallet now sits in the top bar like any Solana app (wallet icon and short address, with copy, Solscan and disconnect) and reconnects on the next visit when the wallet allows it. The swap no longer shows the wallet or a connect button.
 - The Follow and Exit swap is rebuilt as a standard swap card: You pay and You receive stacked with the amount on the left and the token on the right, your balance on both, 10/25/50/75% and Max of your balance (Max keeps a little SOL for fees), a flip button, and a live Jupiter quote that loads as you type and refreshes before it expires. One button walks through Enter an amount, Not enough balance, Follow, Confirm in your wallet and Swap confirmed.
 - NecTrader 1.0.10 has its own QR scanner: tap the scan button to read a NecFlow Follow code, a NecFlow token link or any Solana token address, and Send can scan a recipient's wallet. The Follow QR on the web now says so.

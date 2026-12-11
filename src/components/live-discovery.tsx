@@ -9,6 +9,7 @@ import {
   Radar,
   Search,
   TrendingDown,
+  TrendingUp,
   X,
 } from 'lucide-react';
 import { useEffect, useId, useRef, useState } from 'react';
@@ -22,7 +23,8 @@ import {
   type DirectoryPage,
   type GraveyardAsset,
   type GraveyardPage,
-  type RadarPage,
+  type InflowPool,
+  type InflowRadar,
 } from '../lib/market-types';
 import type { MigrationTrace } from '../lib/trace-types';
 import { DataStatus } from './market-analysis';
@@ -48,11 +50,7 @@ const directorySorts = [
   { value: 'change', label: '24h change on this page' },
 ] as const;
 
-const radarSorts = [
-  { value: 'trend', label: 'Trending' },
-  { value: 'volume', label: 'Volume on this page' },
-  { value: 'new', label: 'Newest on this page' },
-] as const;
+const inflowFreshDays = 3;
 
 const graveyardLimits = graveyardCapLimits.map((value) => ({ value, label: `Below $${number.format(value)}` }));
 
@@ -92,7 +90,7 @@ function Pager({
 
 export function TokenExplorer() {
   const [kind, setKind] = useState('meme');
-  const [sort, setSort] = useState('cap');
+  const [sort, setSort] = useState('volume');
   const [page, setPage] = useState(1);
   const state = useMarket<DirectoryPage>({
     op: 'directory',
@@ -110,7 +108,7 @@ export function TokenExplorer() {
         </span>
         <div>
           <h2>Solana market directory</h2>
-          <p>Solana token markets in USD</p>
+          <p>Live Solana token markets in USD, refreshed every 5 minutes</p>
         </div>
         {!state.loading && <EvidenceTag status={data?.rows.length ? 'Observed' : 'Unavailable'} />}
       </div>
@@ -469,15 +467,57 @@ export function Graveyard() {
   );
 }
 
+const signed = (value: number | null) => value === null ? '—' : (value > 0 ? '+' : value < 0 ? '−' : '') + usd(Math.abs(value), true);
+const age = (days: number | null) => days === null ? 'Age unknown' : days < 1 ? `${Math.max(1, Math.round(days * 24))}h old`
+  : `${Math.floor(days)} day${Math.floor(days) === 1 ? '' : 's'} old`;
+
+function InflowCard({ pool, fresh }: { pool: InflowPool; fresh?: boolean }) {
+  return (
+    <WorkspaceLink className="pool-card inflow-card" prefetch={false} view="migration-timeline" token={pool.token.id}>
+      <div className="pool-title">
+        <TokenIcon token={pool.token} />
+        <div>
+          <strong>{pool.token.symbol} <span className="inflow-name">{pool.token.name}</span></strong>
+          <small>{pool.dex} · {age(pool.ageDays)}</small>
+        </div>
+        <ArrowUpRight size={17} aria-hidden="true" />
+      </div>
+      <p className="inflow-net"><strong>{signed(pool.net.h24)}</strong> net in 24h</p>
+      <p className="inflow-windows">
+        <span data-negative={(pool.net.h6 ?? 0) < 0}>6h {signed(pool.net.h6)}</span>
+        <span data-negative={(pool.net.h1 ?? 0) < 0}>1h {signed(pool.net.h1)}</span>
+      </p>
+      <dl>
+        <div>
+          <dt>Buyers · sellers</dt>
+          <dd>{pool.buyers === null ? '—' : number.format(pool.buyers)} · {pool.sellers === null ? '—' : number.format(pool.sellers)}</dd>
+        </div>
+        <div>
+          <dt>Liquidity</dt>
+          <dd>{usd(pool.liquidity, true)}</dd>
+        </div>
+        <div>
+          <dt>24h price</dt>
+          <dd className="market-change" data-negative={(pool.change ?? 0) < 0}>{changePercent(pool.change)}</dd>
+        </div>
+      </dl>
+      <small>{fresh ? 'Unproven: new or up sharply today. ' : ''}24h net inflow is {pool.ratio < 0.01 ? 'under 1%' : `${Math.round(pool.ratio * 100)}%`} of the pool&apos;s liquidity.</small>
+    </WorkspaceLink>
+  );
+}
+
 export function MigrationRadar() {
-  const [page, setPage] = useState(1);
-  const [order, setOrder] = useState('trend');
-  const state = useMarket<RadarPage>({ op: 'radar-page', page: String(page) });
-  const cards = [...(state.data?.rows ?? [])];
-  if (order === 'volume')
-    cards.sort((a, b) => (b.volume ?? -1) - (a.volume ?? -1));
-  if (order === 'new')
-    cards.sort((a, b) => (b.created ?? '').localeCompare(a.created ?? ''));
+  const state = useMarket<InflowRadar>({ op: 'inflow' }, 300_000);
+  const data = state.data;
+  const left = data?.left;
+  const leftOut = left ? [
+    left.rolled && `${left.rolled} rolled over`,
+    left.leaving && `${left.leaving} with money leaving`,
+    left.few && `${left.few} with more sellers than buyers`,
+    left.bots && `${left.bots} with bot-like trading`,
+    left.thin && `${left.thin} too thin (under $20K liquidity, $25K volume or 100 buyers)`,
+    left.pegged && `${left.pegged} stablecoins or wrapped coins`,
+  ].filter(Boolean).join(', ') : '';
 
   return (
     <>
@@ -486,15 +526,15 @@ export function MigrationRadar() {
           <Radar size={21} />
         </span>
         <div>
-          <h2>Solana pool activity</h2>
+          <h2>Where new money is flowing</h2>
           <p>
-            Trading and liquidity in trending pools can surface
-            destinations to investigate. They do not identify migrating capital,
-            whales, or the source of incoming funds.
+            Solana tokens where more dollars bought than sold over the last 24 hours and the last 6 hours, with more
+            buyers than sellers, real liquidity and no rollover. Market cap does not matter. Ranked by net inflow
+            against pool size, refreshed every 5 minutes.
           </p>
         </div>
         <span className="data-badge">
-          <span className="status-dot" /> {state.loading ? 'Loading' : cards.length ? 'Observed' : 'Unavailable'}
+          <span className="status-dot" /> {state.loading ? 'Loading' : data ? 'Live' : 'Unavailable'}
         </span>
       </div>
       <section className="research-panel radar-panel">
@@ -503,72 +543,36 @@ export function MigrationRadar() {
             <Activity size={19} />
           </span>
           <div>
-            <h2>Trending destinations</h2>
-            <p>24-hour trading window</p>
+            <h2>Steady inflow</h2>
+            <p>At least {inflowFreshDays} days old and not a one-day pump</p>
           </div>
-          <WorkspaceSelect label="Sort trending pools" prefix="Sort" value={order} choices={radarSorts} onChange={setOrder} />
+          {!state.loading && <EvidenceTag status={data?.steady.length ? 'Observed' : 'Unavailable'} />}
         </div>
-        {!state.loading && <EvidenceTag status={cards.length ? 'Observed' : 'Unavailable'} />}
         {state.loading || state.error ? (
           <DataStatus {...state} />
-        ) : cards.length ? (
-          <div className="pool-grid">
-            {cards.map((pool) => (
-              <WorkspaceLink
-                key={pool.id}
-                className="pool-card"
-                prefetch={false}
-                view="migration-timeline"
-                token={pool.token.id}
-              >
-                <div className="pool-title">
-                  <TokenIcon token={pool.token} />
-                  <div>
-                    <strong>{pool.name}</strong>
-                    <small>{pool.dex}</small>
-                  </div>
-                  <ArrowUpRight size={17} />
-                </div>
-                <dl>
-                  <div>
-                    <dt>24h volume</dt>
-                    <dd>{usd(pool.volume, true)}</dd>
-                  </div>
-                  <div>
-                    <dt>Current liquidity</dt>
-                    <dd>{usd(pool.liquidity, true)}</dd>
-                  </div>
-                  <div>
-                    <dt>24h move</dt>
-                    <dd
-                      className="market-change"
-                      data-negative={(pool.change ?? 0) < 0}
-                    >
-                      {changePercent(pool.change)}
-                    </dd>
-                  </div>
-                </dl>
-                <small>
-                  {pool.buys === null || pool.sells === null
-                    ? 'Trade counts unavailable'
-                    : `${number.format(pool.buys)} buys · ${number.format(pool.sells)} sells`}{' '}
-                  {pool.created && !Number.isNaN(Date.parse(pool.created))
-                    ? `· Pool since ${shortDate.format(new Date(pool.created))}`
-                    : ''}
-                </small>
-              </WorkspaceLink>
-            ))}
-          </div>
+        ) : data?.steady.length ? (
+          <div className="pool-grid">{data.steady.map(pool => <InflowCard key={pool.id} pool={pool} />)}</div>
         ) : (
-          <DataStatus empty="No trending pools are available on this page." />
-        )}
-        {state.data && (
-          <div className="workbench-footer">
-            <span>Observed pool activity</span>
-            <Pager page={state.data.page} hasNext={state.data.hasNext} setPage={setPage} />
-          </div>
+          <DataStatus empty="No token passes every check right now. Money is not flowing steadily into any reviewed token." />
         )}
       </section>
+      {data && data.fresh.length > 0 && <section className="research-panel radar-panel">
+        <div className="research-heading">
+          <span className="panel-icon">
+            <TrendingUp size={19} />
+          </span>
+          <div>
+            <h2>New or spiking</h2>
+            <p>Money is coming in, but the token is under {inflowFreshDays} days old or up more than 100% today. Unproven.</p>
+          </div>
+        </div>
+        <div className="pool-grid">{data.fresh.map(pool => <InflowCard key={pool.id} pool={pool} fresh />)}</div>
+      </section>}
+      {data && <p className="research-note inflow-footnote">
+        Reviewed {number.format(data.reviewed)} tokens from CoinGecko&apos;s trending and most-traded Solana pools at{' '}
+        {new Date(data.at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}.{leftOut ? ` Left out: ${leftOut}.` : ''}{' '}
+        Net inflow is buy volume minus sell volume in each token&apos;s deepest pool.
+      </p>}
     </>
   );
 }

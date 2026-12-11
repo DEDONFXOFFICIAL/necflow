@@ -1906,3 +1906,44 @@ output.swap-amount.loading {
     gap: 4px;
   }
 }
+
+/* Inflow radar cards */
+.inflow-card .pool-title strong {
+  font-size: 14px;
+}
+.inflow-name {
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 500;
+}
+.inflow-net {
+  margin: 11px 0 2px;
+  color: var(--secondary);
+  font-size: 12px;
+}
+.inflow-net strong {
+  margin-right: 4px;
+  color: var(--accent-ink);
+  font: 670 22px/1.1 var(--display);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.03em;
+}
+.inflow-windows {
+  display: flex;
+  gap: 12px;
+  margin: 0;
+  color: var(--secondary);
+  font-size: 11.5px;
+  font-variant-numeric: tabular-nums;
+}
+.inflow-windows [data-negative='true'] {
+  color: var(--muted);
+}
+.inflow-card > small {
+  display: block;
+  line-height: 1.4;
+}
+.inflow-footnote {
+  margin: 0;
+  padding-inline: 2px;
+}
