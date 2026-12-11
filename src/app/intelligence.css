@@ -1517,6 +1517,13 @@ html[data-theme='light'] .app {
 .pulse-high {
   margin-bottom: 12px;
 }
+.pulse-high .market-metric:first-child {
+  padding-left: 0;
+}
+.market-metric dd.pulse-when {
+  font-size: clamp(14px, 1.5vw, 19px);
+  letter-spacing: -0.02em;
+}
 .pulse-table-wrap {
   overflow-x: auto;
 }
@@ -1545,4 +1552,16 @@ html[data-theme='light'] .app {
 .pulse-table td {
   color: var(--text);
   font-weight: 600;
+}
+@media (max-width: 640px) {
+  .pulse-high .market-metric:nth-child(3) {
+    padding-left: 0;
+  }
+  .pulse-table {
+    font-size: 12.5px;
+  }
+  .pulse-table th,
+  .pulse-table td {
+    padding: 7px 4px;
+  }
 }

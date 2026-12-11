@@ -33,10 +33,10 @@ export function TradingPulse({ token }: { token: TokenProfile }) {
       </div>
       {!data ? <p className="research-note" role="status">{pulse.error ?? 'Reading live trading…'}</p> : <>
         {high && <dl className="market-metrics pulse-high">
-          <div><dt>All-time high</dt><dd>{usd(high.price)}</dd></div>
-          {high.cap !== null && <div><dt>Market cap at the high</dt><dd>{usd(high.cap, true)}</dd></div>}
-          <div><dt>From the high</dt><dd>{fromHigh === null ? '—' : `${(fromHigh * 100).toFixed(fromHigh > -0.1 ? 1 : 0)}%`}</dd></div>
-          <div><dt>High reached</dt><dd>{day.format(high.at)} UTC</dd></div>
+          <div className="market-metric"><dt>All-time high</dt><dd>{usd(high.price)}</dd></div>
+          {high.cap !== null && <div className="market-metric"><dt>Market cap at the high</dt><dd>{usd(high.cap, true)}</dd></div>}
+          <div className="market-metric"><dt>From the high</dt><dd>{fromHigh === null ? '—' : `${(fromHigh * 100).toFixed(fromHigh > -0.1 ? 1 : 0)}%`}</dd></div>
+          <div className="market-metric"><dt>High reached</dt><dd className="pulse-when">{day.format(high.at)} UTC</dd></div>
         </dl>}
         <div className="pulse-table-wrap">
           <table className="pulse-table">
