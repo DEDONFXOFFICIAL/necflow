@@ -53,7 +53,11 @@ type UseTool = (name: string, input: Record<string, unknown>) => Promise<string>
 
 async function runClaude(history: ChatTurn[], context: string | undefined, useTool: UseTool, emit: (event: AgentEvent) => void) {
   const client = new Anthropic();
-  const model = process.env.NEC_AI_MODEL || 'claude-opus-5-5';
+  // Haiku keeps a public page affordable; NEC_AI_MODEL can pick a larger Claude model.
+  const model = process.env.NEC_AI_MODEL || 'claude-haiku-5-5';
+  // Only these models accept the server-side refusal fallback; Haiku rejects it.
+  const fallback = /^claude-(opus-5|sonnet-5-5|fable-5)/.test(model)
+    ? { betas: ['server-side-fallback-2026-07-01'], fallbacks: 'default' as const } : {};
   const tools: Anthropic.Beta.BetaTool[] = toolSpecs.map(spec => ({
     name: spec.name, description: spec.description,
     input_schema: spec.parameters as unknown as Anthropic.Beta.BetaTool['input_schema'],
@@ -67,8 +71,7 @@ async function runClaude(history: ChatTurn[], context: string | undefined, useTo
       tools,
       messages,
       output_config: { effort: 'medium' },
-      betas: ['server-side-fallback-2026-07-01'],
-      fallbacks: 'default',
+      ...fallback,
     });
     if (response.stop_reason === 'refusal') {
       emit({ type: 'error', text: 'Nec AI could not answer that one. Try asking about a token, a comparison or the Migration Radar.' });
