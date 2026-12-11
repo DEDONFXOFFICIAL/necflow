@@ -511,7 +511,7 @@ export function MigrationRadar() {
   const data = state.data;
   const left = data?.left;
   const leftOut = left ? [
-    left.leaving && `${left.leaving} with more holders leaving than joining`,
+    left.leaving && `${left.leaving} where holders were not clearly joining (fewer than 51% of traders buying, or more leaving in the last 6 hours)`,
     left.rolled && `${left.rolled} that rolled over`,
     left.bots && `${left.bots} with bot-like trading`,
     left.small && `${left.small} too small (under 100 buyers today or a pool under $20K)`,
@@ -527,7 +527,7 @@ export function MigrationRadar() {
         <div>
           <h2>Where communities are growing</h2>
           <p>
-            Solana tokens that more wallets bought than sold over the last 24 hours and the last 6 hours, in a real pool,
+            Solana tokens that more wallets bought than sold over the last 24 hours and the last 6 hours (at least 51% of the day&apos;s traders buying), in a real pool,
             without bot-like trading or a rollover. Size does not matter: tokens rank by how many of the day&apos;s traders
             were buying. Refreshed every 5 minutes.
           </p>

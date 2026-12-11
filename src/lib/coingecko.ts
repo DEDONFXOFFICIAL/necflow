@@ -1606,6 +1606,8 @@ const radarPegged = new Set(['SOL', 'WSOL', 'USDC', 'USDT', 'USD1', 'USDS', 'USD
   'JLP', 'HSOL', 'BNSOL', 'STSOL', 'VSOL', 'DSOL', 'BBSOL', 'XAUT', 'PAXG']);
 export const radarRules = {
   liquidity: 20_000, volume: 25_000, buyers: 100, rolled24: -35, rolled6: -25, spike24: 100, freshDays: 3,
+  // At least 51% of the day's traders buying: a near tie is not growth.
+  buyerShare: 0.51,
   // Bot-like: almost no sellers, a pool churned far beyond its depth, or a swarm of dust-sized trades.
   sellerFloor: 0.1, turnover: 40, averageTrade: 5,
 };
@@ -1676,7 +1678,8 @@ export const getCommunityRadar = unstable_cache(async (): Promise<CommunityRadar
       const { buyers: joined, sellers: gone } = people[window];
       return [window, joined === null || gone === null ? null : joined - gone];
     })) as Record<CommunityWindow, number | null>;
-    if (!(net.h24 && net.h24 > 0) || !(net.h6 && net.h6 > 0)) { left.leaving++; continue; }
+    const total = (buyers ?? 0) + (sellers ?? 0);
+    if (!(net.h24 && net.h24 > 0) || !(net.h6 && net.h6 > 0) || (total > 0 && (buyers ?? 0) / total < radarRules.buyerShare)) { left.leaving++; continue; }
     const createdAt = Date.parse(a.pool_created_at ?? '');
     const ageDays = Number.isNaN(createdAt) ? null : (now - createdAt) / dayMs;
     const row: CommunityPool = {
@@ -1698,4 +1701,4 @@ export const getCommunityRadar = unstable_cache(async (): Promise<CommunityRadar
     reviewed: seen.size,
     at: now,
   };
-}, ['solana-community-radar-v1'], { revalidate: 300 });
+}, ['solana-community-radar-v2'], { revalidate: 300 });
