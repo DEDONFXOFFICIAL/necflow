@@ -1607,13 +1607,13 @@ export type YoungTokenStats = {
 type TopPoolToken = { id: string; type: string; attributes: OnchainAsset & { market_cap_usd?: string; fdv_usd?: string; volume_usd?: { h24?: string } };
   relationships?: { top_pools?: { data?: { id: string }[] } } };
 type TopPool = Pool & { type: string };
-export const getYoungTokenStats = unstable_cache(async (mints: string[]): Promise<YoungTokenStats[]> => {
-  const batches = Array.from({ length: Math.ceil(mints.length / 30) }, (_, i) => mints.slice(i * 30, i * 30 + 30));
-  const pages = await Promise.all(batches.map(batch => upstream<{ data: TopPoolToken[]; included?: TopPool[] }>(
+/** One batch of up to 30 tokens. A failed batch throws, so it is retried instead of cached as empty. */
+const youngTokenBatch = unstable_cache(async (batch: string[]): Promise<YoungTokenStats[]> => {
+  const page = await upstream<{ data: TopPoolToken[]; included?: TopPool[] }>(
     `/onchain/networks/solana/tokens/multi/${batch.join(',')}?include=top_pools`,
-  ).catch(() => ({ data: [] as TopPoolToken[], included: [] as TopPool[] }))));
-  const pools = new Map(pages.flatMap(page => page.included ?? []).filter(row => row.type === 'pool').map(row => [row.id, row]));
-  const rows = pages.flatMap(page => page.data).filter(row => row.type === 'token' && isMint(row.attributes.address)).map(row => {
+  );
+  const pools = new Map((page.included ?? []).filter(row => row.type === 'pool').map(row => [row.id, row]));
+  const rows = (page.data ?? []).filter(row => row.type === 'token' && isMint(row.attributes.address)).map(row => {
     const a = row.attributes;
     const own = (row.relationships?.top_pools?.data ?? []).map(ref => pools.get(ref.id)).filter((pool): pool is TopPool => Boolean(pool));
     const created = own.map(pool => Date.parse(pool.attributes.pool_created_at ?? '')).filter(time => !Number.isNaN(time));
@@ -1634,4 +1634,12 @@ export const getYoungTokenStats = unstable_cache(async (mints: string[]): Promis
   });
   const tokens = await withOnchainLogos(rows.map(row => row.token));
   return rows.map((row, i) => ({ ...row, token: tokens[i] }));
-}, ['solana-young-token-stats-v1'], { revalidate: 300 });
+}, ['solana-young-token-batch-v1'], { revalidate: 600 });
+
+/** Market cap, launch time and the last day's buyers and sellers for a set of tokens; failed batches are left out. */
+export async function getYoungTokenStats(mints: string[]): Promise<YoungTokenStats[]> {
+  const sorted = [...new Set(mints)].sort();
+  const batches = Array.from({ length: Math.ceil(sorted.length / 30) }, (_, i) => sorted.slice(i * 30, i * 30 + 30));
+  const pages = await Promise.all(batches.map(batch => youngTokenBatch(batch).catch(() => [])));
+  return pages.flat();
+}

@@ -26,7 +26,7 @@ async function turn<T>(work: () => Promise<T>) {
   }
 }
 
-/** Where one big token's sellers went next, kept for three hours. */
+/** Where one big token's sellers went next, kept for six hours: a 30-day picture changes slowly. */
 const sourceMoves = unstable_cache(async (mint: string) => turn(async () => {
   const trace = await getMigrationTrace(mint, '30d');
   const moves = trace.laterBuys
@@ -36,7 +36,7 @@ const sourceMoves = unstable_cache(async (mint: string) => turn(async () => {
   // A trace that followed nobody (the API was busy) is not kept, so the next visit tries again.
   if (!followed && !moves.length) throw new Error('No sellers were followed.');
   return { followed, moves };
-}), ['radar-big-community-moves-v2'], { revalidate: 10_800 });
+}), ['radar-big-community-moves-v2'], { revalidate: 21_600 });
 
 const bigCommunities = unstable_cache(async () => {
   const pages = await Promise.all([1, 2].map(page => getDirectory('', 'meme', 'volume', page).catch(() => null)));
