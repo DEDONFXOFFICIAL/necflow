@@ -80,7 +80,7 @@ export function ChatLauncher({
         aria-describedby={instructions}
         aria-haspopup={mobile ? 'dialog' : undefined}
         aria-expanded={open}
-        aria-controls={open ? 'ask-necflow-panel' : undefined}
+        aria-controls={open ? 'nec-ai-panel' : undefined}
         tabIndex={open && !mobile ? -1 : undefined}
         onPointerDown={(event) => {
           if (event.button !== 0 || !event.isPrimary) return;

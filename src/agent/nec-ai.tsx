@@ -1,6 +1,6 @@
 'use client';
 
-import { ArrowUp, RotateCcw, Sparkles } from 'lucide-react';
+import { ArrowUp, RotateCcw, Sparkles, X } from 'lucide-react';
 import { Fragment, useEffect, useRef, useState, type FormEvent, type KeyboardEvent, type ReactNode } from 'react';
 import { changePercent, number, usd } from '../lib/market-types';
 import type { BriefCard, Card, RadarCard } from '../lib/nec-ai/tools';
@@ -134,8 +134,9 @@ async function ask(turns: Turn[], question: string, context: string | undefined,
   update({ done: true, status: undefined });
 }
 
-/** Nec AI: ask anything about Solana communities; answers come from NecFlow's own data. */
-export function NecAI({ token }: { token?: { symbol: string; id: string } }) {
+/** Nec AI: ask anything about Solana communities; answers come from NecFlow's own data.
+ * With `onClose` it is drawn as the side panel, with a header and a close button. */
+export function NecAI({ token, onClose }: { token?: { symbol: string; id: string }; onClose?: () => void }) {
   const [turns, setTurns] = useState<Turn[]>([]);
   const [draft, setDraft] = useState('');
   const log = useRef<HTMLDivElement>(null);
@@ -184,7 +185,11 @@ export function NecAI({ token }: { token?: { symbol: string; id: string } }) {
   }
 
   return (
-    <section className="nec-ai glass-panel">
+    <section className={onClose ? 'nec-ai' : 'nec-ai glass-panel'} data-panel={onClose ? 'true' : undefined}>
+      {onClose && <header className="nec-ai-head">
+        <h2><Sparkles size={16} aria-hidden="true" /> Nec AI</h2>
+        <button type="button" className="icon-button" aria-label="Close Nec AI" onClick={onClose}><X size={17} aria-hidden="true" /></button>
+      </header>}
       <div className="nec-ai-log" ref={log} role="log" aria-label="Nec AI conversation" aria-live="polite">
         {!turns.length ? (
           <div className="nec-ai-empty">

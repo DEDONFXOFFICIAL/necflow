@@ -32,7 +32,7 @@ import {
   type Section,
   type TokenProfile,
 } from '../lib/market-types';
-import { ChatLauncher } from '../agent/chat-launcher';
+import { NecAIPanel } from '../agent/nec-ai-panel';
 import { NecAI } from '../agent/nec-ai';
 import { Attribution, DataCredit, ThemeToggle, Wordmark } from './brand';
 import { WalletButton } from './wallet-button';
@@ -76,12 +76,6 @@ const tokenViews = [
 
 const discovery = [
   {
-    id: 'nec-ai',
-    label: 'Nec AI',
-    icon: Sparkles,
-    detail: 'Answers come only from NecFlow data.',
-  },
-  {
     id: 'migration-radar',
     label: 'Migration Radar',
     icon: Radar,
@@ -99,6 +93,12 @@ const discovery = [
     label: 'Token Explorer',
     icon: Compass,
     detail: 'Browse live Solana token markets, by 24h volume or market cap. Each row opens its migration flow.',
+  },
+  {
+    id: 'nec-ai',
+    label: 'Nec AI',
+    icon: Sparkles,
+    detail: 'Answers come only from NecFlow data.',
   },
 ] as const;
 
@@ -218,7 +218,7 @@ function MobileNavigation({
 }) {
   return (
     <nav className="workspace-mobile" aria-label="Discovery navigation">
-      {discovery.map(({ id, label, icon: Icon }) => (
+      {discovery.filter(({ id }) => id !== 'nec-ai').map(({ id, label, icon: Icon }) => (
         <WorkspaceLink
           key={id}
           prefetch={false}
@@ -369,6 +369,7 @@ function Workspace({
 }) {
   const router = useRouter();
   const [collapsed, setCollapsed] = useState(false);
+  const [askOpen, setAskOpen] = useState(false);
   const [trail, setTrail] = useState([tokenRef]);
   const [knownProfiles, setKnownProfiles] = useState(
     () => new Map<string, TokenProfile>(),
@@ -433,6 +434,7 @@ function Workspace({
     <div
       className="app workspace-app"
       data-collapsed={collapsed}
+      data-ask-open={askOpen && section !== 'nec-ai'}
     >
       <a className="skip-link" href="#workspace-main">
         Skip to research
@@ -533,11 +535,15 @@ function Workspace({
         <Attribution />
       </div>
       {section !== 'nec-ai' && (
-        <ChatLauncher
-          open={false}
-          mobile={false}
-          button={askTrigger}
-          onClick={() => router.push(workspaceUrl('nec-ai', tokenRef))}
+        <NecAIPanel
+          open={askOpen}
+          token={(token ?? knownToken) ? { symbol: (token ?? knownToken)!.symbol, id: tokenRef } : undefined}
+          launcher={askTrigger}
+          onOpen={() => setAskOpen(true)}
+          onClose={(restoreFocus) => {
+            setAskOpen(false);
+            if (restoreFocus) requestAnimationFrame(() => askTrigger.current?.focus({ preventScroll: true }));
+          }}
         />
       )}
       <MobileNavigation section={section} token={tokenRef} />

@@ -264,3 +264,97 @@
   .nec-ai-move { grid-template-columns: auto 64px minmax(0, 1fr) auto; }
   .nec-ai-from { grid-column: 2 / -1; }
 }
+
+/* Nec AI side panel */
+@media (min-width: 851px) {
+  .ask-necflow-fab[aria-expanded='true'] { opacity: 0; pointer-events: none; }
+}
+.nec-ai-dock {
+  position: fixed;
+  z-index: 19;
+  inset: 68px 0 auto auto;
+  display: flex;
+  width: 380px;
+  height: calc(100dvh - 68px);
+  border-left: 1px solid var(--line-strong);
+  background: var(--surface-solid);
+  box-shadow: var(--small-shadow);
+}
+.nec-ai-dock[hidden] { display: none; }
+@media (min-width: 1200px) {
+  .workspace-app[data-ask-open='true'] {
+    grid-template-columns: 239px minmax(0, 1fr) 380px;
+  }
+  .workspace-app[data-ask-open='true'][data-collapsed='true'] {
+    grid-template-columns: 72px minmax(0, 1fr) 380px;
+  }
+  .nec-ai-dock {
+    position: sticky;
+    inset: 0 0 auto auto;
+    height: 100dvh;
+  }
+}
+.nec-ai[data-panel] {
+  flex: 1;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  background: var(--surface-solid);
+  color: var(--text);
+}
+.nec-ai-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 14px 10px;
+  border-bottom: 1px solid var(--line);
+}
+.nec-ai-head h2 {
+  display: inline-flex;
+  flex: 1;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  font: 680 18px/1.15 var(--display);
+}
+.nec-ai-head h2 svg { color: var(--accent-ink); }
+.nec-ai-head .icon-button { width: 34px; height: 34px; }
+.nec-ai[data-panel] .nec-ai-log { padding: 16px 14px; }
+.nec-ai[data-panel] .nec-ai-empty { margin-top: 3vh; }
+.nec-ai[data-panel] .nec-ai-empty h2 { font-size: 18px; }
+.nec-ai[data-panel] .nec-ai-starters { grid-template-columns: 1fr; }
+.nec-ai[data-panel] .nec-ai-starters button { min-height: 44px; }
+.nec-ai[data-panel] .nec-ai-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.nec-ai[data-panel] .nec-ai-move { grid-template-columns: auto 64px minmax(0, 1fr) auto; }
+.nec-ai[data-panel] .nec-ai-from { grid-column: 2 / -1; }
+.nec-ai[data-panel] .nec-ai-question { max-width: 92%; }
+.nec-ai[data-panel] .nec-ai-composer { padding: 10px 14px max(12px, env(safe-area-inset-bottom)); }
+
+.nec-ai-sheet {
+  position: fixed;
+  inset: auto 0 0;
+  width: min(100%, 560px);
+  height: min(680px, calc(100dvh - 40px));
+  max-width: none;
+  max-height: none;
+  margin: 0 auto;
+  padding: 0;
+  border: 1px solid var(--line-strong);
+  border-bottom: 0;
+  border-radius: 18px 18px 0 0;
+  overflow: hidden;
+  background: var(--surface-solid);
+}
+.nec-ai-sheet:modal { display: flex; }
+.nec-ai-sheet::backdrop {
+  background: rgb(12 12 17 / 55%);
+  backdrop-filter: blur(4px);
+}
+.nec-ai-sheet .nec-ai-composer textarea { font-size: 16px; }
+@media (prefers-reduced-motion: no-preference) {
+  .nec-ai-sheet:modal { animation: nec-ai-sheet-in 0.2s var(--ease) both; }
+}
+@keyframes nec-ai-sheet-in {
+  from { transform: translateY(24px); opacity: 0; }
+  to { transform: translateY(0); opacity: 1; }
+}
