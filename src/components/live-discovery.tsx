@@ -7,10 +7,8 @@ import {
   ChevronRight,
   Compass,
   Flame,
-  Radar,
   Search,
   TrendingDown,
-  TrendingUp,
   X,
 } from 'lucide-react';
 import { useEffect, useId, useRef, useState } from 'react';
@@ -24,9 +22,8 @@ import {
   type DirectoryPage,
   type GraveyardAsset,
   type GraveyardPage,
-  type CommunityPool,
+  type MigrationRadarData,
   type PoolSignal,
-  type CommunityRadar,
 } from '../lib/market-types';
 import type { MigrationTrace } from '../lib/trace-types';
 import { DataStatus } from './market-analysis';
@@ -51,8 +48,6 @@ const directorySorts = [
   { value: 'volume', label: '24h volume' },
   { value: 'change', label: '24h change on this page' },
 ] as const;
-
-const radarFreshDays = 3;
 
 const graveyardLimits = graveyardCapLimits.map((value) => ({ value, label: `Below $${number.format(value)}` }));
 
@@ -469,42 +464,108 @@ export function Graveyard() {
   );
 }
 
-const signed = (value: number | null) => value === null ? '—' : (value > 0 ? '+' : value < 0 ? '−' : '') + number.format(Math.abs(value));
 const age = (days: number | null) => days === null ? 'Age unknown' : days < 1 ? `${Math.max(1, Math.round(days * 24))}h old`
   : `${Math.floor(days)} day${Math.floor(days) === 1 ? '' : 's'} old`;
 
-function CommunityCard({ pool, fresh }: { pool: CommunityPool; fresh?: boolean }) {
+const radarStatus = {
+  growing: 'Growing',
+  cooling: 'Cooling',
+  falling: 'Falling',
+} as const;
+
+/** Young, small tokens the sellers of Solana's biggest meme tokens moved into. Read live, nothing hard-coded. */
+function GrowingCommunities() {
+  const state = useMarket<MigrationRadarData>({ op: 'migration-radar' },
+    data => data.sources.some(source => source.status === 'reading') ? 20_000 : 300_000);
+  const data = state.data;
+  const read = data?.sources.filter(source => source.status === 'read').length ?? 0;
+  const reading = data ? read < data.sources.length : false;
+  const left = data?.left;
+  const leftOut = left && data ? [
+    left.old && `${left.old} older than ${data.rules.maxAgeDays} days`,
+    left.big && `${left.big} already above ${usd(data.rules.maxCap, true)}`,
+    left.quiet && `${left.quiet} with almost no trading`,
+    left.unknown && `${left.unknown} without a launch date`,
+  ].filter(Boolean).join(', ') : '';
+
   return (
-    <WorkspaceLink className="pool-card inflow-card" prefetch={false} view="community-intelligence" token={pool.token.id}>
-      <div className="pool-title">
-        <TokenIcon token={pool.token} />
+    <section className="research-panel radar-panel">
+      <div className="research-heading">
+        <span className="panel-icon">
+          <Activity size={19} />
+        </span>
         <div>
-          <strong>{pool.token.symbol} <span className="inflow-name">{pool.token.name}</span></strong>
-          <small>{pool.dex} · {age(pool.ageDays)}</small>
+          <h2>Communities steadily growing</h2>
+          <p>
+            Sellers of the biggest Solana meme tokens, followed to the next token they bought. Only tokens under{' '}
+            {data?.rules.maxAgeDays ?? 30} days old and under {usd(data?.rules.maxCap ?? 5_000_000, true)} market cap.
+          </p>
         </div>
-        <ArrowUpRight size={17} aria-hidden="true" />
+        {!state.loading && <EvidenceTag status={data?.rows.length ? 'Observed' : 'Unavailable'} />}
       </div>
-      <p className="inflow-net"><strong>{signed(pool.net.h24)}</strong> more buyers than sellers in 24h</p>
-      <p className="inflow-windows">
-        <span data-negative={(pool.net.h6 ?? 0) < 0}>6h {signed(pool.net.h6)}</span>
-        <span data-negative={(pool.net.h1 ?? 0) < 0}>1h {signed(pool.net.h1)}</span>
-      </p>
-      <dl>
-        <div>
-          <dt>Buyers</dt>
-          <dd>{pool.buyers === null ? '—' : number.format(pool.buyers)}</dd>
+      {data && data.sources.length > 0 && (
+        <div className="radar-sources" aria-label="Big tokens being followed">
+          <span className="radar-sources-label">
+            {reading ? `Following ${read} of ${data.sources.length} big communities…` : `Following ${data.sources.length} big communities`}
+          </span>
+          {data.sources.map(source => (
+            <WorkspaceLink key={source.mint} className="radar-source" data-reading={source.status === 'reading'}
+              prefetch={false} view="migration-timeline" token={source.mint}
+              title={source.status === 'reading' ? `Reading ${source.symbol} sellers` : `${number.format(source.moved)} of ${source.symbol}'s sellers bought another token`}>
+              <TokenIcon token={{ id: source.mint, kind: 'tokens', name: source.name, symbol: source.symbol, address: source.mint, logo: source.logo }} />
+              <span>{source.symbol}</span>
+            </WorkspaceLink>
+          ))}
         </div>
-        <div>
-          <dt>Sellers</dt>
-          <dd>{pool.sellers === null ? '—' : number.format(pool.sellers)}</dd>
-        </div>
-        <div>
-          <dt>24h price</dt>
-          <dd className="market-change" data-negative={(pool.change ?? 0) < 0}>{changePercent(pool.change)}</dd>
-        </div>
-      </dl>
-      <small>{fresh ? 'Unproven: new or up sharply today. ' : ''}{Math.round(pool.buyerShare * 100)}% of today&apos;s traders were buying.</small>
-    </WorkspaceLink>
+      )}
+      {state.loading || state.error ? (
+        <DataStatus {...state} />
+      ) : data?.rows.length ? (
+        <ol className="growing-list">
+          {data.rows.map((row, index) => {
+            const traders = (row.buyers ?? 0) + (row.sellers24 ?? 0);
+            return (
+              <li key={row.token.id}>
+                <WorkspaceLink className="growing-row" prefetch={false} view="community-intelligence" token={row.token.id}>
+                  <span className="trending-rank">{index + 1}</span>
+                  <TokenIcon token={row.token} />
+                  <span className="trending-name">
+                    <strong>{row.token.symbol}<em data-status={row.status}>{radarStatus[row.status]}</em></strong>
+                    <small>{row.token.name} · {age(row.ageDays)} · {usd(row.cap, true)} cap</small>
+                  </span>
+                  <span className="growing-from">
+                    <strong>{number.format(row.sellers)} {row.sellers === 1 ? 'seller' : 'sellers'} moved in</strong>
+                    <span className="growing-sources">
+                      from{' '}
+                      {row.from.slice(0, 3).map((from, at) => (
+                        <span key={from.mint}>{at ? ', ' : ''}{from.symbol}{row.from.length > 1 || from.count > 1 ? ` (${number.format(from.count)})` : ''}</span>
+                      ))}
+                      {row.from.length > 3 ? ` +${row.from.length - 3} more` : ''}
+                    </span>
+                  </span>
+                  <span className="trending-people">
+                    {traders ? `${number.format(row.buyers ?? 0)} buyers · ${number.format(row.sellers24 ?? 0)} sellers` : '—'}
+                  </span>
+                  <span className="market-change trending-change" data-negative={(row.change ?? 0) < 0}>{changePercent(row.change)}</span>
+                </WorkspaceLink>
+              </li>
+            );
+          })}
+        </ol>
+      ) : reading ? (
+        <p className="research-note" role="status">Following the sellers of each big token. The first results appear in about a minute.</p>
+      ) : (
+        <DataStatus empty="No young token picked up sellers from the big communities right now." />
+      )}
+      {data && (
+        <p className="research-note inflow-footnote">
+          Big communities: the most-traded Solana meme tokens above {usd(data.rules.minSourceCap, true)} market cap. For each one we
+          follow wallets that sold it in the last 30 days to the next token they bought. Growing means more of today&apos;s
+          traders bought than sold; falling means down 50% or more today. Buyers and sellers are unique wallets over 24 hours.
+          {leftOut ? ` Left out: ${leftOut}.` : ''}
+        </p>
+      )}
+    </section>
   );
 }
 
@@ -561,71 +622,10 @@ function TrendingNow() {
 }
 
 export function MigrationRadar() {
-  const state = useMarket<CommunityRadar>({ op: 'community-radar' }, 300_000);
-  const data = state.data;
-  const left = data?.left;
-  const leftOut = left ? [
-    left.leaving && `${left.leaving} where holders were not clearly joining (fewer than 51% of traders buying, or more leaving in the last 6 hours)`,
-    left.rolled && `${left.rolled} that rolled over`,
-    left.bots && `${left.bots} with bot-like trading`,
-    left.small && `${left.small} too small (under 100 buyers today or a pool under $20K)`,
-    left.pegged && `${left.pegged} stablecoins or wrapped coins`,
-  ].filter(Boolean).join(', ') : '';
-
   return (
     <>
-      <div className="radar-context research-panel">
-        <span className="panel-icon">
-          <Radar size={21} />
-        </span>
-        <div>
-          <h2>Migration Radar</h2>
-          <p>
-            What is trending on Solana right now, then the communities that keep growing: tokens more wallets bought than
-            sold over the last 24 hours and the last 6 hours, in a real pool, without bot-like trading or a rollover.
-          </p>
-        </div>
-        <span className="data-badge">
-          <span className="status-dot" /> {state.loading ? 'Loading' : data ? 'Live' : 'Unavailable'}
-        </span>
-      </div>
+      <GrowingCommunities />
       <TrendingNow />
-      <section className="research-panel radar-panel">
-        <div className="research-heading">
-          <span className="panel-icon">
-            <Activity size={19} />
-          </span>
-          <div>
-            <h2>Communities steadily growing</h2>
-            <p>At least {radarFreshDays} days old and not a one-day pump</p>
-          </div>
-          {!state.loading && <EvidenceTag status={data?.steady.length ? 'Observed' : 'Unavailable'} />}
-        </div>
-        {state.loading || state.error ? (
-          <DataStatus {...state} />
-        ) : data?.steady.length ? (
-          <div className="pool-grid">{data.steady.map(pool => <CommunityCard key={pool.id} pool={pool} />)}</div>
-        ) : (
-          <DataStatus empty="No reviewed token passes every check right now." />
-        )}
-      </section>
-      {data && data.fresh.length > 0 && <section className="research-panel radar-panel">
-        <div className="research-heading">
-          <span className="panel-icon">
-            <TrendingUp size={19} />
-          </span>
-          <div>
-            <h2>New or spiking</h2>
-            <p>More buyers than sellers, but the token is under {radarFreshDays} days old or up more than 100% today. Unproven.</p>
-          </div>
-        </div>
-        <div className="pool-grid">{data.fresh.map(pool => <CommunityCard key={pool.id} pool={pool} fresh />)}</div>
-      </section>}
-      {data && <p className="research-note inflow-footnote">
-        Reviewed {number.format(data.reviewed)} tokens from CoinGecko&apos;s trending and most-traded Solana pools at{' '}
-        {new Date(data.at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}.{leftOut ? ` Left out: ${leftOut}.` : ''}{' '}
-        Buyers and sellers are unique wallets in each token&apos;s deepest pool.
-      </p>}
     </>
   );
 }

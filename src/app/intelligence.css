@@ -2036,3 +2036,109 @@ output.swap-amount.loading {
     display: none;
   }
 }
+
+/* Communities steadily growing: young tokens the sellers of big tokens moved into */
+.radar-sources {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 12px;
+}
+.radar-sources-label {
+  margin-right: 4px;
+  color: var(--secondary);
+  font-size: 12px;
+}
+.radar-source {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 9px 3px 4px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--raised);
+  color: var(--text);
+  font-size: 11.5px;
+  font-weight: 600;
+  text-decoration: none;
+}
+.radar-source .token-icon {
+  width: 18px;
+  height: 18px;
+}
+.radar-source[data-reading='true'] {
+  opacity: 0.5;
+  animation: radar-reading 1.4s ease-in-out infinite;
+}
+@keyframes radar-reading {
+  50% { opacity: 0.25; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .radar-source[data-reading='true'] { animation: none; }
+}
+.growing-list {
+  display: grid;
+  gap: 6px;
+  margin: 0 0 12px;
+  padding: 0;
+  list-style: none;
+}
+.growing-row {
+  display: grid;
+  grid-template-columns: 22px 30px minmax(0, 1.2fr) minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 12px;
+  min-height: 58px;
+  padding: 8px 12px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--raised);
+  color: var(--text);
+  text-decoration: none;
+}
+.growing-row:hover,
+.growing-row:focus-visible {
+  border-color: var(--positive-border);
+  background: var(--hover);
+}
+.growing-row .token-icon {
+  width: 30px;
+  height: 30px;
+}
+.growing-row .trending-name em[data-status='cooling'] {
+  background: var(--hover);
+  color: var(--secondary);
+}
+.growing-row .trending-name em[data-status='falling'] {
+  background: var(--hover);
+  color: var(--negative);
+}
+.growing-from {
+  display: grid;
+  min-width: 0;
+  font-size: 12px;
+}
+.growing-from strong {
+  font-weight: 650;
+}
+.growing-sources {
+  overflow: hidden;
+  color: var(--muted);
+  font-size: 11px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+@media (max-width: 900px) {
+  .growing-row {
+    grid-template-columns: 18px 28px minmax(0, 1fr) auto;
+    gap: 8px;
+  }
+  .growing-from {
+    grid-column: 3 / -1;
+    grid-row: 2;
+  }
+  .growing-row .trending-people {
+    display: none;
+  }
+}

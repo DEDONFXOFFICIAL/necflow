@@ -98,29 +98,22 @@ export type RadarPage = {
   hasNext: boolean;
 };
 
-export type CommunityWindow = 'h1' | 'h6' | 'h24';
-/** A Solana token more wallets are buying than selling, read from its deepest pool on CoinGecko on-chain data. */
-export type CommunityPool = {
-  id: string;
-  name: string;
-  token: Asset;
-  dex: string;
-  liquidity: number;
-  change: number | null;
-  /** Buyers minus sellers (unique wallets) in each window. */
-  net: Record<CommunityWindow, number | null>;
-  buyers: number | null;
-  sellers: number | null;
-  ageDays: number | null;
-  /** Share of the day's traders who were buyers. */
-  buyerShare: number;
+/** A big Solana token whose sellers the Migration Radar follows. */
+export type RadarSource = { mint: string; symbol: string; name: string; logo?: string; cap: number | null;
+  status: 'read' | 'reading'; followed: number; moved: number };
+/** A young, small token that sellers of big tokens moved into. */
+export type RadarDestination = {
+  token: Asset; cap: number | null; ageDays: number; sellers: number;
+  from: { mint: string; symbol: string; logo?: string; count: number }[];
+  firstAt: number; buyers: number | null; sellers24: number | null; change: number | null;
+  status: 'growing' | 'cooling' | 'falling';
 };
-export type CommunityRadar = {
-  steady: CommunityPool[];
-  fresh: CommunityPool[];
-  left: { pegged: number; small: number; rolled: number; leaving: number; bots: number };
-  reviewed: number;
-  at: number;
+export type MigrationRadarData = {
+  sources: RadarSource[];
+  rows: RadarDestination[];
+  left: { old: number; big: number; quiet: number; unknown: number };
+  rules: { maxAgeDays: number; maxCap: number; minSourceCap: number };
+  asOf: number;
 };
 
 export type DirectoryPage = {

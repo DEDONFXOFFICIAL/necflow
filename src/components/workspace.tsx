@@ -77,7 +77,7 @@ const discovery = [
     id: 'migration-radar',
     label: 'Migration Radar',
     icon: Radar,
-    detail: 'What is trending on Solana now, the same top 10 as NecTrader, and the communities that keep growing.',
+    detail: 'Where the sellers of the biggest Solana meme tokens are moving: young, small tokens they bought next. Then the top 10 trending now.',
   },
   {
     id: 'graveyard',
@@ -99,7 +99,7 @@ const dataSources: Record<Section, string> = {
   'migration-index': 'Main-pool trades and USD volume',
   'community-intelligence': 'Wallet trades, top holders and holder counts',
   overview: 'Prices, market caps, volume and token info',
-  'migration-radar': 'Trending and most-traded Solana pools, with unique buyers and sellers',
+  'migration-radar': 'Top meme tokens, 30-day seller traces, token top pools and trending Solana pools',
   'token-explorer': 'Solana token markets',
   graveyard: 'Market-cap history',
 };

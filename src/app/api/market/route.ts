@@ -1,3 +1,4 @@
+import { after } from 'next/server';
 import {
   getDirectory,
   getGraveyard,
@@ -8,7 +9,6 @@ import {
   getPoolActivity,
   getPoolSwaps,
   getProfile,
-  getCommunityRadar,
   getRadar,
   getTokenPulse,
   getTokenSecurity,
@@ -17,6 +17,7 @@ import {
 } from '../../../lib/coingecko';
 import { graveyardCapLimits, historyRanges, isMint, isTokenRef } from '../../../lib/market-types';
 import { migrationIndexMinutes, migrationRefreshSeconds } from '../../../lib/migration-index';
+import { getMigrationRadar } from '../../../lib/migration-radar';
 import { getHolderSnapshot, getMigrationTrace, getWalletPnlSignal } from '../../../lib/migration-trace';
 import { traceCacheSeconds, traceDepths, traceRangeCacheSeconds, traceWindows, type TraceDepth, type TraceWindow } from '../../../lib/trace-types';
 
@@ -73,7 +74,12 @@ export async function GET(request: Request) {
         300,
       );
     }
-    if (operation === 'community-radar') return read(await getCommunityRadar(), 240);
+    if (operation === 'migration-radar') {
+      const { data, pending } = await getMigrationRadar();
+      // Big tokens not read yet keep tracing after the response, so the next visit has them.
+      if (pending.length) after(() => Promise.allSettled(pending));
+      return read(data, pending.length ? 20 : 120);
+    }
     if (isRadar) {
       const radar = await getRadar(pageNumber(params.get('page')));
       return read(operation === 'radar' ? radar.rows : radar, 180, radarCors);

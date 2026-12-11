@@ -1,7 +1,7 @@
 import 'server-only';
 import { unstable_cache } from 'next/cache';
 import { migrationIndexMinutes, migrationRefreshSeconds, migrationScore, summarizeMigrationSwaps, type MigrationIndexReading, type MigrationWindowMinutes } from './migration-index';
-import type { CommunityPool, CommunityRadar, CommunityWindow, PulseWindow, TokenPulse } from './market-types';
+import type { PulseWindow, TokenPulse } from './market-types';
 import { traceRangeSlices, traceTradeLimit, type PoolSample, type SampleTrade, type TokenSecurity } from './trace-types';
 import { bundledTokenLogo, coinGeckoLogo as logo } from './token-logos';
 import {
@@ -1599,106 +1599,39 @@ export async function getTokenPulse(address: string, price: number | null, cap: 
 }
 
 
-// Community radar: tokens more wallets are joining than leaving, steadily, in real pools, without bot-like trading.
-const radarWindows: CommunityWindow[] = ['h1', 'h6', 'h24'];
-const radarPegged = new Set(['SOL', 'WSOL', 'USDC', 'USDT', 'USD1', 'USDS', 'USDG', 'PYUSD', 'USDE', 'EURC', 'CASH', 'FDUSD',
-  'DAI', 'USDH', 'UXD', 'WETH', 'ETH', 'WBTC', 'BTC', 'CBBTC', 'ZBTC', 'TBTC', 'JITOSOL', 'MSOL', 'BSOL', 'JUPSOL', 'INF',
-  'JLP', 'HSOL', 'BNSOL', 'STSOL', 'VSOL', 'DSOL', 'BBSOL', 'XAUT', 'PAXG']);
-export const radarRules = {
-  liquidity: 20_000, volume: 25_000, buyers: 100, rolled24: -35, rolled6: -25, spike24: 100, freshDays: 3,
-  // At least 51% of the day's traders buying: a near tie is not growth.
-  buyerShare: 0.51,
-  // Bot-like: almost no sellers, a pool churned far beyond its depth, or a swarm of dust-sized trades.
-  sellerFloor: 0.1, turnover: 40, averageTrade: 5,
+/** Market cap, launch time and the last day's buyers and sellers for a set of tokens, read from each token's top pools. */
+export type YoungTokenStats = {
+  token: Asset; cap: number | null; launched: number | null; volume: number | null; change: number | null;
+  buyers: number | null; sellers: number | null; liquidity: number | null;
 };
-type RadarListPool = Pool & { attributes: Pool['attributes'] & {
-  volume_usd?: Partial<Record<CommunityWindow, string>>;
-  price_change_percentage?: Partial<Record<CommunityWindow, string>>;
-  transactions?: Partial<Record<CommunityWindow, { buys?: number; sells?: number; buyers?: number; sellers?: number }>>;
-} };
-
-export const getCommunityRadar = unstable_cache(async (): Promise<CommunityRadar> => {
-  const sources = [
-    '/onchain/networks/solana/trending_pools?include=base_token,dex&page=1',
-    '/onchain/networks/solana/trending_pools?include=base_token,dex&page=2',
-    '/onchain/networks/solana/trending_pools?include=base_token,dex&duration=6h&page=1',
-    '/onchain/networks/solana/pools?include=base_token,dex&sort=h24_volume_usd_desc&page=1',
-    '/onchain/networks/solana/pools?include=base_token,dex&sort=h24_volume_usd_desc&page=2',
-    '/onchain/networks/solana/pools?include=base_token,dex&sort=h24_volume_usd_desc&page=3',
-    '/onchain/networks/solana/pools?include=base_token,dex&page=1',
-    '/onchain/networks/solana/pools?include=base_token,dex&page=2',
-  ];
-  const [lists, excludedIds] = await Promise.all([
-    Promise.allSettled(sources.map(path => upstream<{ data: RadarListPool[]; included?: Included[] }>(path))),
-    discoveryExclusions().catch(() => [] as string[]),
-  ]);
-  const read = lists.flatMap(result => result.status === 'fulfilled' ? [result.value] : []);
-  if (!read.length) throw (lists[0] as PromiseRejectedResult).reason;
-  const excluded = new Set(excludedIds);
-  const included = new Map(read.flatMap(list => list.included ?? []).map(entry => [entry.id, entry.attributes]));
-  const left = { pegged: 0, small: 0, rolled: 0, leaving: 0, bots: 0 };
-  // One pool per token: its deepest.
-  const best = new Map<string, { pool: RadarListPool; info: OnchainAsset; dex: string }>();
-  const seen = new Set<string>();
-  for (const pool of read.flatMap(list => list.data)) {
-    const info = included.get(pool.relationships?.base_token?.data?.id ?? '');
-    const address = info?.address ?? pool.relationships?.base_token?.data?.id.split('_').at(-1);
-    if (!info || !address || !isMint(address)) continue;
-    const symbol = (info.symbol ?? '').trim().toUpperCase();
-    if (radarPegged.has(symbol) || (info.coingecko_coin_id && excluded.has(info.coingecko_coin_id))) {
-      if (!seen.has(address)) left.pegged++;
-      seen.add(address);
-      continue;
-    }
-    seen.add(address);
-    const current = best.get(address);
-    if (current && (numeric(current.pool.attributes.reserve_in_usd) ?? 0) >= (numeric(pool.attributes.reserve_in_usd) ?? 0)) continue;
-    const dex = included.get(pool.relationships?.dex?.data?.id ?? '') as { name?: string } | undefined;
-    best.set(address, { pool, info: { ...info, address }, dex: dex?.name ?? pool.relationships?.dex?.data?.id ?? 'DEX' });
-  }
-  const now = Date.now();
-  const steady: CommunityPool[] = [];
-  const fresh: CommunityPool[] = [];
-  for (const { pool, info, dex } of best.values()) {
-    const a = pool.attributes;
-    const liquidity = numeric(a.reserve_in_usd) ?? 0;
-    const volume = numeric(a.volume_usd?.h24) ?? 0;
-    const people = Object.fromEntries(radarWindows.map(window => [window, {
-      buyers: numeric(a.transactions?.[window]?.buyers), sellers: numeric(a.transactions?.[window]?.sellers),
-    }])) as Record<CommunityWindow, { buyers: number | null; sellers: number | null }>;
-    const { buyers, sellers } = people.h24;
-    if (liquidity < radarRules.liquidity || volume < radarRules.volume || (buyers ?? 0) < radarRules.buyers) { left.small++; continue; }
-    const change = numeric(a.price_change_percentage?.h24);
-    const change6 = numeric(a.price_change_percentage?.h6);
-    if ((change ?? 0) < radarRules.rolled24 || (change6 ?? 0) < radarRules.rolled6) { left.rolled++; continue; }
-    const trades = (numeric(a.transactions?.h24?.buys) ?? 0) + (numeric(a.transactions?.h24?.sells) ?? 0);
-    if ((buyers !== null && sellers !== null && sellers < buyers * radarRules.sellerFloor)
-      || volume / liquidity > radarRules.turnover || (trades > 0 && volume / trades < radarRules.averageTrade)) { left.bots++; continue; }
-    const net = Object.fromEntries(radarWindows.map(window => {
-      const { buyers: joined, sellers: gone } = people[window];
-      return [window, joined === null || gone === null ? null : joined - gone];
-    })) as Record<CommunityWindow, number | null>;
-    const total = (buyers ?? 0) + (sellers ?? 0);
-    if (!(net.h24 && net.h24 > 0) || !(net.h6 && net.h6 > 0) || (total > 0 && (buyers ?? 0) / total < radarRules.buyerShare)) { left.leaving++; continue; }
-    const createdAt = Date.parse(a.pool_created_at ?? '');
-    const ageDays = Number.isNaN(createdAt) ? null : (now - createdAt) / dayMs;
-    const row: CommunityPool = {
-      id: pool.id, name: a.name, token: fromOnchain(info), dex, liquidity, change, net, buyers, sellers, ageDays,
-      buyerShare: buyers !== null && sellers !== null && buyers + sellers > 0 ? buyers / (buyers + sellers) : 0,
+type TopPoolToken = { id: string; type: string; attributes: OnchainAsset & { market_cap_usd?: string; fdv_usd?: string; volume_usd?: { h24?: string } };
+  relationships?: { top_pools?: { data?: { id: string }[] } } };
+type TopPool = Pool & { type: string };
+export const getYoungTokenStats = unstable_cache(async (mints: string[]): Promise<YoungTokenStats[]> => {
+  const batches = Array.from({ length: Math.ceil(mints.length / 30) }, (_, i) => mints.slice(i * 30, i * 30 + 30));
+  const pages = await Promise.all(batches.map(batch => upstream<{ data: TopPoolToken[]; included?: TopPool[] }>(
+    `/onchain/networks/solana/tokens/multi/${batch.join(',')}?include=top_pools`,
+  ).catch(() => ({ data: [] as TopPoolToken[], included: [] as TopPool[] }))));
+  const pools = new Map(pages.flatMap(page => page.included ?? []).filter(row => row.type === 'pool').map(row => [row.id, row]));
+  const rows = pages.flatMap(page => page.data).filter(row => row.type === 'token' && isMint(row.attributes.address)).map(row => {
+    const a = row.attributes;
+    const own = (row.relationships?.top_pools?.data ?? []).map(ref => pools.get(ref.id)).filter((pool): pool is TopPool => Boolean(pool));
+    const created = own.map(pool => Date.parse(pool.attributes.pool_created_at ?? '')).filter(time => !Number.isNaN(time));
+    const main = own.find(pool => poolTokenSide(pool, a.address));
+    const side = main ? poolTokenSide(main, a.address) : null;
+    const counts = main?.attributes.transactions?.h24;
+    return {
+      token: fromOnchain(a),
+      cap: numeric(a.market_cap_usd) ?? numeric(a.fdv_usd),
+      launched: created.length ? Math.min(...created) : null,
+      volume: numeric(a.volume_usd?.h24),
+      // Pool change is for the base token; a quote-side token moves the other way, so leave it out.
+      change: side === 'base' ? numeric(main?.attributes.price_change_percentage?.h24) : null,
+      buyers: numeric(side === 'quote' ? counts?.sellers : counts?.buyers),
+      sellers: numeric(side === 'quote' ? counts?.buyers : counts?.sellers),
+      liquidity: main ? numeric(main.attributes.reserve_in_usd) : null,
     };
-    if ((ageDays !== null && ageDays < radarRules.freshDays) || (change ?? 0) > radarRules.spike24) fresh.push(row);
-    else steady.push(row);
-  }
-  // Rank by how lopsided the crowd is toward joining, so a small community growing fast ranks with a big one.
-  const rank = (rows: CommunityPool[], limit: number) => rows.sort((x, y) => y.buyerShare - x.buyerShare || (y.net.h24 ?? 0) - (x.net.h24 ?? 0)).slice(0, limit);
-  const kept = rank(steady, 24);
-  const keptFresh = rank(fresh, 8);
-  const tokens = await withOnchainLogos([...kept, ...keptFresh].map(row => row.token));
-  return {
-    steady: kept.map((row, i) => ({ ...row, token: tokens[i] })),
-    fresh: keptFresh.map((row, i) => ({ ...row, token: tokens[kept.length + i] })),
-    left,
-    reviewed: seen.size,
-    at: now,
-  };
-}, ['solana-community-radar-v2'], { revalidate: 300 });
+  });
+  const tokens = await withOnchainLogos(rows.map(row => row.token));
+  return rows.map((row, i) => ({ ...row, token: tokens[i] }));
+}, ['solana-young-token-stats-v1'], { revalidate: 300 });
