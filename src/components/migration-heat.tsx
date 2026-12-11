@@ -61,14 +61,14 @@ export function MigrationStats({ trace }: { trace: MigrationTrace }) {
         <small>{heat?.sellers ?? 0} with later activity</small>
       </div>
       <div>
-        <dt>Sell volume covered</dt>
+        <dt>Sampled sells traced</dt>
         <dd>{share(sells.matchedUsd, sells.sampleUsd)}</dd>
-        <small>{money.format(sells.matchedUsd)} of {money.format(sells.sampleUsd)}</small>
+        <small>{money.format(sells.matchedUsd)} of {money.format(sells.sampleUsd)} reviewed</small>
       </div>
       <div>
-        <dt>Buy volume covered</dt>
+        <dt>Sampled buys traced</dt>
         <dd>{share(buys.matchedUsd, buys.sampleUsd)}</dd>
-        <small>{money.format(buys.matchedUsd)} of {money.format(buys.sampleUsd)}</small>
+        <small>{money.format(buys.matchedUsd)} of {money.format(buys.sampleUsd)} reviewed</small>
       </div>
     </dl>
   );

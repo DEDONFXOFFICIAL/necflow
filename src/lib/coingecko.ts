@@ -1,6 +1,7 @@
 import 'server-only';
 import { unstable_cache } from 'next/cache';
 import { migrationIndexMinutes, migrationRefreshSeconds, migrationScore, summarizeMigrationSwaps, type MigrationIndexReading, type MigrationWindowMinutes } from './migration-index';
+import type { PulseWindow, TokenPulse } from './market-types';
 import { traceRangeSlices, traceTradeLimit, type PoolSample, type SampleTrade, type TokenSecurity } from './trace-types';
 import { bundledTokenLogo, coinGeckoLogo as logo } from './token-logos';
 import {
@@ -1550,3 +1551,49 @@ export const getRadar = unstable_cache(
   ['solana-trending-pools-v3'],
   { revalidate: 240 },
 );
+
+const pulseWindows: PulseWindow[] = ['m5', 'h1', 'h6', 'h24'];
+type PulsePool = Pool & { attributes: Pool['attributes'] & {
+  volume_usd?: Partial<Record<PulseWindow, string>>;
+  transactions?: Partial<Record<PulseWindow, { buys?: number; sells?: number; buyers?: number; sellers?: number }>>;
+} };
+
+
+// Candle size by pool age: small enough to catch a short spike, large enough to cover the whole life in one page.
+const highInterval = (age: number) => age <= 3 * dayMs ? { unit: 'minute', aggregate: 5 }
+  : age <= 10 * dayMs ? { unit: 'minute', aggregate: 15 } : age <= 40 * dayMs ? { unit: 'hour', aggregate: 1 }
+    : { unit: 'day', aggregate: 1 };
+
+const poolHigh = unstable_cache(async (pool: string, address: string, age: number) => {
+  const interval = highInterval(age);
+  const params = new URLSearchParams({ aggregate: String(interval.aggregate), limit: '1000', currency: 'usd', token: address });
+  const response = await upstream<{ data: { attributes: { ohlcv_list?: [number, number, number, number, number, number][] } } }>(
+    `/onchain/networks/solana/pools/${pool}/ohlcv/${interval.unit}?${params}`);
+  let best: { price: number; at: number } | null = null;
+  for (const [time, , high] of response.data.attributes.ohlcv_list ?? []) {
+    if (high > 0 && (!best || high > best.price)) best = { price: high, at: time * 1_000 };
+  }
+  return best;
+}, ['solana-pool-high-v1'], { revalidate: 300 });
+
+/** Live trading across the token's pools, and its all-time high, from CoinGecko on-chain data. */
+export async function getTokenPulse(address: string, price: number | null, cap: number | null): Promise<TokenPulse> {
+  const pools = (await getPricePools(address).catch(() => [])) as PulsePool[];
+  const own = pools.filter(pool => poolTokenSide(pool, address));
+  const sum = (values: (number | null)[]) => values.some(value => value !== null) ? values.reduce<number>((total, value) => total + (value ?? 0), 0) : null;
+  const windows = pulseWindows.map(window => ({
+    window,
+    volume: sum(own.map(pool => numeric(pool.attributes.volume_usd?.[window]))),
+    buys: sum(own.map(pool => pool.attributes.transactions?.[window]?.buys ?? null)),
+    sells: sum(own.map(pool => pool.attributes.transactions?.[window]?.sells ?? null)),
+    buyers: sum(own.map(pool => pool.attributes.transactions?.[window]?.buyers ?? null)),
+    sellers: sum(own.map(pool => pool.attributes.transactions?.[window]?.sellers ?? null)),
+  }));
+  const launches = own.map(pool => Date.parse(pool.attributes.pool_created_at ?? '')).filter(Number.isFinite);
+  const launched = launches.length ? Math.min(...launches) : null;
+  const main = own[0];
+  const raw = main ? await poolHigh(main.attributes.address, address, launched ? Date.now() - launched : 365 * dayMs).catch(() => null) : null;
+  // Market cap at the high scales today's cap by the price move; supply barely changes for a launched token.
+  const high = raw ? { ...raw, cap: price && cap ? raw.price * (cap / price) : null } : null;
+  return { windows, high, launched, pools: own.length };
+}

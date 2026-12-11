@@ -36,6 +36,7 @@ import {
   EvidenceTag,
   InsightCard,
 } from './signals';
+import { TradingPulse } from './trading-pulse';
 import { useMarket } from './use-market';
 import { WorkspaceLink } from './workspace-link';
 
@@ -850,6 +851,7 @@ export function Overview({ token }: { token: TokenProfile }) {
         {token.cap === null && token.fdv != null && <p className="research-note">Verified circulating market cap is unavailable. Fully diluted value uses the full token supply.</p>}
         {token.changeScope === 'pool' && <p className="research-note">The 24-hour change comes from this token’s main pool.</p>}
       </section>
+      <TradingPulse token={token} />
       <MarketRead token={token} history={history} days={days} />
       <HealthRead token={token} history={history} days={days} />
       <section className="research-panel token-brief">

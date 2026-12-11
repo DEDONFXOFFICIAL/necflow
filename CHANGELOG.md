@@ -2,6 +2,10 @@
 
 This log covers NecFlow work from December 1, 2026, the Long Tail hackathon start date. Entries use the Africa/Lagos calendar. Feature work and subsequent reversions are both recorded.
 
+## 2026-12-11
+
+- Overview adds Live trading: volume, buys, sells, buyers and sellers for 5m, 1h, 6h and 24h across the token's main pools, plus the all-time high (from candle highs, so a spike that dumped inside one candle still counts), the market cap at the high, and how far the price sits below it. The Migration Timeline coverage now reads "Sampled buys/sells traced" so it is not mistaken for total volume.
+
 ## 2026-12-10
 
 - Follow on the web now starts with a choice: Connect wallet (only the wallet list, then the swap once connected) or Scan with NecTrader (a QR code that opens the NecTrader app on the token, ready to follow). A new /follow page hands the scan to the app on Android, or offers the download. The connected wallet stays connected for the visit.

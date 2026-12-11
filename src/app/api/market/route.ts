@@ -9,6 +9,7 @@ import {
   getPoolSwaps,
   getProfile,
   getRadar,
+  getTokenPulse,
   getTokenSecurity,
   MarketProblem,
   searchTokens,
@@ -120,11 +121,16 @@ export async function GET(request: Request) {
       return read(await getPoolSwaps(pool, ref), 60);
     }
     if (
-      !['token', 'chart', 'holders'].includes(operation ?? '') ||
+      !['token', 'chart', 'holders', 'pulse'].includes(operation ?? '') ||
       !isTokenRef(ref)
     )
       throw new MarketProblem(400, 'Invalid market request.');
     if (operation === 'token') return read(await getProfile(ref), 240);
+    if (operation === 'pulse') {
+      const profile = await getProfile(ref);
+      if (!profile.address || !isMint(profile.address)) throw new MarketProblem(404, 'This token has no Solana pool data.');
+      return read(await getTokenPulse(profile.address, profile.price, profile.cap ?? profile.fdv ?? null), 60);
+    }
     if (operation === 'holders') return read(await getHolders(ref), 900);
     const requested = Number(params.get('days') ?? 30);
     const days = historyRanges.find((range) => range === requested);

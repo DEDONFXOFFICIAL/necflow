@@ -29,6 +29,16 @@ export type TokenProfile = MarketAsset & {
   sourceUrl: string;
 };
 
+export type PulseWindow = 'm5' | 'h1' | 'h6' | 'h24';
+/** Live trading across a token's pools, and its all-time high from candle highs. */
+export type TokenPulse = {
+  windows: { window: PulseWindow; volume: number | null; buys: number | null; sells: number | null; buyers: number | null; sellers: number | null }[];
+  // Highest candle high since the main pool opened, so a spike that dumped inside one candle still counts.
+  high: { price: number; at: number; cap: number | null } | null;
+  launched: number | null;
+  pools: number;
+};
+
 export type History = {
   points: [number, number][];
   source: string;

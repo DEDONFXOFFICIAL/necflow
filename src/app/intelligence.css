@@ -1513,3 +1513,36 @@ html[data-theme='light'] .app {
 .community-supporting-data > .community-metrics-grid {
   margin-top: 10px;
 }
+
+.pulse-high {
+  margin-bottom: 12px;
+}
+.pulse-table-wrap {
+  overflow-x: auto;
+}
+.pulse-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+.pulse-table th,
+.pulse-table td {
+  padding: 7px 10px;
+  border-bottom: 1px solid var(--line);
+  text-align: right;
+  white-space: nowrap;
+}
+.pulse-table thead th {
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 600;
+}
+.pulse-table tbody th {
+  color: var(--secondary);
+  font-weight: 500;
+  text-align: left;
+}
+.pulse-table td {
+  color: var(--text);
+  font-weight: 600;
+}
