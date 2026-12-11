@@ -1,7 +1,7 @@
 import 'server-only';
 import { unstable_cache } from 'next/cache';
 import { migrationIndexMinutes, migrationRefreshSeconds, migrationScore, summarizeMigrationSwaps, type MigrationIndexReading, type MigrationWindowMinutes } from './migration-index';
-import type { PulseWindow, TokenPulse } from './market-types';
+import type { InflowPool, InflowRadar, InflowWindow, PulseWindow, TokenPulse } from './market-types';
 import { traceRangeSlices, traceTradeLimit, type PoolSample, type SampleTrade, type TokenSecurity } from './trace-types';
 import { bundledTokenLogo, coinGeckoLogo as logo } from './token-logos';
 import {
@@ -1597,3 +1597,108 @@ export async function getTokenPulse(address: string, price: number | null, cap: 
   const high = raw ? { ...raw, cap: price && cap ? raw.price * (cap / price) : null } : null;
   return { windows, high, launched, pools: own.length };
 }
+
+
+// Inflow radar: tokens where more money is buying than selling, steadily, in pools deep enough to matter.
+const inflowWindows: InflowWindow[] = ['h1', 'h6', 'h24'];
+const inflowPegged = new Set(['SOL', 'WSOL', 'USDC', 'USDT', 'USD1', 'USDS', 'USDG', 'PYUSD', 'USDE', 'EURC', 'CASH', 'FDUSD',
+  'DAI', 'USDH', 'UXD', 'WETH', 'ETH', 'WBTC', 'BTC', 'CBBTC', 'ZBTC', 'TBTC', 'JITOSOL', 'MSOL', 'BSOL', 'JUPSOL', 'INF',
+  'JLP', 'HSOL', 'BNSOL', 'STSOL', 'VSOL', 'DSOL', 'BBSOL', 'XAUT', 'PAXG']);
+export const inflowRules = { liquidity: 20_000, volume: 25_000, buyers: 100, rolled24: -35, rolled6: -25, spike24: 300, freshDays: 3 };
+type InflowListPool = Pool & { attributes: Pool['attributes'] & { pool_created_at?: string } };
+type BreakdownPool = Pool & { attributes: Pool['attributes'] & {
+  volume_usd?: Partial<Record<InflowWindow, string>>;
+  buy_volume_usd?: Partial<Record<InflowWindow, string>>;
+  sell_volume_usd?: Partial<Record<InflowWindow, string>>;
+  price_change_percentage?: Partial<Record<InflowWindow, string>>;
+  transactions?: Partial<Record<InflowWindow, { buys?: number; sells?: number; buyers?: number; sellers?: number }>>;
+} };
+
+export const getInflowRadar = unstable_cache(async (): Promise<InflowRadar> => {
+  const sources = [
+    '/onchain/networks/solana/trending_pools?include=base_token,dex&page=1',
+    '/onchain/networks/solana/trending_pools?include=base_token,dex&page=2',
+    '/onchain/networks/solana/trending_pools?include=base_token,dex&duration=6h&page=1',
+    '/onchain/networks/solana/pools?include=base_token,dex&sort=h24_volume_usd_desc&page=1',
+    '/onchain/networks/solana/pools?include=base_token,dex&sort=h24_volume_usd_desc&page=2',
+  ];
+  const [lists, excludedIds] = await Promise.all([
+    Promise.allSettled(sources.map(path => upstream<{ data: InflowListPool[]; included?: Included[] }>(path))),
+    discoveryExclusions().catch(() => [] as string[]),
+  ]);
+  const read = lists.flatMap(result => result.status === 'fulfilled' ? [result.value] : []);
+  if (!read.length) throw (lists[0] as PromiseRejectedResult).reason;
+  const excluded = new Set(excludedIds);
+  const included = new Map(read.flatMap(list => list.included ?? []).map(entry => [entry.id, entry.attributes]));
+  const left = { pegged: 0, thin: 0, rolled: 0, leaving: 0, few: 0 };
+  // One pool per token: its deepest.
+  const best = new Map<string, { pool: InflowListPool; info: OnchainAsset; dex: string }>();
+  const seenTokens = new Set<string>();
+  for (const pool of read.flatMap(list => list.data)) {
+    const info = included.get(pool.relationships?.base_token?.data?.id ?? '');
+    const address = info?.address ?? pool.relationships?.base_token?.data?.id.split('_').at(-1);
+    if (!info || !address || !isMint(address)) continue;
+    const symbol = (info.symbol ?? '').trim().toUpperCase();
+    if (inflowPegged.has(symbol) || (info.coingecko_coin_id && excluded.has(info.coingecko_coin_id))) {
+      if (!seenTokens.has(address)) left.pegged++;
+      seenTokens.add(address);
+      continue;
+    }
+    seenTokens.add(address);
+    const current = best.get(address);
+    if (current && (numeric(current.pool.attributes.reserve_in_usd) ?? 0) >= (numeric(pool.attributes.reserve_in_usd) ?? 0)) continue;
+    const dex = included.get(pool.relationships?.dex?.data?.id ?? '') as { name?: string } | undefined;
+    best.set(address, { pool, info: { ...info, address }, dex: dex?.name ?? pool.relationships?.dex?.data?.id ?? 'DEX' });
+  }
+  const candidates = [...best.values()];
+  const breakdown = new Map<string, BreakdownPool>();
+  for (let start = 0; start < candidates.length; start += 30) {
+    const addresses = candidates.slice(start, start + 30).map(item => item.pool.attributes.address).join(',');
+    const result = await upstream<{ data: BreakdownPool[] }>(
+      `/onchain/networks/solana/pools/multi/${addresses}?include_volume_breakdown=true`,
+    ).catch(() => ({ data: [] as BreakdownPool[] }));
+    for (const pool of result.data) breakdown.set(pool.attributes.address, pool);
+  }
+  const now = Date.now();
+  const steady: InflowPool[] = [];
+  const fresh: InflowPool[] = [];
+  for (const { pool, info, dex } of candidates) {
+    const stats = breakdown.get(pool.attributes.address);
+    if (!stats) continue;
+    const a = stats.attributes;
+    const liquidity = numeric(a.reserve_in_usd) ?? 0;
+    const volume = numeric(a.volume_usd?.h24) ?? 0;
+    const buyers = numeric(a.transactions?.h24?.buyers);
+    const sellers = numeric(a.transactions?.h24?.sellers);
+    if (liquidity < inflowRules.liquidity || volume < inflowRules.volume || (buyers ?? 0) < inflowRules.buyers) { left.thin++; continue; }
+    const change = numeric(a.price_change_percentage?.h24);
+    const change6 = numeric(a.price_change_percentage?.h6);
+    if ((change ?? 0) < inflowRules.rolled24 || (change6 ?? 0) < inflowRules.rolled6) { left.rolled++; continue; }
+    const net = Object.fromEntries(inflowWindows.map(window => {
+      const buy = numeric(a.buy_volume_usd?.[window]);
+      const sell = numeric(a.sell_volume_usd?.[window]);
+      return [window, buy === null || sell === null ? null : buy - sell];
+    })) as Record<InflowWindow, number | null>;
+    if (!(net.h24 && net.h24 > 0) || !(net.h6 && net.h6 > 0)) { left.leaving++; continue; }
+    if (buyers !== null && sellers !== null && buyers < sellers) { left.few++; continue; }
+    const createdAt = Date.parse(a.pool_created_at ?? pool.attributes.pool_created_at ?? '');
+    const ageDays = Number.isNaN(createdAt) ? null : (now - createdAt) / dayMs;
+    const row: InflowPool = {
+      id: stats.id, name: a.name, token: fromOnchain(info), dex, liquidity, volume, change, net, buyers, sellers, ageDays,
+      ratio: net.h24 / liquidity,
+    };
+    if ((ageDays !== null && ageDays < inflowRules.freshDays) || (change ?? 0) > inflowRules.spike24) fresh.push(row);
+    else steady.push(row);
+  }
+  const rank = (rows: InflowPool[], limit: number) => rows.sort((x, y) => y.ratio - x.ratio).slice(0, limit);
+  const shownRows = [...rank(steady, 24), ...rank(fresh, 8)];
+  const tokens = await withOnchainLogos(shownRows.map(row => row.token));
+  const withLogos = shownRows.map((row, i) => ({ ...row, token: tokens[i] }));
+  return {
+    steady: withLogos.slice(0, Math.min(steady.length, 24)),
+    fresh: withLogos.slice(Math.min(steady.length, 24)),
+    left,
+    reviewed: seenTokens.size,
+    at: now,
+  };
+}, ['solana-inflow-radar-v1'], { revalidate: 300 });
