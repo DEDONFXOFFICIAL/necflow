@@ -1,6 +1,5 @@
 'use client';
 
-import { MessageCircle } from 'lucide-react';
 import { useEffect, useId, useRef, type PointerEvent } from 'react';
 import { chatPositionData, readLocalData, writeLocalData } from '../lib/local-data';
 
@@ -35,8 +34,11 @@ export function ChatLauncher({
     position.current = next;
     if (!next) {
       element.removeAttribute('data-positioned');
+      // At its default bottom-right spot the "Nec AI" label opens toward the page.
+      element.dataset.reach = 'left';
       return;
     }
+    element.dataset.reach = next.x > 0.5 ? 'left' : 'right';
     const travel = bounds(element);
     element.style.setProperty('--chat-left', 12 + next.x * travel.x + 'px');
     element.style.setProperty('--chat-top', 12 + next.y * travel.y + 'px');
@@ -127,7 +129,9 @@ export function ChatLauncher({
           }
         }}
       >
-        <MessageCircle size={21} aria-hidden="true" />
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img className="nec-fab-mark" src="/necflow-mark.webp" alt="" width={24} height={14} draggable={false} />
+        <span className="nec-fab-label" aria-hidden="true">Nec AI</span>
       </button>
     </>
   );

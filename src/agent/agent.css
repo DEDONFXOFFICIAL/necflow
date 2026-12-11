@@ -29,6 +29,80 @@
   }
 }
 
+/* The bubble: the NecFlow mark, and now and then the name "Nec AI" opening beside it. */
+.ask-necflow-fab { isolation: isolate; overflow: visible; }
+.nec-fab-mark {
+  width: 24px;
+  height: auto;
+  pointer-events: none;
+  user-select: none;
+}
+.nec-fab-label {
+  position: absolute;
+  z-index: -1;
+  inset: -1px -1px -1px auto;
+  display: flex;
+  align-items: center;
+  padding: 0 52px 0 16px;
+  border: 1px solid var(--positive-border);
+  border-radius: 999px;
+  background: var(--surface-solid);
+  box-shadow: var(--small-shadow);
+  color: var(--text);
+  font: 680 13px/1 var(--display);
+  white-space: nowrap;
+  opacity: 0;
+  clip-path: inset(0 0 0 calc(100% - 46px) round 999px);
+  pointer-events: none;
+  transition: clip-path 0.3s var(--ease), opacity 0.15s;
+  animation: nec-fab-peek 18s var(--ease) -9.6s infinite;
+  --closed: inset(0 0 0 calc(100% - 46px) round 999px);
+}
+.ask-necflow-fab[data-reach='right'] .nec-fab-label {
+  inset: -1px auto -1px -1px;
+  padding: 0 16px 0 52px;
+  clip-path: inset(0 calc(100% - 46px) 0 0 round 999px);
+  --closed: inset(0 calc(100% - 46px) 0 0 round 999px);
+}
+.ask-necflow-fab::after {
+  content: '';
+  position: absolute;
+  inset: -1px;
+  border: 1px solid var(--accent);
+  border-radius: 50%;
+  opacity: 0;
+  pointer-events: none;
+  animation: nec-fab-halo 18s ease-out -9.6s infinite;
+}
+@keyframes nec-fab-peek {
+  0%, 70% { opacity: 0; clip-path: var(--closed); }
+  71% { opacity: 1; clip-path: var(--closed); }
+  76%, 90% { opacity: 1; clip-path: inset(0 round 999px); }
+  95% { opacity: 1; clip-path: var(--closed); }
+  96%, 100% { opacity: 0; clip-path: var(--closed); }
+}
+@keyframes nec-fab-halo {
+  0%, 64% { opacity: 0; transform: scale(1); }
+  66% { opacity: 0.6; transform: scale(1); }
+  71%, 100% { opacity: 0; transform: scale(1.45); }
+}
+.ask-necflow-fab:hover .nec-fab-label,
+.ask-necflow-fab:focus-visible .nec-fab-label {
+  animation: none;
+  opacity: 1;
+  clip-path: inset(0 round 999px);
+}
+.ask-necflow-fab:hover::after,
+.ask-necflow-fab:focus-visible::after,
+.ask-necflow-fab[aria-expanded='true']::after,
+.ask-necflow-fab[data-dragging='true']::after { animation: none; }
+.ask-necflow-fab[aria-expanded='true'] .nec-fab-label,
+.ask-necflow-fab[data-dragging='true'] .nec-fab-label { animation: none; opacity: 0; }
+@media (prefers-reduced-motion: reduce) {
+  .nec-fab-label { animation: none; transition: none; }
+  .ask-necflow-fab::after { animation: none; }
+}
+
 /* Nec AI page */
 .nec-ai {
   display: flex;
