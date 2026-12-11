@@ -3,16 +3,13 @@ import type { PoolSwap } from './market-types';
 export const migrationIndexMinutes = 15;
 export type MigrationWindowMinutes = typeof migrationIndexMinutes | 60;
 export const minimumMigrationSwaps = 10;
-/** Wallets that must have traded before the people reading is shown. */
-export const minimumWalletPressure = 10;
 export const migrationRefreshSeconds = 15;
 
 export type MigrationIndexReading = {
   poolAddress: string;
   poolName: string;
   score: number | null;
-  /** usd and swaps are the older readings; wallets counts the people buying and selling. */
-  basis: 'usd' | 'swaps' | 'wallets';
+  basis: 'usd' | 'swaps';
   entries: number;
   exits: number;
   sampleSize: number;
@@ -25,10 +22,6 @@ export type MigrationIndexReading = {
   truncated?: boolean;
   // Pools added together in this reading, largest first.
   pools?: { name: string; entries: number; exits: number; sampleSize: number }[];
-  /** Wallet readings for 5 minutes, 15 minutes and 1 hour, to show which way the crowd is moving. */
-  windows?: { window: 'm5' | 'm15' | 'h1'; score: number | null; buyers: number; sellers: number }[];
-  /** Average sell size against average buy size over 15 minutes. */
-  sizeRatio?: number | null;
 };
 
 type Score = Pick<MigrationIndexReading, 'entries' | 'exits' | 'sampleSize' | 'score' | 'basis'>;

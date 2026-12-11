@@ -96,7 +96,7 @@ const discovery = [
 
 const dataSources: Record<Section, string> = {
   'migration-timeline': '30-day token trades, wallet trades and token metadata',
-  'migration-index': 'Wallets buying and selling in the main pools',
+  'migration-index': 'Main-pool trades and USD volume',
   'community-intelligence': 'Wallet trades, top holders and holder counts',
   overview: 'Prices, market caps, volume and token info',
   'migration-radar': 'Trending and most-traded Solana pools, with unique buyers and sellers',
