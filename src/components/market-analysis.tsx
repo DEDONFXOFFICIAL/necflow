@@ -940,7 +940,7 @@ export function CommunityAnalysis({
           <span className="panel-icon"><Users size={18} aria-hidden="true" /></span>
           <div>
             <h2>Community migration</h2>
-            <p>Whether money is coming into {token.symbol} or leaving, and where it goes</p>
+            <p>Whether people are joining {token.symbol} or leaving, and where they go</p>
           </div>
         </div>
         {traceState.data && <CommunityVerdict trace={traceState.data} symbol={token.symbol} description={token.description} categories={token.categories} />}

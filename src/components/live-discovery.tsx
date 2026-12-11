@@ -23,8 +23,8 @@ import {
   type DirectoryPage,
   type GraveyardAsset,
   type GraveyardPage,
-  type InflowPool,
-  type InflowRadar,
+  type CommunityPool,
+  type CommunityRadar,
 } from '../lib/market-types';
 import type { MigrationTrace } from '../lib/trace-types';
 import { DataStatus } from './market-analysis';
@@ -50,7 +50,7 @@ const directorySorts = [
   { value: 'change', label: '24h change on this page' },
 ] as const;
 
-const inflowFreshDays = 3;
+const radarFreshDays = 3;
 
 const graveyardLimits = graveyardCapLimits.map((value) => ({ value, label: `Below $${number.format(value)}` }));
 
@@ -467,13 +467,13 @@ export function Graveyard() {
   );
 }
 
-const signed = (value: number | null) => value === null ? '—' : (value > 0 ? '+' : value < 0 ? '−' : '') + usd(Math.abs(value), true);
+const signed = (value: number | null) => value === null ? '—' : (value > 0 ? '+' : value < 0 ? '−' : '') + number.format(Math.abs(value));
 const age = (days: number | null) => days === null ? 'Age unknown' : days < 1 ? `${Math.max(1, Math.round(days * 24))}h old`
   : `${Math.floor(days)} day${Math.floor(days) === 1 ? '' : 's'} old`;
 
-function InflowCard({ pool, fresh }: { pool: InflowPool; fresh?: boolean }) {
+function CommunityCard({ pool, fresh }: { pool: CommunityPool; fresh?: boolean }) {
   return (
-    <WorkspaceLink className="pool-card inflow-card" prefetch={false} view="migration-timeline" token={pool.token.id}>
+    <WorkspaceLink className="pool-card inflow-card" prefetch={false} view="community-intelligence" token={pool.token.id}>
       <div className="pool-title">
         <TokenIcon token={pool.token} />
         <div>
@@ -482,40 +482,39 @@ function InflowCard({ pool, fresh }: { pool: InflowPool; fresh?: boolean }) {
         </div>
         <ArrowUpRight size={17} aria-hidden="true" />
       </div>
-      <p className="inflow-net"><strong>{signed(pool.net.h24)}</strong> net in 24h</p>
+      <p className="inflow-net"><strong>{signed(pool.net.h24)}</strong> more buyers than sellers in 24h</p>
       <p className="inflow-windows">
         <span data-negative={(pool.net.h6 ?? 0) < 0}>6h {signed(pool.net.h6)}</span>
         <span data-negative={(pool.net.h1 ?? 0) < 0}>1h {signed(pool.net.h1)}</span>
       </p>
       <dl>
         <div>
-          <dt>Buyers · sellers</dt>
-          <dd>{pool.buyers === null ? '—' : number.format(pool.buyers)} · {pool.sellers === null ? '—' : number.format(pool.sellers)}</dd>
+          <dt>Buyers</dt>
+          <dd>{pool.buyers === null ? '—' : number.format(pool.buyers)}</dd>
         </div>
         <div>
-          <dt>Liquidity</dt>
-          <dd>{usd(pool.liquidity, true)}</dd>
+          <dt>Sellers</dt>
+          <dd>{pool.sellers === null ? '—' : number.format(pool.sellers)}</dd>
         </div>
         <div>
           <dt>24h price</dt>
           <dd className="market-change" data-negative={(pool.change ?? 0) < 0}>{changePercent(pool.change)}</dd>
         </div>
       </dl>
-      <small>{fresh ? 'Unproven: new or up sharply today. ' : ''}24h net inflow is {pool.ratio < 0.01 ? 'under 1%' : `${Math.round(pool.ratio * 100)}%`} of the pool&apos;s liquidity.</small>
+      <small>{fresh ? 'Unproven: new or up sharply today. ' : ''}{Math.round(pool.buyerShare * 100)}% of today&apos;s traders were buying.</small>
     </WorkspaceLink>
   );
 }
 
 export function MigrationRadar() {
-  const state = useMarket<InflowRadar>({ op: 'inflow' }, 300_000);
+  const state = useMarket<CommunityRadar>({ op: 'community-radar' }, 300_000);
   const data = state.data;
   const left = data?.left;
   const leftOut = left ? [
-    left.rolled && `${left.rolled} rolled over`,
-    left.leaving && `${left.leaving} with money leaving`,
-    left.few && `${left.few} with more sellers than buyers`,
+    left.leaving && `${left.leaving} with more holders leaving than joining`,
+    left.rolled && `${left.rolled} that rolled over`,
     left.bots && `${left.bots} with bot-like trading`,
-    left.thin && `${left.thin} too thin (under $20K liquidity, $25K volume or 100 buyers)`,
+    left.small && `${left.small} too small (under 100 buyers today or a pool under $20K)`,
     left.pegged && `${left.pegged} stablecoins or wrapped coins`,
   ].filter(Boolean).join(', ') : '';
 
@@ -526,11 +525,11 @@ export function MigrationRadar() {
           <Radar size={21} />
         </span>
         <div>
-          <h2>Where new money is flowing</h2>
+          <h2>Where communities are growing</h2>
           <p>
-            Solana tokens where more dollars bought than sold over the last 24 hours and the last 6 hours, with more
-            buyers than sellers, real liquidity and no rollover. Market cap does not matter. Ranked by net inflow
-            against pool size, refreshed every 5 minutes.
+            Solana tokens that more wallets bought than sold over the last 24 hours and the last 6 hours, in a real pool,
+            without bot-like trading or a rollover. Size does not matter: tokens rank by how many of the day&apos;s traders
+            were buying. Refreshed every 5 minutes.
           </p>
         </div>
         <span className="data-badge">
@@ -543,17 +542,17 @@ export function MigrationRadar() {
             <Activity size={19} />
           </span>
           <div>
-            <h2>Steady inflow</h2>
-            <p>At least {inflowFreshDays} days old and not a one-day pump</p>
+            <h2>Steadily growing</h2>
+            <p>At least {radarFreshDays} days old and not a one-day pump</p>
           </div>
           {!state.loading && <EvidenceTag status={data?.steady.length ? 'Observed' : 'Unavailable'} />}
         </div>
         {state.loading || state.error ? (
           <DataStatus {...state} />
         ) : data?.steady.length ? (
-          <div className="pool-grid">{data.steady.map(pool => <InflowCard key={pool.id} pool={pool} />)}</div>
+          <div className="pool-grid">{data.steady.map(pool => <CommunityCard key={pool.id} pool={pool} />)}</div>
         ) : (
-          <DataStatus empty="No token passes every check right now. Money is not flowing steadily into any reviewed token." />
+          <DataStatus empty="No reviewed token passes every check right now." />
         )}
       </section>
       {data && data.fresh.length > 0 && <section className="research-panel radar-panel">
@@ -563,15 +562,15 @@ export function MigrationRadar() {
           </span>
           <div>
             <h2>New or spiking</h2>
-            <p>Money is coming in, but the token is under {inflowFreshDays} days old or up more than 100% today. Unproven.</p>
+            <p>More buyers than sellers, but the token is under {radarFreshDays} days old or up more than 100% today. Unproven.</p>
           </div>
         </div>
-        <div className="pool-grid">{data.fresh.map(pool => <InflowCard key={pool.id} pool={pool} fresh />)}</div>
+        <div className="pool-grid">{data.fresh.map(pool => <CommunityCard key={pool.id} pool={pool} fresh />)}</div>
       </section>}
       {data && <p className="research-note inflow-footnote">
         Reviewed {number.format(data.reviewed)} tokens from CoinGecko&apos;s trending and most-traded Solana pools at{' '}
         {new Date(data.at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}.{leftOut ? ` Left out: ${leftOut}.` : ''}{' '}
-        Net inflow is buy volume minus sell volume in each token&apos;s deepest pool.
+        Buyers and sellers are unique wallets in each token&apos;s deepest pool.
       </p>}
     </>
   );

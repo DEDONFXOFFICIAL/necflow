@@ -42,29 +42,32 @@ export async function migrationDestinations(mint: string) {
     next.usd += row.observedUsd ?? 0;
     destinations.set(asset.mint, next);
   }
-  // What sellers received at the sale itself, by share of reviewed USD.
-  const payoutTotals = new Map<string, { label: string; mint?: string; logo?: string; usd: number }>();
+  // What sellers received at the sale itself, by share of sellers: each reviewed seller counts once, split across what they took.
+  const partyUsd = new Map<number, number>();
+  for (const row of trace.destinations) if (row.party !== undefined) partyUsd.set(row.party, (partyUsd.get(row.party) ?? 0) + row.usd);
+  const payoutTotals = new Map<string, { label: string; mint?: string; logo?: string; people: number }>();
   for (const row of trace.destinations) {
     const key = row.asset.mint ?? row.asset.label;
-    const entry = payoutTotals.get(key) ?? { label: row.asset.label.replace(/ retained in window$/, ''), mint: row.asset.mint, logo: row.asset.logo, usd: 0 };
-    entry.usd += row.usd;
+    const entry = payoutTotals.get(key) ?? { label: row.asset.label.replace(/ retained in window$/, ''), mint: row.asset.mint, logo: row.asset.logo, people: 0 };
+    const total = row.party === undefined ? 0 : partyUsd.get(row.party) ?? 0;
+    entry.people += total > 0 ? row.usd / total : 1;
     payoutTotals.set(key, entry);
   }
   const tokenUsd = [...destinations.values()].reduce((sum, row) => sum + row.usd, 0);
-  const payoutUsd = [...payoutTotals.values()].reduce((sum, row) => sum + row.usd, 0);
+  const payoutPeople = [...payoutTotals.values()].reduce((sum, row) => sum + row.people, 0);
   const parked = trace.laterBuys.filter(row => row.asset.group === 'sol' || row.asset.group === 'wraps' || row.asset.group === 'stablecoins'
     || (row.asset.mint && stableMints.has(row.asset.mint))).length;
   return {
     window: trace.window ?? '24h', sampleDays: trace.sample ? Math.max(1, Math.round((trace.asOf - trace.sample.since) / 86_400_000)) : null,
     followDays: trace.followUp?.days ?? null, followed: trace.followUp?.sellers ?? null, bought: trace.followUp?.bought ?? null,
     parked, heat: trace.heat?.score ?? null,
-    payouts: payoutUsd > 0 ? [...payoutTotals.values()].sort((a, b) => b.usd - a.usd).slice(0, 3)
-      .map(({ usd, ...row }) => ({ ...row, share: usd / payoutUsd })) : [],
+    payouts: payoutPeople > 0 ? [...payoutTotals.values()].sort((a, b) => b.people - a.people).slice(0, 3)
+      .map(({ people, ...row }) => ({ ...row, share: people / payoutPeople })) : [],
     pool: trace.pool, span: trace.span, hours: trace.historyHours,
     sellers: trace.sells.wallets, reviewed: trace.sells.matched, history: trace.sells.historyWallets,
     sampleTrades: trace.sells.trades, purchases: trace.laterBuys.length,
     sources: trace.historySources, reason: trace.reason, limit: trace.limitReason,
-    // Ranked by how many sellers moved in, then by how much money; valueShare splits the money that went into tokens.
+    // Ranked by how many sellers moved in. valueShare stays only for older app builds.
     rows: [...destinations.values()].sort((a, b) => b.count - a.count || b.usd - a.usd || a.symbol.localeCompare(b.symbol))
       .map(({ hours, ...row }) => ({ ...row, share: row.count / trace.laterBuys.length,
         valueShare: tokenUsd > 0 ? row.usd / tokenUsd : null,

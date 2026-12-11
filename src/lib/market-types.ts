@@ -98,28 +98,27 @@ export type RadarPage = {
   hasNext: boolean;
 };
 
-export type InflowWindow = 'h1' | 'h6' | 'h24';
-/** A Solana pool where more dollars are buying than selling, read from CoinGecko on-chain pool data. */
-export type InflowPool = {
+export type CommunityWindow = 'h1' | 'h6' | 'h24';
+/** A Solana token more wallets are buying than selling, read from its deepest pool on CoinGecko on-chain data. */
+export type CommunityPool = {
   id: string;
   name: string;
   token: Asset;
   dex: string;
   liquidity: number;
-  volume: number;
   change: number | null;
-  /** Buy volume minus sell volume in USD for each window. */
-  net: Record<InflowWindow, number | null>;
+  /** Buyers minus sellers (unique wallets) in each window. */
+  net: Record<CommunityWindow, number | null>;
   buyers: number | null;
   sellers: number | null;
   ageDays: number | null;
-  /** 24h net inflow as a share of the pool's liquidity. */
-  ratio: number;
+  /** Share of the day's traders who were buyers. */
+  buyerShare: number;
 };
-export type InflowRadar = {
-  steady: InflowPool[];
-  fresh: InflowPool[];
-  left: { pegged: number; thin: number; rolled: number; leaving: number; few: number; bots: number };
+export type CommunityRadar = {
+  steady: CommunityPool[];
+  fresh: CommunityPool[];
+  left: { pegged: number; small: number; rolled: number; leaving: number; bots: number };
   reviewed: number;
   at: number;
 };

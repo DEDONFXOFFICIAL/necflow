@@ -8,7 +8,7 @@ import {
   getPoolActivity,
   getPoolSwaps,
   getProfile,
-  getInflowRadar,
+  getCommunityRadar,
   getRadar,
   getTokenPulse,
   getTokenSecurity,
@@ -73,7 +73,7 @@ export async function GET(request: Request) {
         300,
       );
     }
-    if (operation === 'inflow') return read(await getInflowRadar(), 240);
+    if (operation === 'community-radar') return read(await getCommunityRadar(), 240);
     if (isRadar) {
       const radar = await getRadar(pageNumber(params.get('page')));
       return read(operation === 'radar' ? radar.rows : radar, 180, radarCors);
