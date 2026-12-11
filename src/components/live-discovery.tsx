@@ -480,13 +480,6 @@ function GrowingCommunities() {
   const data = state.data;
   const read = data?.sources.filter(source => source.status === 'read').length ?? 0;
   const reading = data ? read < data.sources.length : false;
-  const left = data?.left;
-  const leftOut = left && data ? [
-    left.old && `${left.old} older than ${data.rules.maxAgeDays} days`,
-    left.big && `${left.big} already above ${usd(data.rules.maxCap, true)}`,
-    left.quiet && `${left.quiet} with almost no trading`,
-    left.unknown && `${left.unknown} without a launch date`,
-  ].filter(Boolean).join(', ') : '';
 
   return (
     <section className="research-panel radar-panel">
@@ -496,28 +489,10 @@ function GrowingCommunities() {
         </span>
         <div>
           <h2>Communities steadily growing</h2>
-          <p>
-            Sellers of the biggest Solana meme tokens, followed to the next token they bought. Only tokens under{' '}
-            {data?.rules.maxAgeDays ?? 30} days old and under {usd(data?.rules.maxCap ?? 5_000_000, true)} market cap.
-          </p>
+          <p>Young tokens the sellers of today&apos;s biggest Solana meme tokens moved into</p>
         </div>
         {!state.loading && <EvidenceTag status={data?.rows.length ? 'Observed' : 'Unavailable'} />}
       </div>
-      {data && data.sources.length > 0 && (
-        <div className="radar-sources" aria-label="Big tokens being followed">
-          <span className="radar-sources-label">
-            {reading ? `Following ${read} of ${data.sources.length} big communities…` : `Following ${data.sources.length} big communities`}
-          </span>
-          {data.sources.map(source => (
-            <WorkspaceLink key={source.mint} className="radar-source" data-reading={source.status === 'reading'}
-              prefetch={false} view="migration-timeline" token={source.mint}
-              title={source.status === 'reading' ? `Reading ${source.symbol} sellers` : `${number.format(source.moved)} of ${source.symbol}'s sellers bought another token`}>
-              <TokenIcon token={{ id: source.mint, kind: 'tokens', name: source.name, symbol: source.symbol, address: source.mint, logo: source.logo }} />
-              <span>{source.symbol}</span>
-            </WorkspaceLink>
-          ))}
-        </div>
-      )}
       {state.loading || state.error ? (
         <DataStatus {...state} />
       ) : data?.rows.length ? (
@@ -553,17 +528,9 @@ function GrowingCommunities() {
           })}
         </ol>
       ) : reading ? (
-        <p className="research-note" role="status">Following the sellers of each big token. The first results appear in about a minute.</p>
+        <p className="research-note" role="status">Reading where the big communities are moving. The first tokens appear in about a minute.</p>
       ) : (
         <DataStatus empty="No young token picked up sellers from the big communities right now." />
-      )}
-      {data && (
-        <p className="research-note inflow-footnote">
-          Big communities: the most-traded Solana meme tokens above {usd(data.rules.minSourceCap, true)} market cap. For each one we
-          follow wallets that sold it in the last 30 days to the next token they bought. Growing means more of today&apos;s
-          traders bought than sold; falling means down 50% or more today. Buyers and sellers are unique wallets over 24 hours.
-          {leftOut ? ` Left out: ${leftOut}.` : ''}
-        </p>
       )}
     </section>
   );

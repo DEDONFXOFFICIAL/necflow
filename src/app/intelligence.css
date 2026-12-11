@@ -2038,45 +2038,6 @@ output.swap-amount.loading {
 }
 
 /* Communities steadily growing: young tokens the sellers of big tokens moved into */
-.radar-sources {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 6px;
-  margin-bottom: 12px;
-}
-.radar-sources-label {
-  margin-right: 4px;
-  color: var(--secondary);
-  font-size: 12px;
-}
-.radar-source {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  padding: 3px 9px 3px 4px;
-  border: 1px solid var(--line);
-  border-radius: 999px;
-  background: var(--raised);
-  color: var(--text);
-  font-size: 11.5px;
-  font-weight: 600;
-  text-decoration: none;
-}
-.radar-source .token-icon {
-  width: 18px;
-  height: 18px;
-}
-.radar-source[data-reading='true'] {
-  opacity: 0.5;
-  animation: radar-reading 1.4s ease-in-out infinite;
-}
-@keyframes radar-reading {
-  50% { opacity: 0.25; }
-}
-@media (prefers-reduced-motion: reduce) {
-  .radar-source[data-reading='true'] { animation: none; }
-}
 .growing-list {
   display: grid;
   gap: 6px;
