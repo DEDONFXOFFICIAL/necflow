@@ -13,6 +13,7 @@ import {
   PanelLeftOpen,
   Radar,
   Route,
+  Sparkles,
   TrendingDown,
   Users,
 } from 'lucide-react';
@@ -31,7 +32,8 @@ import {
   type Section,
   type TokenProfile,
 } from '../lib/market-types';
-import { AskNecFlow } from '../agent/ask-necflow';
+import { ChatLauncher } from '../agent/chat-launcher';
+import { NecAI } from '../agent/nec-ai';
 import { Attribution, DataCredit, ThemeToggle, Wordmark } from './brand';
 import { WalletButton } from './wallet-button';
 import { Graveyard, MigrationRadar, TokenExplorer } from './live-discovery';
@@ -74,6 +76,12 @@ const tokenViews = [
 
 const discovery = [
   {
+    id: 'nec-ai',
+    label: 'Nec AI',
+    icon: Sparkles,
+    detail: 'Ask about any Solana community. Answers come from NecFlow data.',
+  },
+  {
     id: 'migration-radar',
     label: 'Migration Radar',
     icon: Radar,
@@ -99,6 +107,7 @@ const dataSources: Record<Section, string> = {
   'migration-index': 'Main-pool trades and USD volume',
   'community-intelligence': 'Wallet trades, top holders and holder counts',
   overview: 'Prices, market caps, volume and token info',
+  'nec-ai': 'NecFlow migration traces, the Migration Radar and CoinGecko markets',
   'migration-radar': 'Top meme tokens, 30-day seller traces, token top pools and trending Solana pools',
   'token-explorer': 'Solana token markets',
   graveyard: 'Market-cap history',
@@ -360,7 +369,6 @@ function Workspace({
 }) {
   const router = useRouter();
   const [collapsed, setCollapsed] = useState(false);
-  const [askOpen, setAskOpen] = useState(false);
   const [trail, setTrail] = useState([tokenRef]);
   const [knownProfiles, setKnownProfiles] = useState(
     () => new Map<string, TokenProfile>(),
@@ -425,7 +433,6 @@ function Workspace({
     <div
       className="app workspace-app"
       data-collapsed={collapsed}
-      data-ask-open={askOpen}
     >
       <a className="skip-link" href="#workspace-main">
         Skip to research
@@ -518,25 +525,21 @@ function Workspace({
             )}
             {section === 'token-explorer' && <TokenExplorer />}
             {section === 'migration-radar' && <MigrationRadar />}
+            {section === 'nec-ai' && <NecAI token={knownToken ? { symbol: knownToken.symbol, id: tokenRef } : undefined} />}
             {section === 'graveyard' && <Graveyard />}
             <DataCredit detail={dataSources[section]} />
           </div>
         </main>
         <Attribution />
       </div>
-      <AskNecFlow
-        open={askOpen}
-        section={section}
-        token={token ?? knownToken}
-        trace={trace}
-        tokenRef={tokenRef}
-        launcher={askTrigger}
-        onOpen={() => setAskOpen(true)}
-        onClose={(restoreDesktopFocus) => {
-          setAskOpen(false);
-          if (restoreDesktopFocus) requestAnimationFrame(() => askTrigger.current?.focus({ preventScroll: true }));
-        }}
-      />
+      {section !== 'nec-ai' && (
+        <ChatLauncher
+          open={false}
+          mobile={false}
+          button={askTrigger}
+          onClick={() => router.push(workspaceUrl('nec-ai', tokenRef))}
+        />
+      )}
       <MobileNavigation section={section} token={tokenRef} />
     </div>
   );

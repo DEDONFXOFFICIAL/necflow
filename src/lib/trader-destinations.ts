@@ -2,7 +2,7 @@ import 'server-only';
 import { getSolanaStablecoins } from './coingecko';
 import { getMigrationTrace } from './migration-trace';
 import { isMint } from './market-types';
-import type { TraceAsset } from './trace-types';
+import type { TraceAsset, TraceDepth } from './trace-types';
 
 type Route = { payout?: TraceAsset; paidWith: TraceAsset; count: number };
 type Destination = {
@@ -20,10 +20,10 @@ export async function stableDestinations(mint: string) {
   return { rows };
 }
 
-export async function migrationDestinations(mint: string) {
+export async function migrationDestinations(mint: string, depth: TraceDepth = 'deep') {
   // NecTrader reads the deep 30-day sample (50 sellers), each followed up to 30 days after the sale, so a destination
   // reflects several sellers rather than one.
-  const [trace, stables] = await Promise.all([getMigrationTrace(mint, '30d', 'deep'), getSolanaStablecoins()]);
+  const [trace, stables] = await Promise.all([getMigrationTrace(mint, '30d', depth), getSolanaStablecoins()]);
   const stableMints = new Set(stables.map(asset => asset.mint));
   const destinations = new Map<string, Destination>();
   for (const row of trace.laterBuys) {

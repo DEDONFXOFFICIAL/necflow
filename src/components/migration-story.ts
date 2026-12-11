@@ -25,7 +25,7 @@ export function windowPhrase(trace: MigrationTrace) {
 const bucketName = (bucket: FlowBucket) => bucket === 'tokens' ? 'other tokens' : bucket === 'unresolved' ? 'untraced sources' : bucketLabels[bucket].replace('Stablecoins', 'stablecoins');
 const plural = (count: number, one: string, many = one + 's') => `${count} ${count === 1 ? one : many}`;
 
-function people(routes: TraceRoute[]) {
+export function people(routes: TraceRoute[]) {
   const weights = peopleWeights(routes);
   const sums = new Map<FlowBucket, number>();
   const tokens = new Map<string, number>();

@@ -173,6 +173,7 @@ export const sections = [
   'community-intelligence',
   'overview',
   'migration-radar',
+  'nec-ai',
   'token-explorer',
   'graveyard',
 ] as const;
