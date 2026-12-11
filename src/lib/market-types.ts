@@ -119,7 +119,7 @@ export type InflowPool = {
 export type InflowRadar = {
   steady: InflowPool[];
   fresh: InflowPool[];
-  left: { pegged: number; thin: number; rolled: number; leaving: number; few: number };
+  left: { pegged: number; thin: number; rolled: number; leaving: number; few: number; bots: number };
   reviewed: number;
   at: number;
 };

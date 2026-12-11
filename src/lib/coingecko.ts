@@ -1604,7 +1604,11 @@ const inflowWindows: InflowWindow[] = ['h1', 'h6', 'h24'];
 const inflowPegged = new Set(['SOL', 'WSOL', 'USDC', 'USDT', 'USD1', 'USDS', 'USDG', 'PYUSD', 'USDE', 'EURC', 'CASH', 'FDUSD',
   'DAI', 'USDH', 'UXD', 'WETH', 'ETH', 'WBTC', 'BTC', 'CBBTC', 'ZBTC', 'TBTC', 'JITOSOL', 'MSOL', 'BSOL', 'JUPSOL', 'INF',
   'JLP', 'HSOL', 'BNSOL', 'STSOL', 'VSOL', 'DSOL', 'BBSOL', 'XAUT', 'PAXG']);
-export const inflowRules = { liquidity: 20_000, volume: 25_000, buyers: 100, rolled24: -35, rolled6: -25, spike24: 300, freshDays: 3 };
+export const inflowRules = {
+  liquidity: 20_000, volume: 25_000, buyers: 100, rolled24: -35, rolled6: -25, spike24: 100, freshDays: 3,
+  // Bot-like: almost no sellers, a pool churned far beyond its depth, or a swarm of dust-sized trades.
+  sellerFloor: 0.1, turnover: 40, averageTrade: 5,
+};
 type InflowListPool = Pool & { attributes: Pool['attributes'] & { pool_created_at?: string } };
 type BreakdownPool = Pool & { attributes: Pool['attributes'] & {
   volume_usd?: Partial<Record<InflowWindow, string>>;
@@ -1621,6 +1625,9 @@ export const getInflowRadar = unstable_cache(async (): Promise<InflowRadar> => {
     '/onchain/networks/solana/trending_pools?include=base_token,dex&duration=6h&page=1',
     '/onchain/networks/solana/pools?include=base_token,dex&sort=h24_volume_usd_desc&page=1',
     '/onchain/networks/solana/pools?include=base_token,dex&sort=h24_volume_usd_desc&page=2',
+    '/onchain/networks/solana/pools?include=base_token,dex&sort=h24_volume_usd_desc&page=3',
+    '/onchain/networks/solana/pools?include=base_token,dex&page=1',
+    '/onchain/networks/solana/pools?include=base_token,dex&page=2',
   ];
   const [lists, excludedIds] = await Promise.all([
     Promise.allSettled(sources.map(path => upstream<{ data: InflowListPool[]; included?: Included[] }>(path))),
@@ -1630,7 +1637,7 @@ export const getInflowRadar = unstable_cache(async (): Promise<InflowRadar> => {
   if (!read.length) throw (lists[0] as PromiseRejectedResult).reason;
   const excluded = new Set(excludedIds);
   const included = new Map(read.flatMap(list => list.included ?? []).map(entry => [entry.id, entry.attributes]));
-  const left = { pegged: 0, thin: 0, rolled: 0, leaving: 0, few: 0 };
+  const left = { pegged: 0, thin: 0, rolled: 0, leaving: 0, few: 0, bots: 0 };
   // One pool per token: its deepest.
   const best = new Map<string, { pool: InflowListPool; info: OnchainAsset; dex: string }>();
   const seenTokens = new Set<string>();
@@ -1652,13 +1659,12 @@ export const getInflowRadar = unstable_cache(async (): Promise<InflowRadar> => {
   }
   const candidates = [...best.values()];
   const breakdown = new Map<string, BreakdownPool>();
-  for (let start = 0; start < candidates.length; start += 30) {
-    const addresses = candidates.slice(start, start + 30).map(item => item.pool.attributes.address).join(',');
-    const result = await upstream<{ data: BreakdownPool[] }>(
-      `/onchain/networks/solana/pools/multi/${addresses}?include_volume_breakdown=true`,
-    ).catch(() => ({ data: [] as BreakdownPool[] }));
-    for (const pool of result.data) breakdown.set(pool.attributes.address, pool);
-  }
+  const batches = Array.from({ length: Math.ceil(candidates.length / 30) }, (_, i) =>
+    candidates.slice(i * 30, i * 30 + 30).map(item => item.pool.attributes.address).join(','));
+  const results = await Promise.all(batches.map(addresses => upstream<{ data: BreakdownPool[] }>(
+    `/onchain/networks/solana/pools/multi/${addresses}?include_volume_breakdown=true`,
+  ).catch(() => ({ data: [] as BreakdownPool[] }))));
+  for (const pool of results.flatMap(result => result.data)) breakdown.set(pool.attributes.address, pool);
   const now = Date.now();
   const steady: InflowPool[] = [];
   const fresh: InflowPool[] = [];
@@ -1674,6 +1680,9 @@ export const getInflowRadar = unstable_cache(async (): Promise<InflowRadar> => {
     const change = numeric(a.price_change_percentage?.h24);
     const change6 = numeric(a.price_change_percentage?.h6);
     if ((change ?? 0) < inflowRules.rolled24 || (change6 ?? 0) < inflowRules.rolled6) { left.rolled++; continue; }
+    const trades = (numeric(a.transactions?.h24?.buys) ?? 0) + (numeric(a.transactions?.h24?.sells) ?? 0);
+    if ((buyers !== null && sellers !== null && sellers < buyers * inflowRules.sellerFloor)
+      || volume / liquidity > inflowRules.turnover || (trades > 0 && volume / trades < inflowRules.averageTrade)) { left.bots++; continue; }
     const net = Object.fromEntries(inflowWindows.map(window => {
       const buy = numeric(a.buy_volume_usd?.[window]);
       const sell = numeric(a.sell_volume_usd?.[window]);
@@ -1701,4 +1710,4 @@ export const getInflowRadar = unstable_cache(async (): Promise<InflowRadar> => {
     reviewed: seenTokens.size,
     at: now,
   };
-}, ['solana-inflow-radar-v1'], { revalidate: 300 });
+}, ['solana-inflow-radar-v2'], { revalidate: 300 });
