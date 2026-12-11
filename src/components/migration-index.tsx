@@ -162,7 +162,9 @@ function PressureTrail({ points }: { points: { at: number; score: number }[] }) 
   const first = points[0].at;
   const span = Math.max(1, points.at(-1)!.at - first);
   const x = (at: number) => ((at - first) / span) * 300;
-  const y = (score: number) => 70 - (score / 100) * 70;
+  // Zoom around the 50% line so a few points of movement show, while even stays in the middle.
+  const reach = Math.max(4, ...points.map(point => Math.abs(point.score - 50))) * 1.15;
+  const y = (score: number) => 35 - ((score - 50) / reach) * 35;
   const line = points.map(point => `${x(point.at).toFixed(1)},${y(point.score).toFixed(1)}`).join(' ');
   const last = points.at(-1)!;
   const minutes = Math.max(1, Math.round(span / 60_000));
@@ -174,7 +176,7 @@ function PressureTrail({ points }: { points: { at: number; score: number }[] }) 
         <line className="pressure-trail-mid" x1="0" x2="300" y1="35" y2="35" />
         <polyline className="pressure-trail-line" points={line} vectorEffect="non-scaling-stroke" />
       </svg>
-      <div className="pressure-trail-axis"><span>{points[0].score}%</span><span>50% even</span><span>{last.score}% now</span></div>
+      <div className="pressure-trail-axis"><span>{points[0].score}% at first</span><span>Dashed line: 50% even · scale ±{Math.round(reach)} points</span><span>{last.score}% now</span></div>
     </figure>
   );
 }
