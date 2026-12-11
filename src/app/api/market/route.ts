@@ -5,6 +5,7 @@ import {
   getHolders,
   getLandingTokens,
   getMigrationIndex,
+  getWalletPressure,
   getPoolActivity,
   getPoolSwaps,
   getProfile,
@@ -107,7 +108,10 @@ export async function GET(request: Request) {
         const hours = params.get('hours');
         // Released NecTrader clients use the one-hour reading for their exit plans.
         if (hours !== null && hours !== '1') throw new MarketProblem(400, 'The Migration Index uses a 15-minute window.');
-        return read(await getMigrationIndex(ref, hours === '1' ? 60 : migrationIndexMinutes), migrationRefreshSeconds, {
+        // The site reads wallets; released NecTrader builds keep the original reading.
+        const reading = params.get('by') === 'wallets' && hours === null
+          ? await getWalletPressure(ref) : await getMigrationIndex(ref, hours === '1' ? 60 : migrationIndexMinutes);
+        return read(reading, migrationRefreshSeconds, {
           'Cache-Control': `public, max-age=0, s-maxage=${migrationRefreshSeconds / 3}`,
         });
       }

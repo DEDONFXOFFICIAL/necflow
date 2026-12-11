@@ -1,6 +1,6 @@
 import 'server-only';
 import { unstable_cache } from 'next/cache';
-import { migrationIndexMinutes, migrationRefreshSeconds, migrationScore, summarizeMigrationSwaps, type MigrationIndexReading, type MigrationWindowMinutes } from './migration-index';
+import { migrationIndexMinutes, migrationRefreshSeconds, migrationScore, minimumWalletPressure, summarizeMigrationSwaps, type MigrationIndexReading, type MigrationWindowMinutes } from './migration-index';
 import type { CommunityPool, CommunityRadar, CommunityWindow, PulseWindow, TokenPulse } from './market-types';
 import { traceRangeSlices, traceTradeLimit, type PoolSample, type SampleTrade, type TokenSecurity } from './trace-types';
 import { bundledTokenLogo, coinGeckoLogo as logo } from './token-logos';
@@ -203,7 +203,7 @@ type OnchainAsset = {
   is_honeypot?: boolean | string;
   gt_verified?: boolean;
 };
-type PoolWindow = 'm15' | 'h1' | 'h24';
+type PoolWindow = 'm5' | 'm15' | 'h1' | 'h24';
 type Pool = {
   id: string;
   attributes: {
@@ -1065,6 +1065,71 @@ export async function getTraderPoolWindows(mint: string) {
   const recent = reportedPoolWindow(snapshot, mint, migrationIndexMinutes);
   const hour = reportedPoolWindow(snapshot, mint, 60);
   return recent && hour ? { recent, hour, poolAddress: pool.address, poolName: pool.name, asOf: snapshot.asOf } : null;
+}
+
+/** Flow Pressure by people: the share of wallets trading in each window that bought, across the token's main pools. */
+export async function getWalletPressure(address: string): Promise<MigrationIndexReading | null> {
+  const pools = await getPricePools(address).catch((error: unknown) => {
+    if (isMissing(error)) return [];
+    throw error;
+  });
+  const main = pools[0]?.attributes;
+  if (!main) return null;
+  const snapshots = await Promise.all(pools.map(entry => pressurePool(entry.attributes.address).catch(() => null)));
+  const windows = (['m5', 'm15', 'h1'] as const);
+  const rows = snapshots.flatMap((snap, index) => {
+    const stats = snap?.pool;
+    const side = stats && poolTokenSide(stats, address);
+    if (!snap || !stats || !side) return [];
+    const dex = pools[index].relationships?.dex?.data?.id?.replace(/[-_]+/g, ' ');
+    const read = (window: PoolWindow) => {
+      const counts = stats.attributes.transactions?.[window];
+      let buyers = numeric(counts?.buyers) ?? 0;
+      let sellers = numeric(counts?.sellers) ?? 0;
+      let buys = numeric(counts?.buys) ?? 0;
+      let sells = numeric(counts?.sells) ?? 0;
+      let buyUsd = numeric(stats.attributes.buy_volume_usd?.[window]);
+      let sellUsd = numeric(stats.attributes.sell_volume_usd?.[window]);
+      if (side === 'quote') {
+        [buyers, sellers] = [sellers, buyers];
+        [buys, sells] = [sells, buys];
+        [buyUsd, sellUsd] = [sellUsd, buyUsd];
+      }
+      return { buyers, sellers, buys, sells, buyUsd, sellUsd };
+    };
+    return [{ name: dex ? `${pools[index].attributes.name} · ${dex}` : pools[index].attributes.name, asOf: snap.asOf,
+      windows: Object.fromEntries(windows.map(window => [window, read(window)])) as Record<(typeof windows)[number], ReturnType<typeof read>> }];
+  });
+  if (!rows.length) return getMigrationIndex(address);
+  const total = (window: (typeof windows)[number]) => rows.reduce((sum, row) => {
+    const w = row.windows[window];
+    return { buyers: sum.buyers + w.buyers, sellers: sum.sellers + w.sellers, buys: sum.buys + w.buys, sells: sum.sells + w.sells,
+      buyUsd: sum.buyUsd + (w.buyUsd ?? 0), sellUsd: sum.sellUsd + (w.sellUsd ?? 0) };
+  }, { buyers: 0, sellers: 0, buys: 0, sells: 0, buyUsd: 0, sellUsd: 0 });
+  const score = (buyers: number, sellers: number) => buyers + sellers >= minimumWalletPressure
+    ? Math.round((buyers / (buyers + sellers)) * 1_000) / 10 : null;
+  const now = total('m15');
+  // How much bigger a typical sell is than a typical buy: a crowd can buy while a few large holders sell.
+  const sizeRatio = now.buys && now.sells && now.buyUsd > 0 && now.sellUsd > 0 ? (now.sellUsd / now.sells) / (now.buyUsd / now.buys) : null;
+  return {
+    poolAddress: main.address,
+    poolName: rows.length > 1 ? `${rows.length} main pools` : main.name,
+    score: score(now.buyers, now.sellers),
+    basis: 'wallets',
+    entries: now.buyers,
+    exits: now.sellers,
+    sampleSize: now.buyers + now.sellers,
+    windowMinutes: migrationIndexMinutes,
+    asOf: Math.min(...rows.map(row => row.asOf)),
+    coverage: 'pool',
+    sizeRatio,
+    windows: windows.map(window => {
+      const t = total(window);
+      return { window, score: score(t.buyers, t.sellers), buyers: t.buyers, sellers: t.sellers };
+    }),
+    pools: rows.map(row => ({ name: row.name, entries: row.windows.m15.buyers, exits: row.windows.m15.sellers,
+      sampleSize: row.windows.m15.buyers + row.windows.m15.sellers })),
+  };
 }
 
 export async function getMigrationIndex(address: string, windowMinutes: MigrationWindowMinutes = migrationIndexMinutes): Promise<MigrationIndexReading | null> {

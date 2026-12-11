@@ -2036,3 +2036,116 @@ output.swap-amount.loading {
     display: none;
   }
 }
+
+/* Flow Pressure: 5m / 15m / 1h windows and the live trail */
+.pressure-windows {
+  width: min(100%, 880px);
+  margin: 6px auto 0;
+}
+.pressure-windows ul {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.pressure-windows li {
+  display: grid;
+  gap: 5px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--raised);
+  --window-ink: var(--accent-ink);
+}
+.pressure-windows li[data-tone='entry'] { --window-ink: var(--pressure-entry); }
+.pressure-windows li[data-tone='exit'] { --window-ink: var(--pressure-exit); }
+.pressure-windows li > span:first-child {
+  color: var(--muted);
+  font-size: 11.5px;
+  font-weight: 600;
+}
+.pressure-windows strong {
+  color: var(--window-ink);
+  font: 670 22px/1.1 var(--display);
+  font-variant-numeric: tabular-nums;
+}
+.pressure-window-bar {
+  position: relative;
+  height: 6px;
+  overflow: hidden;
+  border-radius: 99px;
+  background: var(--line);
+}
+.pressure-window-bar::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 50%;
+  width: 1px;
+  background: var(--muted);
+}
+.pressure-window-bar i {
+  display: block;
+  height: 100%;
+  border-radius: 99px;
+  background: var(--window-ink);
+}
+.pressure-windows small {
+  color: var(--secondary);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+.pressure-windows p {
+  margin: 9px 2px 0;
+  color: var(--secondary);
+  font-size: 13px;
+}
+.pressure-trail {
+  width: min(100%, 880px);
+  margin: 12px auto 0;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+.pressure-trail figcaption {
+  margin-bottom: 8px;
+  color: var(--muted);
+  font-size: 11.5px;
+}
+.pressure-trail svg {
+  display: block;
+  width: 100%;
+  height: 70px;
+}
+.pressure-trail-mid {
+  stroke: var(--line-strong);
+  stroke-dasharray: 4 4;
+}
+.pressure-trail-line {
+  fill: none;
+  stroke: var(--accent-ink);
+  stroke-width: 2;
+  stroke-linejoin: round;
+}
+.pressure-trail-axis {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 4px;
+  color: var(--muted);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+.pressure-trail-wait {
+  width: min(100%, 880px);
+  margin: 10px auto 0;
+  color: var(--muted);
+  font-size: 12px;
+}
+@media (max-width: 560px) {
+  .pressure-windows ul {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
