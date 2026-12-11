@@ -288,7 +288,7 @@ export function FollowTradeSheet({ source, destination, initialSide = 'sell', on
       {stage === 'qr' && <div className="follow-qr">
         {/* eslint-disable-next-line @next/next/no-img-element */}
         {qr ? <img src={qr} alt={`QR code to follow into ${receiveToken.symbol} in NecTrader`} width={220} height={220} /> : <span className="follow-qr-blank" aria-hidden="true" />}
-        <p>Scan with your phone camera to open NecTrader and follow into {receiveToken.symbol}.</p>
+        <p>In NecTrader, tap the scan button and point it here to follow into {receiveToken.symbol}. Your phone camera opens it too.</p>
         <div className="follow-wallet-tools">
           <a className="subtle-button" href={appLink}><Smartphone size={15} aria-hidden="true" /> Open on this phone</a>
           <a className="text-link" href={nectraderDownload} target="_blank" rel="noreferrer">Get NecTrader for Android</a>
