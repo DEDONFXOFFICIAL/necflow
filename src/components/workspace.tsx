@@ -79,7 +79,7 @@ const discovery = [
     id: 'nec-ai',
     label: 'Nec AI',
     icon: Sparkles,
-    detail: 'Ask about any Solana community. Answers come from NecFlow data.',
+    detail: 'Answers come only from NecFlow data.',
   },
   {
     id: 'migration-radar',
