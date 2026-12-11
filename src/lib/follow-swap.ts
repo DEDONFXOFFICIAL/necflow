@@ -240,6 +240,17 @@ export async function quoteExitCapacity(mint: string, balance: string, snapshot:
   };
 }
 
+/** Jupiter's reason for a failed swap, in words a trader can act on. */
+function failureReason(error: unknown, code: unknown) {
+  const text = typeof error === 'string' ? error.replace(/[^\w .,:;'()%/-]/g, '').trim().slice(0, 160) : '';
+  if (/slippage|0x1771|6001|tolerance/i.test(text) || code === 6001)
+    return 'the price moved more than the slippage allowed. Try again for a fresh quote.';
+  if (/insufficient|0x1\b|lamports/i.test(text)) return 'your balance does not cover this swap and its network fees.';
+  if (/expired|blockhash/i.test(text) || code === -1004 || code === -1005) return 'the quote expired before it reached the network. Try again.';
+  if (code === -1000 || code === -1006) return 'the network did not confirm it in time. Check your wallet history before trying again.';
+  return text || undefined;
+}
+
 export async function executeSwap(signedTransaction: string, authorization: string) {
   const [payload, signature, extra] = authorization.split('.');
   if (!payload || !signature || extra !== undefined || !/^[\w-]{1,1100}$/.test(payload) || !/^[\w-]{43}$/.test(signature))
@@ -252,7 +263,7 @@ export async function executeSwap(signedTransaction: string, authorization: stri
   if (order.expiresAt <= Date.now()) throw new MarketProblem(400, 'The quote expired. Request a new quote.');
   if (messageDigest(signedTransaction) !== order.digest)
     throw new MarketProblem(400, 'The authorized swap does not match this transaction.');
-  const result = await jupiter<{ status?: string; signature?: string; totalOutputAmount?: string }>('execute', {
+  const result = await jupiter<{ status?: string; signature?: string; totalOutputAmount?: string; error?: unknown; code?: unknown }>('execute', {
     signedTransaction, requestId: order.requestId, lastValidBlockHeight: order.lastValidBlockHeight,
   });
   const tx = result.signature && signaturePattern.test(result.signature) ? result.signature : undefined;
@@ -261,6 +272,6 @@ export async function executeSwap(signedTransaction: string, authorization: stri
       ? { mint: order.fill.mint, amount: fromAtomic(BigInt(result.totalOutputAmount), order.fill.decimals) } : undefined;
     return { signature: tx, fill };
   }
-  if (result.status === 'Failed') return { failed: true as const, signature: tx };
+  if (result.status === 'Failed') return { failed: true as const, signature: tx, reason: failureReason(result.error, result.code) };
   throw new MarketProblem(502, 'The swap status is unknown. Check your wallet history before retrying.');
 }
