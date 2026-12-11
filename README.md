@@ -10,14 +10,14 @@ When a token dies, where does its community go next? NecFlow answers that from t
 
 ## Features
 
-- **Migration Timeline.** The core view. A flow map with four stages: what buyers paid with, the token's sampled trades, what sellers received, and the first asset each seller bought next with that payout, followed for up to 30 days after the sale. It opens on a 30-day view; a 24H switch shows the main pool's latest trades instead. Every stage is grouped into SOL, Stablecoins, Other tokens, and Unresolved. Select a group to see its tokens with logos, USD value, share of the group, and share of all reviewed value. Under the map, an "In plain English" read gives a verdict (Accumulating, Exiting, Rotating out or Balanced) and says where the money came from, where sellers went next and how long they took, and how much of the trading it is based on.
+- **Migration Timeline.** The core view. A flow map with four stages: what buyers paid with, the token's sampled trades, what sellers received, and the first asset each seller bought next with that payout, followed for up to 30 days after the sale. It opens on a 30-day view; a 24H switch shows the main pool's latest trades instead. Every stage is grouped into SOL, Stablecoins, Other tokens, and Unresolved. Select a group to see its tokens with logos, USD value, share of the group, and share of all reviewed value. Under the map, an "In plain English" read gives a verdict (Accumulating, Exiting, Rotating out or Balanced) from how many buyers and sellers it saw, says what buyers paid with, where sellers went next and how long they took, and how much of the trading it is based on.
 - **Migration Heat.** The share of reviewed sell value that moved into other tokens rather than parking in SOL or stablecoins, shown with the full four-bucket split, the number of sellers reviewed, and the sell volume covered. It appears on the Timeline and in the Graveyard.
 - **Life phases.** The price chart marks Launch, Peak, Decline (the first close at half the peak or lower), and Recent from CoinGecko price history and tells the token's price life in a sentence. The technical brief adds how much of the supply is still to unlock and how busy trading is.
 - **Flow Pressure.** A dial comparing buy and sell volume across the token's three main pools over the last 15 minutes, with each pool's split and a one-line read.
-- **Community Intelligence.** Whether money is coming into a token or leaving, with a 30-day chart of net buying and selling by period, what the token is, who is buying in, where sellers went next, and how concentrated the top holders are.
-- **Migration Radar.** Trending Solana pools by 24-hour volume, liquidity, and price move, showing where traders' attention is going.
+- **Community Intelligence.** Whether people are coming into a token or leaving, with a 30-day chart of buyers against sellers by period, what the token is, who is buying in, where sellers went next, and how concentrated the top holders are.
+- **Migration Radar.** "Communities steadily growing": NecFlow follows the sellers of the biggest Solana meme tokens to their next buy and lists the young tokens (under 30 days old, under $5M market cap, still trading) they moved into. Below it, the top trending Solana tokens on CoinGecko.
 - **Graveyard.** Solana tokens that peaked at a market cap of $800,000 or more and fell below $5,000, with peak dates, the decline, and each token's current Migration Heat.
-- **Nec AI.** A research assistant in every view that answers questions about price, holders, trading activity, and migration flows from the same live data.
+- **Nec AI.** Ask in your own words: "Where did BAN's sellers go?", "Compare TROLL and BAN", "Which young tokens are big communities moving into?". Nec AI calls NecFlow's own tools (migration traces, the Migration Radar, CoinGecko markets), answers with a Migration Brief card, and says how many sellers and buyers it reviewed. Every number comes from a tool result; it gives no financial advice.
 - **Buy and sell.** Jupiter quotes and swaps signed by a Wallet Standard wallet, available from any token.
 - **NecTrader API.** Trading research routes: entry-position comparison, observed seller destinations, rotation alerts, and exit-capacity quotes.
 - **Token Explorer.** Find a Solana token market to trace. Each row opens its migration flow.
@@ -85,7 +85,7 @@ npm run build && npm run start   # production build
 
 Without a key the app builds and starts, but every data view shows "Market data is temporarily unavailable." All other variables in `.env.example` are optional. Keep the keys server-side. Use `npm run typecheck` to check types.
 
-Nec AI lives in [`src/agent`](src/agent). The folder contains the conversation UI, movable launcher, reply logic, and styles.
+Nec AI's page and launcher live in [`src/agent`](src/agent); its tools, prompt and model loop live in [`src/lib/nec-ai`](src/lib/nec-ai), served by `/api/agent`. It stays off until `OPENAI_API_KEY` or `ANTHROPIC_API_KEY` is set on the server.
 
 ## Hackathon
 
@@ -93,7 +93,7 @@ NecFlow is entered in the CoinGecko API × Superteam Long Tail hackathon. It was
 
 ## Vercel production
 
-Use the standard **Next.js** framework preset with automatic output detection and a server runtime. In the Vercel project, set `COINGECKO_API_KEY` and, when available, `HELIUS_API_KEY` as **Sensitive** Production environment variables. Set `COINGECKO_PLAN` to the corresponding API family and redeploy. The server route handlers own both credentials.
+Use the standard **Next.js** framework preset with automatic output detection and a server runtime. In the Vercel project, set `COINGECKO_API_KEY` and, when available, `HELIUS_API_KEY` and `OPENAI_API_KEY` (or `ANTHROPIC_API_KEY`) for Nec AI as **Sensitive** Production environment variables. Set `COINGECKO_PLAN` to the corresponding API family and redeploy. The server route handlers own every credential.
 
 ## Data and evidence
 
