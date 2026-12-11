@@ -8,14 +8,15 @@ import { flowBucket } from './trace-types';
 // Migration Radar: follow the sellers of the biggest Solana meme tokens to the next token they bought,
 // and keep the young, small tokens they moved into. Nothing is hard-coded: the big tokens and the
 // destinations both come from live CoinGecko data and the 30-day seller trace.
-export const radarRules = { sources: 10, minSourceCap: 20_000_000, maxAgeDays: 30, maxCap: 5_000_000, minVolume: 1_000, minTraders: 10 };
+export const radarRules = { sources: 16, minSourceCap: 20_000_000, maxAgeDays: 30, maxCap: 5_000_000, minVolume: 1_000, minTraders: 10 };
 const dayMs = 86_400_000;
 
-// A seller trace takes 40-55 seconds, so only two run at once in an instance; the rest wait their turn.
+// A seller trace takes 40-55 seconds and shares the API rate limit, so one runs at a time in an instance
+// with the whole budget; the rest wait their turn.
 let running = 0;
 const waiting: (() => void)[] = [];
 async function turn<T>(work: () => Promise<T>) {
-  if (running >= 2) await new Promise<void>(resolve => waiting.push(resolve));
+  if (running >= 1) await new Promise<void>(resolve => waiting.push(resolve));
   running++;
   try {
     return await work();
@@ -31,16 +32,19 @@ const sourceMoves = unstable_cache(async (mint: string) => turn(async () => {
   const moves = trace.laterBuys
     .filter(row => flowBucket(row.asset.group) === 'tokens' && row.asset.mint && isMint(row.asset.mint) && row.asset.mint !== mint)
     .map(row => ({ mint: row.asset.mint!, symbol: row.asset.label, logo: row.asset.logo, at: row.at }));
-  return { followed: trace.followUp?.sellers ?? trace.sells.matched, moves };
-}), ['radar-big-community-moves-v1'], { revalidate: 10_800 });
+  const followed = trace.followUp?.sellers ?? trace.sells.matched;
+  // A trace that followed nobody (the API was busy) is not kept, so the next visit tries again.
+  if (!followed && !moves.length) throw new Error('No sellers were followed.');
+  return { followed, moves };
+}), ['radar-big-community-moves-v2'], { revalidate: 10_800 });
 
 const bigCommunities = unstable_cache(async () => {
-  const page = await getDirectory('', 'meme', 'volume', 1);
-  return page.rows
+  const pages = await Promise.all([1, 2].map(page => getDirectory('', 'meme', 'volume', page).catch(() => null)));
+  return pages.flatMap(page => page?.rows ?? [])
     .filter(row => row.address && isMint(row.address) && (row.cap ?? 0) >= radarRules.minSourceCap)
     .slice(0, radarRules.sources)
     .map(row => ({ mint: row.address!, symbol: row.symbol, name: row.name, logo: row.logo, cap: row.cap }));
-}, ['radar-big-communities-v1'], { revalidate: 3_600 });
+}, ['radar-big-communities-v2'], { revalidate: 3_600 });
 
 const pause = (ms: number) => new Promise<null>(resolve => setTimeout(() => resolve(null), ms));
 
@@ -48,8 +52,12 @@ const pause = (ms: number) => new Promise<null>(resolve => setTimeout(() => reso
 export async function getMigrationRadar(): Promise<{ data: MigrationRadarData; pending: Promise<unknown>[] }> {
   const big = await bigCommunities();
   const pending: Promise<unknown>[] = [];
+  // Start the traces in a random order, so visits served by different instances read different big tokens.
+  const shuffle = new Map(big.map(source => [source.mint, Math.random()]));
+  const starting = [...big].sort((a, b) => shuffle.get(a.mint)! - shuffle.get(b.mint)!);
+  const started = new Map(starting.map(source => [source.mint, sourceMoves(source.mint)]));
   const reads = await Promise.all(big.map(async source => {
-    const work = sourceMoves(source.mint);
+    const work = started.get(source.mint)!;
     const result = await Promise.race([work.catch(() => null), pause(2_500)]);
     if (!result) pending.push(work.catch(() => null));
     return { source, result };
