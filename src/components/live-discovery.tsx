@@ -6,6 +6,7 @@ import {
   ChevronLeft,
   ChevronRight,
   Compass,
+  Flame,
   Radar,
   Search,
   TrendingDown,
@@ -24,6 +25,7 @@ import {
   type GraveyardAsset,
   type GraveyardPage,
   type CommunityPool,
+  type PoolSignal,
   type CommunityRadar,
 } from '../lib/market-types';
 import type { MigrationTrace } from '../lib/trace-types';
@@ -506,6 +508,58 @@ function CommunityCard({ pool, fresh }: { pool: CommunityPool; fresh?: boolean }
   );
 }
 
+const solMintAddress = 'So11111111111111111111111111111111111111112';
+const usdcMintAddress = 'EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v';
+
+/** The same top 10 as NecTrader's "Trending on Solana now" row: CoinGecko's trending Solana pools, one row per token. */
+function TrendingNow() {
+  const state = useMarket<PoolSignal[]>({ op: 'radar' }, 180_000);
+  const rows = (state.data ?? [])
+    .filter(pool => pool.token.kind === 'tokens' && pool.token.address && pool.token.address !== solMintAddress && pool.token.address !== usdcMintAddress)
+    .filter((pool, index, all) => all.findIndex(other => other.token.address === pool.token.address) === index)
+    .slice(0, 10);
+  const now = Date.now();
+  return (
+    <section className="research-panel radar-panel">
+      <div className="research-heading">
+        <span className="panel-icon">
+          <Flame size={19} />
+        </span>
+        <div>
+          <h2>Trending on Solana now</h2>
+          <p>The top 10 on CoinGecko right now, the same list as NecTrader. Refreshed every few minutes.</p>
+        </div>
+        {!state.loading && <EvidenceTag status={rows.length ? 'Observed' : 'Unavailable'} />}
+      </div>
+      {state.loading || state.error ? <DataStatus {...state} /> : rows.length ? (
+        <ol className="trending-list">
+          {rows.map((pool, index) => {
+            const created = pool.created ? Date.parse(pool.created) : NaN;
+            const days = Number.isNaN(created) ? null : (now - created) / 86_400_000;
+            const tag = days !== null && days < 3 ? 'New' : (pool.change ?? 0) > 100 ? 'Spiking' : null;
+            return (
+              <li key={pool.id}>
+                <WorkspaceLink className="trending-row" prefetch={false} view="migration-timeline" token={pool.token.id}>
+                  <span className="trending-rank">{index + 1}</span>
+                  <TokenIcon token={pool.token} />
+                  <span className="trending-name">
+                    <strong>{pool.token.symbol}{tag && <em data-tag={tag}>{tag}</em>}</strong>
+                    <small>{pool.token.name} · {age(days)}</small>
+                  </span>
+                  <span className="trending-people">
+                    {pool.buys === null || pool.sells === null ? '—' : `${number.format(pool.buys)} buys · ${number.format(pool.sells)} sells`}
+                  </span>
+                  <span className="market-change trending-change" data-negative={(pool.change ?? 0) < 0}>{changePercent(pool.change)}</span>
+                </WorkspaceLink>
+              </li>
+            );
+          })}
+        </ol>
+      ) : <DataStatus empty="No trending Solana tokens are available right now." />}
+    </section>
+  );
+}
+
 export function MigrationRadar() {
   const state = useMarket<CommunityRadar>({ op: 'community-radar' }, 300_000);
   const data = state.data;
@@ -525,24 +579,24 @@ export function MigrationRadar() {
           <Radar size={21} />
         </span>
         <div>
-          <h2>Where communities are growing</h2>
+          <h2>Migration Radar</h2>
           <p>
-            Solana tokens that more wallets bought than sold over the last 24 hours and the last 6 hours (at least 51% of the day&apos;s traders buying), in a real pool,
-            without bot-like trading or a rollover. Size does not matter: tokens rank by how many of the day&apos;s traders
-            were buying. Refreshed every 5 minutes.
+            What is trending on Solana right now, then the communities that keep growing: tokens more wallets bought than
+            sold over the last 24 hours and the last 6 hours, in a real pool, without bot-like trading or a rollover.
           </p>
         </div>
         <span className="data-badge">
           <span className="status-dot" /> {state.loading ? 'Loading' : data ? 'Live' : 'Unavailable'}
         </span>
       </div>
+      <TrendingNow />
       <section className="research-panel radar-panel">
         <div className="research-heading">
           <span className="panel-icon">
             <Activity size={19} />
           </span>
           <div>
-            <h2>Steadily growing</h2>
+            <h2>Communities steadily growing</h2>
             <p>At least {radarFreshDays} days old and not a one-day pump</p>
           </div>
           {!state.loading && <EvidenceTag status={data?.steady.length ? 'Observed' : 'Unavailable'} />}

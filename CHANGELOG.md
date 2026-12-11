@@ -4,6 +4,7 @@ This log covers NecFlow work from December 1, 2026, the Long Tail hackathon star
 
 ## 2026-12-11
 
+- Migration Radar opens with "Trending on Solana now": the top 10 trending Solana tokens on CoinGecko, the same list and order as NecTrader's trending row, each with its rank, buys and sells, 24h price, age, and a New or Spiking tag. The growing-communities lists follow below.
 - Community reads count people, not money: the "Coming in or leaving?" verdict, headline, trend line and chart now compare buyers and sellers (each sampled trade counts once) instead of dollar value, and NecTrader's "Paid at the sale" shares count sellers.
 - Migration Radar is now "Where communities are growing": Solana tokens that more wallets bought than sold over 24 hours and 6 hours, in a pool of at least $20K with 100+ buyers that day, with no rollover (down 35% in 24h or 25% in 6h) and no bot-like trading (almost no sellers, volume over 40 times the pool, or dust-sized trades). Stablecoins and wrapped coins are left out, and the page says how many tokens were left out and why. Tokens under 3 days old or up more than 100% today are listed apart as unproven. Size does not matter: tokens rank by the share of the day's traders who were buying. Each card opens the token's Community view. Refreshed every 5 minutes.
 - Token Explorer opens sorted by 24h volume instead of market cap, so the order follows today's trading.

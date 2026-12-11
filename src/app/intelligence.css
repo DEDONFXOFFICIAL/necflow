@@ -1947,3 +1947,92 @@ output.swap-amount.loading {
   margin: 0;
   padding-inline: 2px;
 }
+
+/* Trending on Solana now: a ranked top 10, matching NecTrader */
+.trending-list {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.trending-row {
+  display: grid;
+  grid-template-columns: 22px 30px minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 10px;
+  min-height: 56px;
+  padding: 8px 12px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--raised);
+  color: var(--text);
+  text-decoration: none;
+}
+.trending-row:hover,
+.trending-row:focus-visible {
+  border-color: var(--positive-border);
+  background: var(--hover);
+}
+.trending-rank {
+  color: var(--muted);
+  font: 650 14px var(--display);
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+.trending-row .token-icon {
+  width: 30px;
+  height: 30px;
+}
+.trending-name {
+  display: grid;
+  min-width: 0;
+}
+.trending-name strong {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 14px;
+}
+.trending-name em {
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: var(--positive-bg);
+  color: var(--accent-ink);
+  font-size: 10px;
+  font-style: normal;
+  font-weight: 650;
+}
+.trending-name small {
+  overflow: hidden;
+  color: var(--muted);
+  font-size: 11px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.trending-people {
+  color: var(--secondary);
+  font-size: 11.5px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.trending-change {
+  min-width: 64px;
+  text-align: right;
+  font-weight: 650;
+}
+@media (max-width: 900px) {
+  .trending-list {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (max-width: 520px) {
+  .trending-row {
+    grid-template-columns: 18px 28px minmax(0, 1fr) auto;
+    gap: 8px;
+  }
+  .trending-people {
+    display: none;
+  }
+}

@@ -77,7 +77,7 @@ const discovery = [
     id: 'migration-radar',
     label: 'Migration Radar',
     icon: Radar,
-    detail: 'Find Solana tokens whose communities keep growing: more wallets buying than selling, no bots, no rollover.',
+    detail: 'What is trending on Solana now, the same top 10 as NecTrader, and the communities that keep growing.',
   },
   {
     id: 'graveyard',
