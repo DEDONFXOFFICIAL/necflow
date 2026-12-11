@@ -394,6 +394,7 @@ export function FollowTradeSheet({ source, destination, initialSide = 'sell', on
           <div><dt>Minimum received</dt><dd>{readable(quote.minimum)} {receiveToken.symbol}</dd></div>
           {quote.priceImpactPercent !== undefined && <div><dt>Price impact</dt><dd>{quote.priceImpactPercent.toFixed(2)}%</dd></div>}
           <div><dt>Slippage</dt><dd>{quote.slippageBps / 100}%</dd></div>
+          {quote.feePercent !== undefined && <div><dt>NecFlow fee</dt><dd>{quote.feePercent}%</dd></div>}
           <div><dt>Route</dt><dd>Jupiter</dd></div>
         </dl>}
         {current?.error && <p className="research-note" role="alert">{current.error}</p>}

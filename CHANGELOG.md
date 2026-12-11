@@ -4,6 +4,7 @@ This log covers NecFlow work from December 1, 2026, the Long Tail hackathon star
 
 ## 2026-12-11
 
+- Swaps on NecFlow and NecTrader can carry a NecFlow fee through Jupiter's referral program once a referral account is set on the server. The fee is listed in the swap details, and if Jupiter refuses the fee setting the swap goes through without it.
 - Nec AI replaces the old rule-based chat. The chat button opens it beside the page you are on (docked on the right on desktop, a sheet over the dimmed page on phones), and it also has its own page at the end of the sidebar. Ask in your own words: it reads NecFlow's migration traces, the Migration Radar and CoinGecko markets through tools, answers with a Migration Brief card (verdict, buyers and sellers, where sellers went, coverage), can compare two to four tokens, and says how many wallets it reviewed. Every number comes from a tool call, and it gives no financial advice. It runs on Claude Haiku 5.5 when an Anthropic key is set (or the OpenAI API) and stays off until a key is added on the server.
 - "Watch destination" now opens a choice: a QR code for NecTrader, which keeps watching that community on your phone and sends a notification when its sellers start buying a token they had not bought before, or a watchlist in this browser. A failed swap now says why (price moved past slippage, balance, expiry or not confirmed).
 - Migration Radar retries a failed token lookup instead of showing every destination as unknown, and keeps each big token's seller trace for six hours.

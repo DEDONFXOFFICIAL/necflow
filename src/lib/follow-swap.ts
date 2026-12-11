@@ -141,7 +141,16 @@ type JupiterOrder = {
   requestId?: string; expireAt?: string; lastValidBlockHeight?: string | number;
   errorCode?: number;
   priceImpact?: number;
+  referralAccount?: string;
+  platformFee?: { amount?: string; feeBps?: number; feeMint?: string };
 };
+
+/** NecFlow's swap fee through Jupiter's referral program: on only when both settings are valid. */
+function referral() {
+  const account = process.env.JUPITER_REFERRAL_ACCOUNT?.trim();
+  const fee = Number(process.env.JUPITER_REFERRAL_FEE_BPS?.trim() || '50');
+  return account && isMint(account) && Number.isInteger(fee) && fee >= 50 && fee <= 255 ? { account, fee } : null;
+}
 
 export async function quoteSwap(source: string, destination: string, amount: string, owner?: string, includeExitCost = false): Promise<SwapQuote> {
   if (!decimalAmount.test(amount) || (owner && !isMint(owner)))
@@ -157,10 +166,23 @@ export async function quoteSwap(source: string, destination: string, amount: str
     throw new MarketProblem(400, 'Enter an amount within the token’s supported range.');
   const query = new URLSearchParams({ inputMint: input, outputMint: output, amount: atomic.toString() });
   if (owner) query.set('taker', owner);
-  const [order, inventory] = await Promise.all([
-    jupiter<JupiterOrder>('order?' + query),
+  const fee = referral();
+  const withFee = new URLSearchParams(query);
+  if (fee) { withFee.set('referralAccount', fee.account); withFee.set('referralFee', String(fee.fee)); }
+  // A fee setting Jupiter refuses must never block a swap: ask again without it.
+  const ask = (body: URLSearchParams) => jupiter<JupiterOrder>('order?' + body)
+    .then(result => {
+      if (fee && body === withFee && !result.transaction && !result.outAmount) throw new MarketProblem(502, 'Referral refused.');
+      return result;
+    });
+  const [placed, inventory] = await Promise.all([
+    fee ? ask(withFee).catch(error => {
+      if (error instanceof MarketProblem && error.status === 429) throw error;
+      return ask(query);
+    }) : ask(query),
     includeExitCost ? getMainPoolInventory(input).catch(() => null) : null,
   ]);
+  const order = placed;
   const { outAmount, otherAmountThreshold, slippageBps, requestId } = order;
   if (order.inputMint !== input || order.outputMint !== output || order.inAmount !== atomic.toString() ||
     !outAmount || !rawAmount.test(outAmount) || BigInt(outAmount) <= BigInt(0) ||
@@ -174,6 +196,9 @@ export async function quoteSwap(source: string, destination: string, amount: str
     estimated: fromAtomic(BigInt(outAmount), outputDecimals),
     slippageBps,
     priceImpactPercent: typeof order.priceImpact === 'number' && Number.isFinite(order.priceImpact) ? order.priceImpact : undefined,
+    // Shown only when Jupiter applied NecFlow's referral fee to this order.
+    feePercent: fee && order.referralAccount === fee.account && typeof order.platformFee?.feeBps === 'number' && order.platformFee.feeBps > 0
+      ? order.platformFee.feeBps / 100 : undefined,
     exitPool: inventory && poolShare !== undefined && Number.isFinite(poolShare)
       ? { name: inventory.name, sharePercent: poolShare } : undefined,
   };

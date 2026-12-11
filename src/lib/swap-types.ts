@@ -9,6 +9,8 @@ export type SwapQuote = {
   estimated: string;
   slippageBps: number;
   priceImpactPercent?: number;
+  /** NecFlow's fee on this swap, in percent, when a Jupiter referral account is set. */
+  feePercent?: number;
   exitPool?: { name: string; sharePercent: number };
   transaction?: string;
   order?: string;
