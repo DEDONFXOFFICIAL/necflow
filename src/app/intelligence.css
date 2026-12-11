@@ -1565,3 +1565,344 @@ html[data-theme='light'] .app {
     padding: 7px 4px;
   }
 }
+
+/* Swap card: pay and receive stacked, amount left, token right, like any Solana swap. */
+.follow-sheet-heading.picking {
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+}
+.follow-sheet-heading h2.follow-picker-title {
+  margin: 0;
+  font-size: 18px;
+}
+.follow-sheet .follow-direction {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  margin-bottom: 12px;
+}
+.swap-cards {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 4px;
+  min-width: 0;
+}
+.swap-card {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  min-width: 0;
+  gap: 10px;
+  padding: 14px 14px 13px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--raised);
+  transition: border-color 140ms var(--ease);
+}
+.swap-card:focus-within {
+  border-color: var(--line-strong);
+}
+.swap-card-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  min-height: 20px;
+  color: var(--muted);
+  font-size: 12.5px;
+  font-weight: 600;
+}
+.swap-balance {
+  color: var(--secondary);
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  overflow-wrap: anywhere;
+}
+.swap-card-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.swap-amount {
+  flex: 1;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--text);
+  font: 650 clamp(24px, 6vw, 30px)/1.15 var(--display);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.03em;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.swap-amount::placeholder {
+  color: var(--muted);
+}
+.swap-amount:focus-visible {
+  outline: none;
+}
+.swap-amount[aria-invalid='true'] {
+  color: #ff9299;
+}
+output.swap-amount.loading {
+  color: var(--muted);
+  animation: swap-pulse 1s ease-in-out infinite alternate;
+}
+@keyframes swap-pulse {
+  to { opacity: 0.45; }
+}
+@media (prefers-reduced-motion: reduce) {
+  output.swap-amount.loading { animation: none; }
+}
+.swap-token {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 7px;
+  min-height: 40px;
+  max-width: 48%;
+  padding: 5px 10px 5px 6px;
+  border: 1px solid var(--line-strong);
+  border-radius: 999px;
+  background: var(--surface-solid);
+  color: var(--text);
+  font: 650 15px/1 var(--display);
+  cursor: pointer;
+}
+.swap-token span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.swap-token .token-icon {
+  flex: none;
+  width: 26px;
+  height: 26px;
+}
+.swap-token svg {
+  flex: none;
+  color: var(--muted);
+}
+.swap-token:hover:not(:disabled) {
+  border-color: var(--positive-border);
+}
+.swap-shares {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 6px;
+}
+.swap-shares button {
+  min-height: 30px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface-solid);
+  color: var(--secondary);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.swap-shares button:hover:not(:disabled) {
+  border-color: var(--positive-border);
+  color: var(--accent-ink);
+}
+.swap-shares button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+.swap-flip {
+  position: relative;
+  z-index: 1;
+  justify-self: center;
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  margin: -17px 0;
+  border: 4px solid var(--surface-solid);
+  border-radius: 11px;
+  background: var(--raised);
+  color: var(--accent-ink);
+  cursor: pointer;
+  transition: transform 180ms var(--ease);
+}
+.swap-flip:hover:not(:disabled) {
+  transform: rotate(180deg);
+}
+.swap-details {
+  display: grid;
+  gap: 7px;
+  margin: 12px 0 0;
+  padding: 11px 13px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  font-size: 12.5px;
+}
+.swap-details > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+}
+.swap-details dt {
+  color: var(--muted);
+}
+.swap-details dd {
+  margin: 0;
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  overflow-wrap: anywhere;
+}
+.follow-sheet .swap-submit {
+  width: 100%;
+  min-height: 50px;
+  margin-top: 12px;
+  border-radius: 12px;
+  font-size: 15px;
+}
+.swap-watch {
+  display: block;
+  margin: 10px auto 0;
+  padding: 4px;
+  border: 0;
+  background: none;
+  color: var(--secondary);
+  font-size: 12.5px;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+.swap-done {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 12px;
+  padding: 11px 13px;
+  border: 1px solid var(--positive-border);
+  border-radius: 12px;
+  background: var(--positive-bg);
+  color: var(--accent-ink);
+}
+.swap-done span {
+  display: grid;
+  gap: 2px;
+}
+.swap-done strong {
+  color: var(--text);
+}
+.follow-picker-heading {
+  font-size: 13px;
+}
+.follow-holdings button {
+  padding: 6px 10px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--raised);
+  color: var(--text);
+  cursor: pointer;
+}
+.follow-holdings button:hover {
+  border-color: var(--positive-border);
+}
+
+/* The connected wallet in the top bar. */
+.wallet-account {
+  position: relative;
+}
+.wallet-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 40px;
+  padding: 6px 12px;
+  border: 1px solid var(--accent);
+  border-radius: 10px;
+  background: var(--accent);
+  color: #211900;
+  font-size: 13px;
+  font-weight: 670;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.wallet-button.connected {
+  border-color: var(--line-strong);
+  background: var(--raised);
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+}
+.wallet-button.connected img {
+  border-radius: 5px;
+}
+.wallet-button.connected svg {
+  color: var(--muted);
+}
+.wallet-menu {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  z-index: 40;
+  display: grid;
+  gap: 2px;
+  min-width: 210px;
+  padding: 6px;
+  border-radius: 12px;
+  background: var(--surface-solid);
+  box-shadow: 0 12px 32px rgb(0 0 0 / 28%);
+}
+.wallet-menu-who {
+  display: grid;
+  gap: 2px;
+  margin: 0;
+  padding: 6px 8px 8px;
+  border-bottom: 1px solid var(--line);
+  font-weight: 650;
+}
+.wallet-menu-who span {
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 500;
+}
+.wallet-menu > :is(button, a) {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-height: 38px;
+  padding: 6px 8px;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  font-size: 13px;
+  text-align: left;
+  text-decoration: none;
+  cursor: pointer;
+}
+.wallet-menu > :is(button, a):hover,
+.wallet-menu > :is(button, a):focus-visible {
+  background: var(--hover);
+}
+.wallet-menu svg {
+  color: var(--muted);
+}
+@media (max-width: 640px) {
+  .wallet-button {
+    padding: 6px 9px;
+  }
+  .wallet-button:not(.connected) .wallet-button-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+  }
+  .wallet-button.connected .wallet-button-label {
+    font-size: 12px;
+  }
+  .swap-card {
+    padding: 12px;
+  }
+  .swap-shares {
+    gap: 4px;
+  }
+}

@@ -33,6 +33,7 @@ import {
 } from '../lib/market-types';
 import { AskNecFlow } from '../agent/ask-necflow';
 import { Attribution, DataCredit, ThemeToggle, Wordmark } from './brand';
+import { WalletButton } from './wallet-button';
 import { Graveyard, MigrationRadar, TokenExplorer } from './live-discovery';
 import { CommunityAnalysis, DataStatus, Overview } from './market-analysis';
 import { Coverage, EvidenceState, MigrationEvidence } from './migration-evidence';
@@ -444,6 +445,7 @@ function Workspace({
             <TokenIcon token={nativeSol} /> Solana
           </span>
           {section !== 'token-explorer' && <TokenSearch scope={section === 'graveyard' ? 'discovery' : undefined} />}
+          <WalletButton />
           <ThemeToggle />
         </header>
         <main

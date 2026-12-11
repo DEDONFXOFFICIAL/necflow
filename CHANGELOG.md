@@ -4,6 +4,8 @@ This log covers NecFlow work from December 1, 2026, the Long Tail hackathon star
 
 ## 2026-12-11
 
+- The connected wallet now sits in the top bar like any Solana app (wallet icon and short address, with copy, Solscan and disconnect) and reconnects on the next visit when the wallet allows it. The swap no longer shows the wallet or a connect button.
+- The Follow and Exit swap is rebuilt as a standard swap card: You pay and You receive stacked with the amount on the left and the token on the right, your balance on both, 10/25/50/75% and Max of your balance (Max keeps a little SOL for fees), a flip button, and a live Jupiter quote that loads as you type and refreshes before it expires. One button walks through Enter an amount, Not enough balance, Follow, Confirm in your wallet and Swap confirmed.
 - NecTrader 1.0.10 has its own QR scanner: tap the scan button to read a NecFlow Follow code, a NecFlow token link or any Solana token address, and Send can scan a recipient's wallet. The Follow QR on the web now says so.
 - Overview adds Live trading: volume, buys, sells, buyers and sellers for 5m, 1h, 6h and 24h across the token's main pools, plus the all-time high (from candle highs, so a spike that dumped inside one candle still counts), the market cap at the high, and how far the price sits below it. The Migration Timeline coverage now reads "Sampled buys/sells traced" so it is not mistaken for total volume.
 

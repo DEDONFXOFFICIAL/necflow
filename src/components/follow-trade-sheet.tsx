@@ -1,26 +1,27 @@
 'use client';
 
-import { ArrowLeft, ArrowRight, QrCode, Smartphone, Wallet as WalletIcon, X } from 'lucide-react';
-import type { Wallet, WalletAccount } from '@wallet-standard/base';
+import { ArrowDownUp, ArrowLeft, CircleCheck, ChevronDown, QrCode, Smartphone, Wallet as WalletIcon, X } from 'lucide-react';
+import type { Wallet } from '@wallet-standard/base';
 import QRCode from 'qrcode';
 import { useEffect, useId, useRef, useState } from 'react';
 import { isMint } from '../lib/market-types';
-import { decimalAmount, shareAmount, solanaMainnet, solMint, type SwapQuote, type WalletHolding } from '../lib/swap-types';
+import { decimalAmount, fromAtomic, shareAmount, solanaMainnet, solMint, type SwapQuote, type WalletHolding } from '../lib/swap-types';
 import { TokenSearch } from './token-search';
 import { nativeSol, TokenIcon, type Token } from './tokens';
 import { useSolanaWallets, WalletChooser, walletFeatures as features } from './wallet-connect';
+import { connectWallet, useWalletSession, type Session } from './wallet-session';
 
 type FollowToken = Token & { address?: string | null };
-type Session = { wallet: Wallet; account: WalletAccount };
 type Holdings = { rows: WalletHolding[]; partial: boolean };
-type Receipt = { signature?: string; failed?: boolean };
+type Receipt = { signature?: string; failed?: boolean; sent?: boolean };
 export type TradeSide = 'buy' | 'sell';
 type PairSide = 'base' | 'counter';
 // Not connected: choose to connect a wallet here or scan into NecTrader. The swap only shows once a wallet is connected.
-type Stage = 'choose' | 'wallets' | 'qr' | 'swap';
-// The connected wallet stays connected for the rest of the visit, so the next Follow goes straight to the swap.
-let remembered: Session | null = null;
+type Stage = 'choose' | 'wallets' | 'qr';
 const nectraderDownload = 'https://github.com/DEDONFXOFFICIAL/nectrader/releases';
+// Kept back from Max on SOL so the network fee can still be paid.
+const solReserve = BigInt(10_000_000);
+const shares = [10, 25, 50, 75, 100] as const;
 
 export type FollowTradeSheetProps = {
   source: FollowToken;
@@ -30,16 +31,6 @@ export type FollowTradeSheetProps = {
   onClose: () => void;
 };
 
-const options = [
-  { id: 'full', label: 'Full amount' },
-  { id: 'partial', label: 'Partial' },
-  { id: 'watch', label: 'Just watch' },
-] as const;
-
-const mainnetAccount = (accounts: readonly WalletAccount[]) => accounts.find((a) =>
-  a.chains.includes(solanaMainnet) && isMint(a.address)
-  && (a.features.includes('solana:signTransaction') || a.features.includes('solana:signAndSendTransaction')),
-);
 const base58 = '123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz';
 function toBase58(bytes: Uint8Array) {
   let digits = [0];
@@ -54,6 +45,17 @@ function toBase58(bytes: Uint8Array) {
 }
 const tokenRef = (token: FollowToken) => token.id === 'solana' ? solMint : token.address || token.id;
 const mintLabel = (mint: string) => mint.slice(0, 5) + '…' + mint.slice(-4);
+const places = (value: string) => value.split('.')[1]?.length ?? 0;
+const atomic = (value: string, scale: number) => {
+  const [whole, fraction = ''] = value.split('.');
+  return BigInt((whole || '0') + fraction.padEnd(scale, '0').slice(0, scale));
+};
+const exceeds = (amount: string, balance: string) => {
+  const scale = Math.max(places(amount), places(balance));
+  return atomic(amount, scale) > atomic(balance, scale);
+};
+const shown = new Intl.NumberFormat('en-US', { maximumSignificantDigits: 6 });
+const readable = (value: string) => Number.isFinite(Number(value)) ? shown.format(Number(value)) : value;
 
 async function swapRequest<T>(body: object, signal?: AbortSignal): Promise<T> {
   const response = await fetch('/api/swap', {
@@ -70,23 +72,22 @@ async function swapRequest<T>(body: object, signal?: AbortSignal): Promise<T> {
 export function FollowTradeSheet({ source, destination, initialSide = 'sell', onWatch, onClose }: FollowTradeSheetProps) {
   const id = useId();
   const dialog = useRef<HTMLDialogElement>(null);
-  const request = useRef<AbortController | null>(null);
-  const current = useRef<Session | null>(null);
+  const session = useWalletSession();
+  const live = useRef<Session | null>(session);
+  live.current = session;
   const [side, setSide] = useState<TradeSide>(initialSide);
   const [pair, setPair] = useState({ base: source, counter: destination });
   const [picking, setPicking] = useState<PairSide>();
   const wallets = useSolanaWallets();
-  const [session, setSession] = useState<Session | null>(() => remembered);
-  const [stage, setStage] = useState<Stage>(() => remembered ? 'swap' : 'choose');
+  const [stage, setStage] = useState<Stage>('choose');
   const [qr, setQr] = useState('');
   const [holdings, setHoldings] = useState<{ owner: string; data?: Holdings; error?: string }>();
   const [amount, setAmount] = useState('');
-  const [mode, setMode] = useState<(typeof options)[number]['id']>('full');
-  const [portion, setPortion] = useState(50);
   const [notice, setNotice] = useState('');
   const [error, setError] = useState('');
-  const [busy, setBusy] = useState<'wallet' | 'quote' | 'sign' | 'submit'>();
-  const [quoteState, setQuote] = useState<{ key: string; quote: SwapQuote }>();
+  const [busy, setBusy] = useState<'wallet' | 'sign' | 'submit'>();
+  const [quoteState, setQuote] = useState<{ key: string; quote?: SwapQuote; error?: string }>();
+  const [refresh, setRefresh] = useState(0);
   const [receipt, setReceipt] = useState<Receipt>();
   const owner = session?.account.address;
   const paySide = side === 'sell' ? 'base' : 'counter';
@@ -95,11 +96,16 @@ export function FollowTradeSheet({ source, destination, initialSide = 'sell', on
   const receiveToken = pair[receiveSide];
   const input = tokenRef(payToken);
   const output = tokenRef(receiveToken);
-  const effective = mode === 'watch' || !decimalAmount.test(amount) ? '' :
-    mode === 'partial' ? shareAmount(amount, portion) : amount;
+  const effective = decimalAmount.test(amount) && Number(amount) > 0 ? amount : '';
   const comparable = JSON.stringify([input, output, effective, owner]);
-  const quote = quoteState?.key === comparable ? quoteState.quote : undefined;
+  const current = quoteState?.key === comparable ? quoteState : undefined;
+  const quote = current?.quote;
+  const quoting = Boolean(owner && effective && input !== output) && !current;
   const walletData = holdings?.owner === owner ? holdings : undefined;
+  const balanceOf = (mint: string) => walletData?.data ? walletData.data.rows.find(row => row.mint === mint)?.balance ?? '0' : undefined;
+  const payBalance = balanceOf(input);
+  const receiveBalance = balanceOf(output);
+  const short = Boolean(effective && payBalance !== undefined && exceeds(effective, payBalance));
   const otherMint = picking === paySide ? output : input;
   const available = walletData?.data?.rows.filter(({ mint }) => mint !== otherMint) ?? [];
   // Opens NecTrader on the token being left (if it is a token) and follows into the token being bought.
@@ -111,36 +117,17 @@ export function FollowTradeSheet({ source, destination, initialSide = 'sell', on
   })();
 
   useEffect(() => {
-    if (stage !== 'qr') return;
-    let live = true;
+    if (stage !== 'qr' || owner) return;
+    let active = true;
     void QRCode.toDataURL(appLink, { margin: 1, width: 440, color: { dark: '#111111', light: '#ffffff' } })
-      .then(url => { if (live) setQr(url); }).catch(() => { if (live) setError('The QR code could not be drawn.'); });
-    return () => { live = false; };
-  }, [stage, appLink]);
+      .then(url => { if (active) setQr(url); }).catch(() => { if (active) setError('The QR code could not be drawn.'); });
+    return () => { active = false; };
+  }, [stage, appLink, owner]);
 
   useEffect(() => {
     const panel = dialog.current;
     if (panel && !panel.open) panel.showModal();
-    return () => {
-      current.current = null;
-      request.current?.abort();
-    };
   }, []);
-
-  useEffect(() => {
-    const wallet = session?.wallet;
-    if (!wallet) return;
-    return features(wallet)['standard:events']?.on('change', ({ accounts }) => {
-      if (!accounts) return;
-      const account = mainnetAccount(accounts);
-      const next = account ? { wallet, account } : null;
-      current.current = next;
-      remembered = next;
-      setSession(next);
-      if (!next) setStage('choose');
-      setQuote(undefined);
-    });
-  }, [session?.wallet]);
 
   useEffect(() => {
     if (!owner) return;
@@ -157,6 +144,27 @@ export function FollowTradeSheet({ source, destination, initialSide = 'sell', on
     return () => control.abort();
   }, [owner, receipt]);
 
+  // Live quote: a moment after the amount or tokens change, and again before each quote expires.
+  useEffect(() => {
+    if (!owner || !effective || input === output || busy) return;
+    const key = comparable;
+    const abort = new AbortController();
+    const timer = setTimeout(() => {
+      swapRequest<SwapQuote>({ action: 'quote', source: input, destination: output, amount: effective, owner }, abort.signal)
+        .then(next => { if (!abort.signal.aborted) setQuote({ key, quote: next }); })
+        .catch(failure => {
+          if (!abort.signal.aborted) setQuote({ key, error: failure instanceof Error ? failure.message : 'No quote is available right now.' });
+        });
+    }, refresh ? 0 : 450);
+    return () => { clearTimeout(timer); abort.abort(); };
+  }, [comparable, refresh, busy, owner, effective, input, output]);
+
+  useEffect(() => {
+    if (!quote?.expiresAt || busy) return;
+    const timer = setTimeout(() => setRefresh(value => value + 1), Math.max(1000, quote.expiresAt - Date.now() - 3000));
+    return () => clearTimeout(timer);
+  }, [quote, busy]);
+
   function pick(token: FollowToken) {
     if (!picking) return;
     if (tokenRef(token) === otherMint) {
@@ -164,53 +172,38 @@ export function FollowTradeSheet({ source, destination, initialSide = 'sell', on
       return;
     }
     setPair(currentPair => ({ ...currentPair, [picking]: token }));
-    resetTrade();
+    setPicking(undefined);
+    setReceipt(undefined);
+    setError('');
   }
 
-  function resetTrade() {
-    setPicking(undefined);
+  function flip() {
+    setSide(value => value === 'buy' ? 'sell' : 'buy');
     setAmount('');
-    setQuote(undefined);
+    setReceipt(undefined);
+    setError('');
+  }
+
+  function fill(percent: (typeof shares)[number]) {
+    if (payBalance === undefined) return;
+    let next = percent === 100 ? payBalance : shareAmount(payBalance, percent);
+    if (percent === 100 && input === solMint) {
+      const kept = atomic(payBalance, 9) - solReserve;
+      next = kept > BigInt(0) ? fromAtomic(kept, 9) : '0';
+    }
+    setAmount(next.replace(/\.?0+$/, '') || '0');
     setReceipt(undefined);
     setError('');
   }
 
   async function connect(wallet: Wallet) {
-    const connect = features(wallet)['standard:connect'];
-    if (!connect || busy) return;
+    if (busy) return;
     setBusy('wallet');
     setError('');
     try {
-      const result = await connect.connect();
-      const account = mainnetAccount(result.accounts);
-      if (!account) throw new Error('Choose a Solana mainnet account that can approve swaps.');
-      current.current = { wallet, account };
-      remembered = current.current;
-      setSession(current.current);
-      setStage('swap');
-      setQuote(undefined);
+      await connectWallet(wallet);
     } catch (failure) {
       setError(failure instanceof Error ? failure.message : 'The wallet did not connect.');
-    } finally {
-      setBusy(undefined);
-    }
-  }
-
-  async function getQuote() {
-    if (!effective || busy) return;
-    const abort = new AbortController();
-    request.current = abort;
-    setBusy('quote');
-    setQuote(undefined);
-    setReceipt(undefined);
-    setError('');
-    try {
-      const quote = await swapRequest<SwapQuote>({
-        action: 'quote', source: input, destination: output, amount: effective, owner,
-      }, abort.signal);
-      setQuote({ key: comparable, quote });
-    } catch (failure) {
-      if (!abort.signal.aborted) setError(failure instanceof Error ? failure.message : 'Quote unavailable.');
     } finally {
       setBusy(undefined);
     }
@@ -219,8 +212,7 @@ export function FollowTradeSheet({ source, destination, initialSide = 'sell', on
   async function signSwap() {
     if (!session || !quote?.transaction || !quote.order || busy) return;
     if (!quote.expiresAt || quote.expiresAt <= Date.now()) {
-      setQuote(undefined);
-      setError('The quote expired. Request a new quote.');
+      setRefresh(value => value + 1);
       return;
     }
     const signer = features(session.wallet)['solana:signTransaction'];
@@ -228,32 +220,40 @@ export function FollowTradeSheet({ source, destination, initialSide = 'sell', on
     if (!signer && !sender) return;
     setBusy('sign');
     setError('');
-    let submitting = false;
+    let submitted = false;
     try {
       const transaction = Uint8Array.from(atob(quote.transaction), (char) => char.charCodeAt(0));
       if (!signer && sender) {
         // Some mobile wallets only sign and send; the wallet submits the swap itself.
         const [sent] = await sender.signAndSendTransaction({ account: session.account, chain: solanaMainnet, transaction });
-        if (sent) setReceipt({ signature: toBase58(sent.signature) });
-        submitting = true;
+        if (sent) setReceipt({ signature: toBase58(sent.signature), sent: true });
+        submitted = true;
         return;
       }
       if (!signer) return;
       const [signed] = await signer.signTransaction({ account: session.account, chain: solanaMainnet, transaction });
-      if (!signed || !dialog.current?.open || current.current?.account.address !== session.account.address) return;
+      if (!signed || !dialog.current?.open || live.current?.account.address !== session.account.address) return;
       const encoded = btoa(String.fromCharCode(...signed.signedTransaction));
-      submitting = true;
+      submitted = true;
       setBusy('submit');
       const result = await swapRequest<Receipt>({ action: 'execute', order: quote.order, transaction: encoded });
       setReceipt(result);
-      if (result.failed) setError('Jupiter reported the swap failed.');
+      if (result.failed) setError('Jupiter reported the swap failed. Nothing left your wallet except the network fee, if any.');
     } catch (failure) {
       setError(failure instanceof Error ? failure.message : 'The swap did not complete.');
     } finally {
-      if (submitting) setQuote(undefined);
+      if (submitted) { setQuote(undefined); setAmount(''); }
       setBusy(undefined);
     }
   }
+
+  const action = side === 'buy' ? `Follow into ${pair.base.symbol}` : `Exit to ${pair.counter.symbol}`;
+  const label = busy === 'sign' ? `Confirm in ${session?.wallet.name ?? 'your wallet'}…` : busy === 'submit' ? 'Confirming swap…'
+    : !effective ? 'Enter an amount' : input === output ? 'Choose two different tokens'
+      : short ? `Not enough ${payToken.symbol}` : current?.error ? 'Try again' : quoting ? 'Getting the best price…' : action;
+  const ready = Boolean(quote?.transaction) && !short && !busy;
+  const rate = quote && effective && Number(effective) > 0 ? Number(quote.estimated) / Number(effective) : null;
+  const success = receipt?.signature && !receipt.failed;
 
   return (
     <dialog
@@ -263,88 +263,56 @@ export function FollowTradeSheet({ source, destination, initialSide = 'sell', on
       onClose={onClose}
       onCancel={(event) => { if (busy === 'submit') event.preventDefault(); }}
     >
-      <header className="follow-sheet-heading">
-        <div>
+      <header className={'follow-sheet-heading' + (picking ? ' picking' : '')}>
+        {picking ? <>
+          <button className="icon-button" type="button" aria-label="Back to the swap" onClick={() => { setPicking(undefined); setError(''); }}>
+            <ArrowLeft size={17} aria-hidden="true" />
+          </button>
+          <h2 id={id + '-title'} className="follow-picker-title">{picking === paySide ? 'Pay with' : 'Receive'}</h2>
+        </> : <div>
           <h2 id={id + '-title'}>{side === 'buy' ? `Follow into ${pair.base.symbol}` : `Exit ${pair.base.symbol}`}</h2>
-          <p className="follow-sheet-sub">{side === 'buy' ? `Swap ${pair.counter.symbol} for ${pair.base.symbol} through Jupiter.` : `Swap ${pair.base.symbol} for ${pair.counter.symbol} through Jupiter.`}</p>
-        </div>
+          <p className="follow-sheet-sub">Live quote from Jupiter. You approve the swap in your wallet.</p>
+        </div>}
         <button className="icon-button" type="button" aria-label="Close" disabled={busy === 'submit'} onClick={() => dialog.current?.close()}>
           <X size={17} aria-hidden="true" />
         </button>
       </header>
-      {stage !== 'swap' && <button className="subtle-button follow-back" type="button" hidden={stage === 'choose'} disabled={Boolean(busy)}
-        onClick={() => { setStage('choose'); setError(''); }}><ArrowLeft size={15} aria-hidden="true" /> Back</button>}
-      {stage === 'choose' && <div className="follow-choice">
-        <button type="button" className="follow-choice-option" onClick={() => setStage('wallets')}>
-          <WalletIcon size={22} aria-hidden="true" />
-          <span><strong>Connect wallet</strong><small>Follow here with your Solana wallet</small></span>
-        </button>
-        <button type="button" className="follow-choice-option" onClick={() => setStage('qr')}>
-          <QrCode size={22} aria-hidden="true" />
-          <span><strong>Scan with NecTrader</strong><small>Follow from the NecTrader app</small></span>
-        </button>
-      </div>}
-      {stage === 'wallets' && <WalletChooser wallets={wallets} busy={Boolean(busy)} onConnect={(wallet) => void connect(wallet)} />}
-      {stage === 'qr' && <div className="follow-qr">
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        {qr ? <img src={qr} alt={`QR code to follow into ${receiveToken.symbol} in NecTrader`} width={220} height={220} /> : <span className="follow-qr-blank" aria-hidden="true" />}
-        <p>In NecTrader, tap the scan button and point it here to follow into {receiveToken.symbol}. Your phone camera opens it too.</p>
-        <div className="follow-wallet-tools">
-          <a className="subtle-button" href={appLink}><Smartphone size={15} aria-hidden="true" /> Open on this phone</a>
-          <a className="text-link" href={nectraderDownload} target="_blank" rel="noreferrer">Get NecTrader for Android</a>
-        </div>
-      </div>}
-      {stage === 'swap' && <>
-      <div className="flow-filters follow-direction" role="group" aria-label="Follow or exit">
-        {(['buy', 'sell'] as const).map(direction => (
-          <button key={direction} type="button" disabled={Boolean(busy)} aria-pressed={side === direction}
-            onClick={() => {
-              if (side === direction) return;
-              setSide(direction);
-              resetTrade();
-            }}>
-            {direction === 'buy' ? 'Follow' : 'Exit'}
+
+      {!owner && <>
+        {stage !== 'choose' && <button className="subtle-button follow-back" type="button" disabled={Boolean(busy)}
+          onClick={() => { setStage('choose'); setError(''); }}><ArrowLeft size={15} aria-hidden="true" /> Back</button>}
+        {stage === 'choose' && <div className="follow-choice">
+          <button type="button" className="follow-choice-option" onClick={() => setStage('wallets')}>
+            <WalletIcon size={22} aria-hidden="true" />
+            <span><strong>Connect wallet</strong><small>Follow here with your Solana wallet</small></span>
           </button>
-        ))}
-      </div>
-      <div className="follow-wallet-tools">
-        {owner && (
-          <>
-            <span className="signal-pill wallet-connected">
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              {session?.wallet.icon ? <img src={session.wallet.icon} alt="" width={16} height={16} /> : <WalletIcon size={14} aria-hidden="true" />}
-              {session?.wallet.name} · {mintLabel(owner)}</span>
-            <button className="subtle-button" type="button" disabled={Boolean(busy)} onClick={() => {
-              current.current = null; remembered = null; setSession(null); setQuote(undefined); setHoldings(undefined); setStage('choose');
-            }}>Disconnect</button>
-          </>
-        )}
-      </div>
-      <div className="follow-sheet-pair">
-        <div>
-          <span>You pay</span>
-          <button className="subtle-button follow-token-picker" type="button" disabled={Boolean(busy)} aria-label={`Change payment token, ${payToken.symbol}`} aria-expanded={picking === paySide} onClick={() => { setPicking(value => value === paySide ? undefined : paySide); setError(''); }}>
-            <TokenIcon token={payToken} /> {payToken.symbol} · Change
+          <button type="button" className="follow-choice-option" onClick={() => setStage('qr')}>
+            <QrCode size={22} aria-hidden="true" />
+            <span><strong>Scan with NecTrader</strong><small>Follow from the NecTrader app</small></span>
           </button>
-        </div>
-        <ArrowRight size={19} aria-hidden="true" />
-        <div>
-          <span>You receive</span>
-          <button className="subtle-button follow-token-picker" type="button" disabled={Boolean(busy)} aria-label={`Change receive token, ${receiveToken.symbol}`} aria-expanded={picking === receiveSide} onClick={() => { setPicking(value => value === receiveSide ? undefined : receiveSide); setError(''); }}>
-            <TokenIcon token={receiveToken} /> {receiveToken.symbol} · Change
-          </button>
-        </div>
-      </div>
-      {picking && (
+        </div>}
+        {stage === 'wallets' && <WalletChooser wallets={wallets} busy={Boolean(busy)} onConnect={(wallet) => void connect(wallet)} />}
+        {stage === 'qr' && <div className="follow-qr">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          {qr ? <img src={qr} alt={`QR code to follow into ${receiveToken.symbol} in NecTrader`} width={220} height={220} /> : <span className="follow-qr-blank" aria-hidden="true" />}
+          <p>In NecTrader, tap the scan button and point it here to follow into {receiveToken.symbol}. Your phone camera opens it too.</p>
+          <div className="follow-wallet-tools">
+            <a className="subtle-button" href={appLink}><Smartphone size={15} aria-hidden="true" /> Open on this phone</a>
+            <a className="text-link" href={nectraderDownload} target="_blank" rel="noreferrer">Get NecTrader for Android</a>
+          </div>
+        </div>}
+      </>}
+
+      {owner && picking && (
         <div className="follow-picker">
           <TokenSearch landmarkLabel="Search for a swap token" keyboardShortcut={false} onSelect={pick} onUnlistedMint={(mint) => pick({
             id: mint, address: mint, symbol: mintLabel(mint), name: 'Solana token', kind: 'tokens',
           })} />
-          {owner && !walletData && <p className="research-note" role="status">Reading wallet balances…</p>}
+          {!walletData && <p className="research-note" role="status">Reading wallet balances…</p>}
           {walletData?.error && <p className="research-note">{walletData.error}</p>}
           {walletData?.data && (
             <>
-              <strong>In your wallet</strong>
+              <strong className="follow-picker-heading">In your wallet</strong>
               {walletData.data.partial && <p className="research-note">Some wallet balances are unavailable. Search by mint for more assets.</p>}
               {available.length ? (
                 <ul className="follow-holdings">
@@ -354,9 +322,9 @@ export function FollowTradeSheet({ source, destination, initialSide = 'sell', on
                     };
                     return (
                       <li key={mint}>
-                        <button type="button" title={mint} className="subtle-button" onClick={() => pick(token)}>
+                        <button type="button" title={mint} onClick={() => pick(token)}>
                           <span className="follow-holding-token"><TokenIcon token={token} />{symbol}</span>
-                          <span>{balance}</span>
+                          <span>{readable(balance)}</span>
                         </button>
                       </li>
                     );
@@ -367,63 +335,86 @@ export function FollowTradeSheet({ source, destination, initialSide = 'sell', on
           )}
         </div>
       )}
-      <label className="follow-sheet-amount">
-        <span>Amount to pay</span>
-        <span className="follow-sheet-input">
-          <input type="text" inputMode="decimal" placeholder="0" maxLength={42} value={amount}
-            disabled={Boolean(busy) || mode === 'watch'}
-            onChange={(event) => { setAmount(event.currentTarget.value); setQuote(undefined); setReceipt(undefined); setError(''); }} />
-          <span aria-hidden="true">{payToken.symbol}</span>
-        </span>
-      </label>
-      <fieldset className="follow-sheet-options" disabled={Boolean(busy)}>
-        <legend>Amount selection</legend>
-        <div>
-          {options.filter(({ id: option }) => option !== 'watch' || onWatch).map(({ id: option, label }) => (
-            <label key={option}>
-              <input className="sr-only" type="radio" name={id + '-mode'} checked={mode === option} onChange={() => {
-                setMode(option); setQuote(undefined); setReceipt(undefined); setError('');
-                if (option === 'watch') setNotice(onWatch?.() ? 'Destination saved to your watchlist.' : 'This browser could not save the destination.');
-              }} />
-              <span>{label}</span>
-            </label>
+
+      {owner && !picking && <>
+        <div className="flow-filters follow-direction" role="group" aria-label="Follow or exit">
+          {(['buy', 'sell'] as const).map(direction => (
+            <button key={direction} type="button" disabled={Boolean(busy)} aria-pressed={side === direction}
+              onClick={() => { if (side !== direction) flip(); }}>
+              {direction === 'buy' ? 'Follow' : 'Exit'}
+            </button>
           ))}
         </div>
-      </fieldset>
-      {mode === 'partial' && (
-        <div className="follow-sheet-slider">
-          <label htmlFor={id + '-portion'}>Share of entered amount</label>
-          <output htmlFor={id + '-portion'}>{portion}%</output>
-          <input id={id + '-portion'} type="range" min={1} max={99} value={portion} disabled={Boolean(busy)} onChange={(event) => setPortion(event.currentTarget.valueAsNumber)} />
-        </div>
-      )}
-      {mode === 'watch' ? <p className="research-note" role="status">{notice}</p> : (
-        <>
-          {effective && <p className="research-note">Swap {effective} {payToken.symbol} for {receiveToken.symbol}.</p>}
-          {quote && (
-            <dl className="follow-sheet-estimates">
-              <div><dt>Estimated receive</dt><dd>{quote.estimated} {receiveToken.symbol}</dd></div>
-              <div><dt>Minimum receive</dt><dd>{quote.minimum} {receiveToken.symbol}</dd></div>
-              <div><dt>Slippage</dt><dd>{quote.slippageBps / 100}%</dd></div>
-              <div><dt>Quote source</dt><dd>Jupiter</dd></div>
-            </dl>
-          )}
-          <div className="follow-wallet-tools">
-            <button className="subtle-button" type="button" disabled={!effective || Number(effective) <= 0 || Boolean(busy)} onClick={() => void getQuote()}>
-              {busy === 'quote' ? 'Getting quote…' : quote ? 'Refresh quote' : 'Get quote'}
-            </button>
-            {quote?.transaction && (
-              <button className="follow-primary" type="button" disabled={Boolean(busy)} onClick={() => void signSwap()}>
-                {busy === 'sign' ? 'Approve in your wallet…' : busy === 'submit' ? 'Submitting swap…'
-                  : side === 'buy' ? `Follow into ${pair.base.symbol}` : `Exit to ${pair.counter.symbol}`}
+
+        <div className="swap-cards">
+          <div className="swap-card">
+            <div className="swap-card-top">
+              <label htmlFor={id + '-amount'}>You pay</label>
+              <span className="swap-balance">{payBalance === undefined ? 'Balance …' : `Balance ${readable(payBalance)} ${payToken.symbol}`}</span>
+            </div>
+            <div className="swap-card-row">
+              <input id={id + '-amount'} className="swap-amount" type="text" inputMode="decimal" autoComplete="off" placeholder="0"
+                maxLength={42} value={amount} disabled={Boolean(busy)} aria-invalid={short || undefined}
+                onChange={(event) => { setAmount(event.currentTarget.value.replace(',', '.')); setReceipt(undefined); setError(''); }} />
+              <button className="swap-token" type="button" disabled={Boolean(busy)} aria-label={`Pay with ${payToken.symbol}. Change token`}
+                onClick={() => { setPicking(paySide); setError(''); }}>
+                <TokenIcon token={payToken} /><span>{payToken.symbol}</span><ChevronDown size={15} aria-hidden="true" />
               </button>
-            )}
+            </div>
+            <div className="swap-shares" role="group" aria-label={`Share of your ${payToken.symbol} balance`}>
+              {shares.map(percent => (
+                <button key={percent} type="button" disabled={Boolean(busy) || !payBalance || payBalance === '0'} onClick={() => fill(percent)}>
+                  {percent === 100 ? 'Max' : percent + '%'}
+                </button>
+              ))}
+            </div>
           </div>
-        </>
-      )}
+          <button className="swap-flip" type="button" disabled={Boolean(busy)} aria-label={side === 'buy' ? 'Switch to Exit' : 'Switch to Follow'} onClick={flip}>
+            <ArrowDownUp size={16} aria-hidden="true" />
+          </button>
+          <div className="swap-card">
+            <div className="swap-card-top">
+              <span>You receive (estimated)</span>
+              {receiveBalance !== undefined && <span className="swap-balance">Balance {readable(receiveBalance)} {receiveToken.symbol}</span>}
+            </div>
+            <div className="swap-card-row">
+              <output className={'swap-amount' + (quoting ? ' loading' : '')} aria-live="polite">
+                {quote ? readable(quote.estimated) : quoting ? '…' : '0'}
+              </output>
+              <button className="swap-token" type="button" disabled={Boolean(busy)} aria-label={`Receive ${receiveToken.symbol}. Change token`}
+                onClick={() => { setPicking(receiveSide); setError(''); }}>
+                <TokenIcon token={receiveToken} /><span>{receiveToken.symbol}</span><ChevronDown size={15} aria-hidden="true" />
+              </button>
+            </div>
+          </div>
+        </div>
+
+        {quote && <dl className="swap-details">
+          {rate !== null && <div><dt>Rate</dt><dd>1 {payToken.symbol} ≈ {shown.format(rate)} {receiveToken.symbol}</dd></div>}
+          <div><dt>Minimum received</dt><dd>{readable(quote.minimum)} {receiveToken.symbol}</dd></div>
+          {quote.priceImpactPercent !== undefined && <div><dt>Price impact</dt><dd>{quote.priceImpactPercent.toFixed(2)}%</dd></div>}
+          <div><dt>Slippage</dt><dd>{quote.slippageBps / 100}%</dd></div>
+          <div><dt>Route</dt><dd>Jupiter</dd></div>
+        </dl>}
+        {current?.error && <p className="research-note" role="alert">{current.error}</p>}
+
+        {success ? <div className="swap-done" role="status">
+          <CircleCheck size={20} aria-hidden="true" />
+          <span><strong>{receipt.sent ? 'Swap sent' : 'Swap confirmed'}</strong>
+            <a className="text-link" href={'https://solscan.io/tx/' + receipt.signature} target="_blank" rel="noreferrer">View on Solscan</a></span>
+        </div> : null}
+        <button className="follow-primary swap-submit" type="button" disabled={!ready && !current?.error}
+          onClick={() => { if (current?.error) { setQuote(undefined); setRefresh(value => value + 1); } else void signSwap(); }}>
+          {label}
+        </button>
+        {onWatch && <button className="text-button swap-watch" type="button" onClick={() => setNotice(onWatch()
+          ? `${destination.symbol} is on your watchlist.` : 'This browser could not save the watchlist.')}>
+          Not ready? Watch {destination.symbol} instead
+        </button>}
+        {notice && <p className="research-note" role="status">{notice}</p>}
       </>}
       {error && <p className="research-note" role="alert">{error}</p>}
-      {receipt?.signature && <a className="text-link" href={'https://solscan.io/tx/' + receipt.signature} target="_blank" rel="noreferrer">{receipt.failed ? 'View failed transaction' : 'View confirmed swap'}</a>}
+      {receipt?.failed && receipt.signature && <a className="text-link" href={'https://solscan.io/tx/' + receipt.signature} target="_blank" rel="noreferrer">View failed transaction</a>}
     </dialog>
   );
 }

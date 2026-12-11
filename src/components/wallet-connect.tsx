@@ -2,13 +2,13 @@
 
 import { getWallets } from '@wallet-standard/app';
 import type { Wallet } from '@wallet-standard/base';
-import type { StandardConnectFeature, StandardEventsFeature } from '@wallet-standard/features';
+import type { StandardConnectFeature, StandardDisconnectFeature, StandardEventsFeature } from '@wallet-standard/features';
 import type { SolanaSignAndSendTransactionFeature, SolanaSignTransactionFeature } from '@solana/wallet-standard-features';
 import { ExternalLink, ShieldCheck } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { solanaMainnet } from '../lib/swap-types';
 
-export type WalletFeatures = Partial<StandardConnectFeature & StandardEventsFeature
+export type WalletFeatures = Partial<StandardConnectFeature & StandardDisconnectFeature & StandardEventsFeature
   & SolanaSignTransactionFeature & SolanaSignAndSendTransactionFeature>;
 export const walletFeatures = (wallet: Wallet) => wallet.features as WalletFeatures;
 
