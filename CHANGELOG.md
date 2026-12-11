@@ -4,6 +4,8 @@ This log covers NecFlow work from December 1, 2026, the Long Tail hackathon star
 
 ## 2026-12-11
 
+- "Watch destination" now opens a choice: a QR code for NecTrader, which keeps watching that community on your phone and sends a notification when its sellers start buying a token they had not bought before, or a watchlist in this browser. A failed swap now says why (price moved past slippage, balance, expiry or not confirmed).
+- Migration Radar retries a failed token lookup instead of showing every destination as unknown, and keeps each big token's seller trace for six hours.
 - Migration Radar opens with "Communities steadily growing": NecFlow takes the 16 most-traded Solana meme tokens above $20M market cap, follows the wallets that sold each one in the last 30 days to the next token they bought, and lists the destinations that are under 30 days old, under $5M market cap and still trading. Each row shows how many sellers moved in and from which big tokens, the 24h buyers and sellers, the 24h price and a Growing, Cooling or Falling tag. Nothing is hard-coded: the big tokens and the destinations come from live data, and the big tokens are never listed as destinations. The traces fill in over the first minute or two and are kept for three hours. The intro panel is gone.
 - "Trending on Solana now" comes second: the top 10 trending Solana tokens on CoinGecko, the same list and order as NecTrader's trending row, each with its rank, buys and sells, 24h price, age, and a New or Spiking tag.
 - Community reads count people, not money: the "Coming in or leaving?" verdict, headline, trend line and chart now compare buyers and sellers (each sampled trade counts once) instead of dollar value, and NecTrader's "Paid at the sale" shares count sellers.

@@ -13,7 +13,7 @@ import { connectWallet, useWalletSession, type Session } from './wallet-session'
 
 type FollowToken = Token & { address?: string | null };
 type Holdings = { rows: WalletHolding[]; partial: boolean };
-type Receipt = { signature?: string; failed?: boolean; sent?: boolean };
+type Receipt = { signature?: string; failed?: boolean; reason?: string; sent?: boolean };
 export type TradeSide = 'buy' | 'sell';
 type PairSide = 'base' | 'counter';
 // Not connected: choose to connect a wallet here or scan into NecTrader. The swap only shows once a wallet is connected.
@@ -238,7 +238,7 @@ export function FollowTradeSheet({ source, destination, initialSide = 'sell', on
       setBusy('submit');
       const result = await swapRequest<Receipt>({ action: 'execute', order: quote.order, transaction: encoded });
       setReceipt(result);
-      if (result.failed) setError('Jupiter reported the swap failed. Nothing left your wallet except the network fee, if any.');
+      if (result.failed) setError(result.reason ? 'The swap failed: ' + result.reason : 'Jupiter reported the swap failed. Nothing left your wallet except the network fee, if any.');
     } catch (failure) {
       setError(failure instanceof Error ? failure.message : 'The swap did not complete.');
     } finally {

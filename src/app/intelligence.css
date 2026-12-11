@@ -2142,3 +2142,19 @@ output.swap-amount.loading {
     display: none;
   }
 }
+
+/* Watch destination: phone alerts through NecTrader, or this browser */
+.watch-qr-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  color: var(--text);
+  font-size: 14px;
+}
+.watch-here {
+  width: 100%;
+  margin-top: 12px;
+}
+.watch-here[aria-pressed='true'] svg {
+  color: var(--positive);
+}

@@ -16,6 +16,8 @@ export default async function FollowPage({ searchParams }: { searchParams: Promi
     const value = query[key];
     if (typeof value === 'string' && isMint(value)) params.set(key, value);
   }
+  const watching = query.watch === '1';
+  if (watching) params.set('watch', '1');
   const path = 'follow?' + params;
   // Android opens the app through an intent, and falls back to the download page when NecTrader is not installed.
   const intent = `intent://${path}#Intent;scheme=nektrader;package=com.necflow.nektrader;S.browser_fallback_url=${encodeURIComponent(download)};end`;
@@ -23,7 +25,7 @@ export default async function FollowPage({ searchParams }: { searchParams: Promi
     <main className="follow-link-page frame">
       <Wordmark />
       <section className="glass-panel follow-link-card">
-        <h1>Follow in NecTrader</h1>
+        <h1>{watching ? 'Watch in NecTrader' : 'Follow in NecTrader'}</h1>
         <p>Opening NecTrader on this phone…</p>
         <OpenInApp intent={intent} scheme={'nektrader://' + path} />
         <a className="follow-primary" href={intent}><Smartphone size={16} aria-hidden="true" /> Open NecTrader</a>

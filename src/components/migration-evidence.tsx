@@ -5,6 +5,7 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { readLocalData, watchlistData, writeLocalData, type WatchRoute } from '../lib/local-data';
 import { coverageText, traceTradeLimit, type MigrationTrace, type TraceAsset } from '../lib/trace-types';
 import { FollowTradeSheet } from './follow-trade-sheet';
+import { WatchSheet } from './watch-sheet';
 import { describeLaterPurchases, describeTrace, destinationToken, flowTime, groupedRoutes, laterPurchases, money, percent, phaseLabel, rankRoutes, reviewRoutes } from './migration-data';
 import { TokenIcon, type Token } from './tokens';
 import { WorkspaceLink } from './workspace-link';
@@ -81,6 +82,7 @@ function FollowFlows({ token, trace, state }: { token: Token; trace?: MigrationT
   const [routes, setRoutes] = useState<WatchRoute[]>([]);
   const [message, setMessage] = useState('');
   const [trade, setTrade] = useState<{ destination: Token; watch: WatchRoute }>();
+  const [watching, setWatching] = useState<{ destination: Token; watch: WatchRoute }>();
   const destinations = rankRoutes(trace?.destinations ?? []).flatMap(row => {
     const destination = destinationToken(row.asset);
     return destination && destination.id !== token.id ? [{ destination, usd: row.usd }] : [];
@@ -120,11 +122,11 @@ function FollowFlows({ token, trace, state }: { token: Token; trace?: MigrationT
         <meter aria-label={`${destination.symbol} share of reviewed sell volume`} min={0} max={1} value={Math.min(1, share)} />
         <div className="follow-actions">
           <button className="follow-primary" type="button" aria-haspopup="dialog" onClick={() => setTrade({ destination, watch: route })}>Follow to {destination.symbol}</button>
-          <button className="subtle-button" type="button" aria-pressed={saved} onClick={() => watch(route)}>{saved ? 'Watching' : 'Watch destination'}</button>
+          <button className="subtle-button" type="button" aria-haspopup="dialog" onClick={() => setWatching({ destination, watch: route })}>{saved ? 'Watching' : 'Watch destination'}</button>
         </div>
       </li>;
     })}</ul> : <EvidenceState loading={state.loading} reason={state.error ?? trace?.reason ?? 'The matched sells returned no named token destination to follow.'} />}
-    <p className="research-note">Watchlist entries are stored in this browser. Trade quotes use Jupiter’s live market.</p>
+    <p className="research-note">Watch on your phone with NecTrader for alerts, or in this browser. Trade quotes use Jupiter’s live market.</p>
     <p className="sr-only" role="status">{message}</p>
     <details className="analytics-details"><summary>Watchlist ({routes.length})</summary>
       {routes.length ? <ul className="watch-routes">{routes.map(route => <li key={`${route.from}:${route.to}`}>
@@ -133,6 +135,9 @@ function FollowFlows({ token, trace, state }: { token: Token; trace?: MigrationT
         <button className="subtle-button" type="button" aria-label={`Remove ${route.toSymbol} from watchlist`} onClick={() => watch(route, false)}>Remove</button>
       </li>)}</ul> : <p className="research-note">Save a destination to keep it here.</p>}
     </details>
+    {watching && <WatchSheet source={token} destination={watching.destination}
+      saved={routes.some(item => item.from === watching.watch.from && item.to === watching.watch.to)}
+      onWatchHere={() => watch(watching.watch, true)} onClose={() => setWatching(undefined)} />}
     {trade && <FollowTradeSheet source={token} destination={trade.destination} onWatch={() => watch(trade.watch, true)} onClose={() => setTrade(undefined)} />}
   </section>;
 }
