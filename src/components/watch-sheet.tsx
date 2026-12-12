@@ -5,8 +5,8 @@ import QRCode from 'qrcode';
 import { useEffect, useId, useRef, useState } from 'react';
 import { isMint } from '../lib/market-types';
 import type { Token } from './tokens';
+import { nectraderDownload } from '../lib/nectrader';
 
-const nectraderDownload = 'https://github.com/DEDONFXOFFICIAL/nectrader/releases';
 
 /** Watch a destination here in the browser, or scan it into NecTrader for a phone alert when the community moves somewhere new. */
 export function WatchSheet({ source, destination, saved, onWatchHere, onClose }: {

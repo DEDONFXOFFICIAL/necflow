@@ -11,6 +11,7 @@ import { TokenSearch } from './token-search';
 import { nativeSol, TokenIcon, type Token } from './tokens';
 import { useSolanaWallets, WalletChooser, walletFeatures as features } from './wallet-connect';
 import { connectWallet, useWalletSession, type Session } from './wallet-session';
+import { nectraderDownload } from '../lib/nectrader';
 
 type FollowToken = Token & { address?: string | null };
 type Holdings = { rows: WalletHolding[]; partial: boolean };
@@ -21,7 +22,6 @@ export type TradeSide = 'buy' | 'sell';
 type PairSide = 'base' | 'counter';
 // Not connected: choose to connect a wallet here or scan into NecTrader. The swap only shows once a wallet is connected.
 type Stage = 'choose' | 'wallets' | 'qr';
-const nectraderDownload = 'https://github.com/DEDONFXOFFICIAL/nectrader/releases';
 // Kept back from Max on SOL so the network fee can still be paid.
 const solReserve = BigInt(10_000_000);
 const shares = [10, 25, 50, 75, 100] as const;

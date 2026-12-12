@@ -24,8 +24,8 @@ import { VerdictPill } from './migration-story-view';
 import { TokenSearch } from './token-search';
 import { TokenIcon } from './tokens';
 import { useMarket } from './use-market';
+import { nectraderDownload } from '../lib/nectrader';
 
-const nectraderDownload = 'https://github.com/DEDONFXOFFICIAL/nectrader/releases/latest';
 const repository = 'https://github.com/DEDONFXOFFICIAL/necflow';
 
 /** Sellers' next buys, most common first, with each token's share of all next buys. */

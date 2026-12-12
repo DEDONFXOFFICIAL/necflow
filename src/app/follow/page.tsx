@@ -3,10 +3,10 @@ import { Smartphone } from 'lucide-react';
 import { Attribution, Wordmark } from '../../components/brand';
 import { isMint } from '../../lib/market-types';
 import { OpenInApp } from './open-in-app';
+import { nectraderDownload } from '../../lib/nectrader';
 
 export const metadata: Metadata = { title: 'Follow in NecTrader · NecFlow' };
 
-const download = 'https://github.com/DEDONFXOFFICIAL/nectrader/releases';
 
 /** Where a NecFlow QR code lands: opens NecTrader on the token, ready to follow into the destination. */
 export default async function FollowPage({ searchParams }: { searchParams: Promise<{ [key: string]: string | string[] | undefined }> }) {
@@ -20,7 +20,7 @@ export default async function FollowPage({ searchParams }: { searchParams: Promi
   if (watching) params.set('watch', '1');
   const path = 'follow?' + params;
   // Android opens the app through an intent, and falls back to the download page when NecTrader is not installed.
-  const intent = `intent://${path}#Intent;scheme=nektrader;package=com.necflow.nektrader;S.browser_fallback_url=${encodeURIComponent(download)};end`;
+  const intent = `intent://${path}#Intent;scheme=nektrader;package=com.necflow.nektrader;S.browser_fallback_url=${encodeURIComponent(nectraderDownload)};end`;
   return (
     <main className="follow-link-page frame">
       <Wordmark />
@@ -29,7 +29,7 @@ export default async function FollowPage({ searchParams }: { searchParams: Promi
         <p>Opening NecTrader on this phone…</p>
         <OpenInApp intent={intent} scheme={'nektrader://' + path} />
         <a className="follow-primary" href={intent}><Smartphone size={16} aria-hidden="true" /> Open NecTrader</a>
-        <a className="text-link" href={download} target="_blank" rel="noreferrer">Get NecTrader for Android</a>
+        <a className="text-link" href={nectraderDownload} target="_blank" rel="noreferrer">Get NecTrader for Android</a>
       </section>
       <Attribution showSource={false} />
     </main>
