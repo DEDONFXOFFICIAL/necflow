@@ -32,8 +32,17 @@ The user is asking from the NecTrader app. Their wallet holds, most valuable fir
 - A pasted Solana contract address is a token: look it up, then say whether people are moving in or out or it is dead, where its buyers came from and where its sellers went.` : ''}`;
 }
 
-const providerName = () => process.env.NEC_AI_PROVIDER === 'openai' || (!process.env.ANTHROPIC_API_KEY && process.env.OPENAI_API_KEY)
-  ? 'openai' : process.env.ANTHROPIC_API_KEY ? 'anthropic' : null;
+// Whichever key the site has: NEC_AI_PROVIDER picks one when there are several.
+// Groq and OpenRouter are the free route: Groq answers first and OpenRouter steps in when Groq is busy.
+const providerName = (): 'anthropic' | 'openai' | 'free' | null => {
+  const chosen = process.env.NEC_AI_PROVIDER;
+  const free = Boolean(process.env.GROQ_API_KEY || process.env.OPENROUTER_API_KEY);
+  if ((chosen === 'groq' || chosen === 'openrouter') && free) return 'free';
+  if (chosen === 'openai' && process.env.OPENAI_API_KEY) return 'openai';
+  if (process.env.ANTHROPIC_API_KEY) return 'anthropic';
+  if (process.env.OPENAI_API_KEY) return 'openai';
+  return free ? 'free' : null;
+};
 
 export const agentReady = () => providerName() !== null;
 
@@ -52,7 +61,7 @@ export async function runAgent(history: ChatTurn[], context: string | undefined,
   };
   const system = systemPrompt(context, holdings);
   if (provider === 'anthropic') await runClaude(history, system, useTool, emit);
-  else await runOpenAI(history, system, useTool, emit);
+  else await runOpenAI(history, system, useTool, emit, provider === 'free');
 }
 
 type UseTool = (name: string, input: Record<string, unknown>) => Promise<string>;
@@ -104,20 +113,50 @@ type OpenAIMessage =
   | { role: 'assistant'; content: string | null; tool_calls?: { id: string; type: 'function'; function: { name: string; arguments: string } }[] }
   | { role: 'tool'; tool_call_id: string; content: string };
 
-async function runOpenAI(history: ChatTurn[], system: string, useTool: UseTool, emit: (event: AgentEvent) => void) {
-  const model = process.env.NEC_AI_MODEL || 'gpt-5-mini';
+// OpenRouter's free models that handle tool calls; the first is tried first and the others step in when it is busy.
+const freeModels = ['nvidia/nemotron-3-ultra-550b-a55b:free', 'google/gemma-4-31b-it:free', 'nvidia/nemotron-3.5-super-vl:free'];
+
+type Endpoint = { url: string; key: string; body: Record<string, unknown>; headers?: Record<string, string> };
+
+/** Where an OpenAI-style request can go, in the order to try. */
+function endpoints(free: boolean): Endpoint[] {
+  if (!free) return [{ url: 'https://api.openai.com/v1/chat/completions', key: 'OPENAI_API_KEY',
+    body: { model: process.env.NEC_AI_MODEL || 'gpt-5-mini', max_completion_tokens: 4000 } }];
+  const groq: Endpoint = { url: 'https://api.groq.com/openai/v1/chat/completions', key: 'GROQ_API_KEY',
+    body: { model: 'openai/gpt-oss-120b', max_completion_tokens: 2000 } };
+  const router: Endpoint = { url: 'https://openrouter.ai/api/v1/chat/completions', key: 'OPENROUTER_API_KEY',
+    body: { model: freeModels[0], models: freeModels, max_tokens: 2000 },
+    headers: { 'HTTP-Referer': 'https://www.necflow.xyz', 'X-Title': 'NecFlow' } };
+  const order = process.env.NEC_AI_PROVIDER === 'openrouter' ? [router, groq] : [groq, router];
+  return order.filter(endpoint => process.env[endpoint.key]);
+}
+
+/** OpenAI, or the free route (Groq, then OpenRouter) when `free` is set. Same request shape everywhere. */
+async function runOpenAI(history: ChatTurn[], system: string, useTool: UseTool, emit: (event: AgentEvent) => void, free = false) {
+  const routes = endpoints(free);
+  let at = 0;
   const messages: OpenAIMessage[] = [{ role: 'system', content: system }, ...history.map(turn => ({ role: turn.role, content: turn.text }))];
   const tools = toolSpecs.map(spec => ({ type: 'function', function: { name: spec.name, description: spec.description, parameters: spec.parameters } }));
   for (let round = 0; round < maxRounds; round++) {
-    const response = await fetch('https://api.openai.com/v1/chat/completions', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${process.env.OPENAI_API_KEY}` },
-      body: JSON.stringify({ model, messages, tools, max_completion_tokens: 4000 }),
-      signal: AbortSignal.timeout(60_000),
-    });
+    let response: Response;
+    for (;;) {
+      const route = routes[at];
+      response = await fetch(route.url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${process.env[route.key]}`, ...route.headers },
+        body: JSON.stringify({ ...route.body, messages, tools }),
+        signal: AbortSignal.timeout(60_000),
+      }).catch(() => new Response(null, { status: 503 }));
+      // Busy, over a free limit or down: the next free service answers instead.
+      const busy = response.status === 429 || response.status === 413 || response.status === 402 || response.status >= 500;
+      if (!response.ok && busy && at + 1 < routes.length) { at++; continue; }
+      break;
+    }
     if (!response.ok) {
-      emit({ type: 'error', text: response.status === 401 ? 'The AI key was refused. Check OPENAI_API_KEY in Vercel.'
-        : response.status === 429 ? 'The AI account is out of credit or busy. Try again shortly.' : 'The AI model did not answer. Try again.' });
+      emit({ type: 'error', text: response.status === 401 ? `The AI key was refused. Check ${routes[at].key} in Vercel.`
+        : response.status === 429 || response.status === 413 || response.status === 402
+          ? (free ? 'Nec AI\'s free model is busy or used up for now. Try again in a minute.' : 'The AI account is out of credit or busy. Try again shortly.')
+          : 'The AI model did not answer. Try again.' });
       return;
     }
     const data = await response.json() as { choices?: { message?: { content?: string | null; tool_calls?: { id: string; type: 'function'; function: { name: string; arguments: string } }[] } }[] };

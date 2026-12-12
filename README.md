@@ -93,7 +93,7 @@ NecFlow is entered in the CoinGecko API × Superteam Long Tail hackathon. It was
 
 ## Vercel production
 
-Use the standard **Next.js** framework preset with automatic output detection and a server runtime. In the Vercel project, set `COINGECKO_API_KEY` and, when available, `HELIUS_API_KEY` and `OPENAI_API_KEY` (or `ANTHROPIC_API_KEY`) for Nec AI as **Sensitive** Production environment variables. Set `COINGECKO_PLAN` to the corresponding API family and redeploy. The server route handlers own every credential.
+Use the standard **Next.js** framework preset with automatic output detection and a server runtime. In the Vercel project, set `COINGECKO_API_KEY` and, when available, `HELIUS_API_KEY` and `GROQ_API_KEY` and/or `OPENROUTER_API_KEY` (free models; or `OPENAI_API_KEY` / `ANTHROPIC_API_KEY`) for Nec AI as **Sensitive** Production environment variables. Set `COINGECKO_PLAN` to the corresponding API family and redeploy. The server route handlers own every credential.
 
 ## Data and evidence
 
