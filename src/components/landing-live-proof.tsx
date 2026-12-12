@@ -2,10 +2,9 @@
 
 import { ArrowRight, ArrowUpRight } from 'lucide-react';
 import Link from 'next/link';
-import type { ReactNode } from 'react';
+import { useState } from 'react';
 import {
   changePercent,
-  defaultToken,
   graveyardCapLimits,
   graveyardPeakCap,
   graveyardScanDelay,
@@ -18,59 +17,8 @@ import { DataStatus } from './market-analysis';
 import { TokenIcon } from './tokens';
 import { useMarket } from './use-market';
 
-const previewLimit = 4;
-
-function LiveProofGroup({
-  title,
-  description,
-  state,
-  error,
-  empty,
-  rows,
-  browse,
-}: {
-  title: string;
-  description: string;
-  state: { loading: boolean; error?: string; retry: () => void };
-  error: string;
-  empty: string;
-  rows?: ReactNode[];
-  browse: { href: string; label: string };
-}) {
-  return (
-    <div className="research-panel live-proof-group">
-      <h3>{title}</h3>
-      <p className="live-proof-description">{description}</p>
-      {state.loading ? (
-        <>
-          <p className="sr-only" role="status">
-            Loading the {title.toLowerCase()} feed…
-          </p>
-          <ul className="live-proof-list" aria-hidden="true">
-            {Array.from({ length: previewLimit }, (_, index) => (
-              <li key={index} className="live-proof-row live-proof-skeleton">
-                <span />
-                <span />
-                <span />
-              </li>
-            ))}
-          </ul>
-        </>
-      ) : state.error ? (
-        <DataStatus error={error} retry={state.retry} />
-      ) : rows?.length ? (
-        <ul className="live-proof-list" role="list">
-          {rows}
-        </ul>
-      ) : (
-        <DataStatus empty={empty} />
-      )}
-      <Link className="text-link live-proof-more" href={browse.href} prefetch={false}>
-        {browse.label} <ArrowRight size={15} aria-hidden="true" />
-      </Link>
-    </div>
-  );
-}
+const cardLimit = 6;
+type Feed = 'rising' | 'graveyard';
 
 function poolNote({ volume, liquidity }: PoolSignal) {
   if (volume !== null) return `${usd(volume, true)} 24h volume`;
@@ -78,80 +26,85 @@ function poolNote({ volume, liquidity }: PoolSignal) {
   return 'Pool metrics unavailable';
 }
 
+function Skeleton() {
+  return (
+    <ul className="lp-token-grid" aria-hidden="true">
+      {Array.from({ length: cardLimit }, (_, index) => (
+        <li key={index} className="lp-token-card lp-skeleton"><span /><span /><span /></li>
+      ))}
+    </ul>
+  );
+}
+
+/** Live Solana feeds as a card grid: pools drawing traders now, and tokens that fell far from their peak. */
 export function LandingLiveProof() {
-  const graveyard = useMarket<GraveyardPage>({ op: 'graveyard', cap: String(graveyardCapLimits[0]) }, graveyardScanDelay);
+  const [feed, setFeed] = useState<Feed>('rising');
   const radar = useMarket<PoolSignal[]>({ op: 'radar' });
+  const graveyard = useMarket<GraveyardPage>({ op: 'graveyard', cap: String(graveyardCapLimits[0]) }, graveyardScanDelay);
+  const graveyardLoading = graveyard.loading || Boolean(graveyard.data?.pending && !graveyard.data.warning && !graveyard.data.rows.length);
+  const graveyardError = graveyard.error ?? (!graveyard.data?.rows.length ? graveyard.data?.warning : undefined);
+  const tabs: { id: Feed; label: string; count?: number }[] = [
+    { id: 'rising', label: 'Rising pools', count: radar.data?.length },
+    { id: 'graveyard', label: 'Graveyard', count: graveyard.data?.rows.length },
+  ];
 
   return (
-    <section
-      className="live-proof"
-      id="live-proof"
-      data-landing-reveal=""
-      aria-labelledby="live-proof-title"
-    >
-      <h2 id="live-proof-title">Live proof</h2>
-      <div className="live-proof-grid">
-        <LiveProofGroup
-          title="Graveyard"
-          description={`Recorded peaks of at least ${usd(graveyardPeakCap)} and current caps below ${usd(graveyardCapLimits[0])}.`}
-          state={{
-            ...graveyard,
-            loading: graveyard.loading || Boolean(graveyard.data?.pending && !graveyard.data.warning && !graveyard.data.rows.length),
-            error: graveyard.error ?? (!graveyard.data?.rows.length ? graveyard.data?.warning : undefined),
-          }}
-          error={graveyard.data?.warning ?? 'The Graveyard is temporarily unavailable.'}
-          empty="No tokens match the Graveyard screen right now."
-          browse={{ href: workspaceUrl('graveyard', defaultToken), label: 'Browse the Graveyard' }}
-          rows={graveyard.data?.rows.slice(0, previewLimit).map((token) => (
-            <li key={token.id}>
-              <Link
-                className="live-proof-row"
-                href={workspaceUrl('migration-timeline', token.id)}
-                prefetch={false}
-              >
-                <TokenIcon token={token} />
-                <strong>{token.symbol}</strong>
-                <span className="live-proof-metric">
-                  <span className="graveyard-decline">
-                    {changePercent(token.fromPeak)}
-                  </span>{' '}
-                  from peak cap · {usd(token.cap, true)} now
-                </span>
-                <ArrowUpRight size={15} aria-hidden="true" />
-              </Link>
-            </li>
-          ))}
-        />
-        <LiveProofGroup
-          title="Rising pools"
-          description="Solana pools drawing recent trading activity."
-          state={radar}
-          error="Trending pools are temporarily unavailable."
-          empty="No trending pools are available right now."
-          browse={{ href: workspaceUrl('migration-radar', defaultToken), label: 'Browse trending pools' }}
-          rows={radar.data?.slice(0, previewLimit).map((pool) => (
-            <li key={pool.id}>
-              <Link
-                className="live-proof-row"
-                href={workspaceUrl('migration-timeline', pool.token.id)}
-                prefetch={false}
-              >
-                <TokenIcon token={pool.token} />
-                <strong>{pool.token.symbol}</strong>
-                <span className="live-proof-metric">{poolNote(pool)}</span>
-                <ArrowUpRight size={15} aria-hidden="true" />
-              </Link>
-            </li>
-          ))}
-        />
+    <section className="lp-section lp-live" id="live-proof" data-landing-reveal="" aria-labelledby="live-proof-title">
+      <header className="lp-heading lp-heading-row">
+        <div>
+          <h2 id="live-proof-title">Live on Solana right now</h2>
+          <p>Where traders are gathering, and which communities already left.</p>
+        </div>
+        <Link className="lp-more" href={workspaceUrl(feed === 'rising' ? 'migration-radar' : 'graveyard')} prefetch={false}>
+          {feed === 'rising' ? 'Open Migration Radar' : 'Open the Graveyard'} <ArrowRight size={15} aria-hidden="true" />
+        </Link>
+      </header>
+      <div className="lp-tabs" role="tablist" aria-label="Live feeds">
+        {tabs.map(tab => (
+          <button key={tab.id} type="button" role="tab" aria-selected={feed === tab.id} onClick={() => setFeed(tab.id)}>
+            {tab.label}{tab.count ? <span>{tab.count}</span> : null}
+          </button>
+        ))}
       </div>
-      <Link
-        className="text-link live-proof-more"
-        href={workspaceUrl('token-explorer', defaultToken)}
-        prefetch={false}
-      >
-        Find a token to trace <ArrowRight size={15} aria-hidden="true" />
-      </Link>
+
+      {feed === 'rising' ? (
+        radar.loading ? <Skeleton /> : radar.error ? (
+          <DataStatus error="Trending pools are temporarily unavailable." retry={radar.retry} />
+        ) : radar.data?.length ? (
+          <ul className="lp-token-grid" role="list">
+            {radar.data.slice(0, cardLimit).map(pool => (
+              <li key={pool.id}>
+                <Link className="lp-token-card" href={workspaceUrl('migration-timeline', pool.token.id)} prefetch={false}>
+                  <TokenIcon token={pool.token} />
+                  <span className="lp-token-name"><strong>{pool.token.symbol}</strong><small>{pool.token.name}</small></span>
+                  <span className="lp-token-metric">{poolNote(pool)}</span>
+                  <ArrowUpRight size={15} aria-hidden="true" />
+                </Link>
+              </li>
+            ))}
+          </ul>
+        ) : <DataStatus empty="No trending pools are available right now." />
+      ) : (
+        graveyardLoading ? <Skeleton /> : graveyardError ? (
+          <DataStatus error={graveyard.data?.warning ?? 'The Graveyard is temporarily unavailable.'} retry={graveyard.retry} />
+        ) : graveyard.data?.rows.length ? (
+          <>
+            <p className="lp-feed-note">Peaked above {usd(graveyardPeakCap)}, now under {usd(graveyardCapLimits[0])}. Tap one to see where its community went.</p>
+            <ul className="lp-token-grid" role="list">
+              {graveyard.data.rows.slice(0, cardLimit).map(token => (
+                <li key={token.id}>
+                  <Link className="lp-token-card" href={workspaceUrl('migration-timeline', token.id)} prefetch={false}>
+                    <TokenIcon token={token} />
+                    <span className="lp-token-name"><strong>{token.symbol}</strong><small>{usd(token.cap, true)} now</small></span>
+                    <span className="lp-token-metric graveyard-decline">{changePercent(token.fromPeak)} from peak</span>
+                    <ArrowUpRight size={15} aria-hidden="true" />
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </>
+        ) : <DataStatus empty="No tokens match the Graveyard screen right now." />
+      )}
     </section>
   );
 }

@@ -479,18 +479,21 @@ function Workspace({
               </WorkspaceLink>
             </header>
           ) : (
-            <header className="token-workspace-header">
-              <TokenContext
-                token={token}
-                tokenRef={tokenRef}
-                loading={profile.loading}
-                section={section}
-                previous={trail[tokenIndex - 1]}
-                next={tokenIndex >= 0 ? trail[tokenIndex + 1] : undefined}
-              />
-              <TokenNavigation section={section} token={tokenRef} />
-              {token && <TokenTrade key={tokenRef} token={token} trace={trace} />}
-            </header>
+            // Measured frame: the header lays out by the room it has (narrower when Nec AI is open), not the window.
+            <div className="token-header-frame">
+              <header className="token-workspace-header">
+                <TokenContext
+                  token={token}
+                  tokenRef={tokenRef}
+                  loading={profile.loading}
+                  section={section}
+                  previous={trail[tokenIndex - 1]}
+                  next={tokenIndex >= 0 ? trail[tokenIndex + 1] : undefined}
+                />
+                <TokenNavigation section={section} token={tokenRef} />
+                {token && <TokenTrade key={tokenRef} token={token} trace={trace} />}
+              </header>
+            </div>
           )}
           <div className="research-content" key={section}>
             {!currentDiscovery && !token && <DataStatus {...profile} />}

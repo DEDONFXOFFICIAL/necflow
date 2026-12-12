@@ -2150,3 +2150,18 @@ output.swap-amount.loading {
 @media (max-width: 760px) {
   .swap-toast { bottom: calc(86px + env(safe-area-inset-bottom)); }
 }
+
+/* Phones: edge labels sit inside the map instead of being cut by its edges, and the last column's labels
+   take their own line so they never run into the middle column's. */
+@media (max-width: 680px) {
+  .map-node[data-stage='0'] .map-node-label {
+    left: 0;
+    transform: none;
+  }
+  .map-node[data-stage='3'] .map-node-label {
+    top: 44px;
+    right: 0;
+    left: auto;
+    transform: none;
+  }
+}

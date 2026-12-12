@@ -150,6 +150,12 @@ export function graveyardScanDelay(data: GraveyardPage) {
 }
 
 export const defaultToken = 'bonk';
+/** Well-known Solana tokens the workspace opens on when no token is chosen: a different one on each visit. */
+export const featuredTokens = [
+  'bonk', 'dogwifcoin', 'popcat', 'book-of-meme', 'cat-in-a-dogs-world', 'pudgy-penguins', 'official-trump',
+  'peanut-the-squirrel', 'fartcoin', 'comedian', 'jupiter-exchange-solana', 'gigachad-2', 'moo-deng', 'jito-governance-token', 'raydium',
+] as const;
+export const pickFeaturedToken = () => featuredTokens[Math.floor(Math.random() * featuredTokens.length)];
 const base58 = '123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz';
 
 export function isMint(value: string) {
@@ -178,8 +184,9 @@ export const sections = [
   'graveyard',
 ] as const;
 export type Section = (typeof sections)[number];
-export const workspaceUrl = (view: Section, token: string) =>
-  `/app/${view}?token=${encodeURIComponent(token)}`;
+/** A workspace view; without a token the workspace opens on a featured token. */
+export const workspaceUrl = (view: Section, token?: string) =>
+  token ? `/app/${view}?token=${encodeURIComponent(token)}` : `/app/${view}`;
 
 const dollars = new Intl.NumberFormat('en-US', {
   style: 'currency',

@@ -9,6 +9,7 @@ import './migration.css';
 import './intelligence.css';
 import '../agent/agent.css';
 import './platform.css';
+import './landing.css';
 
 export const metadata: Metadata = {
   metadataBase: new URL('https://www.necflow.xyz'),
@@ -22,7 +23,7 @@ const restoreTheme = getThemeRestoreScript();
 
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
-    <html lang="en" suppressHydrationWarning>
+    <html lang="en" data-theme="light" suppressHydrationWarning>
       <head>
         <script dangerouslySetInnerHTML={{ __html: restoreTheme }} />
       </head>

@@ -2,22 +2,31 @@
 
 import Link from 'next/link';
 import {
-  ArrowUpRight,
+  ArrowRight,
+  Bell,
   BookmarkPlus,
+  Check,
   ClipboardPaste,
+  Download,
   Route,
+  Sparkles,
+  TrendingDown,
+  Users,
+  Wallet,
 } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
-import { changePercent, defaultToken, usd, workspaceUrl, type TokenProfile } from '../lib/market-types';
+import { pickFeaturedToken, workspaceUrl, type TokenProfile, type TokenPulse } from '../lib/market-types';
 import { flowBucket, type MigrationTrace, type TraceAsset } from '../lib/trace-types';
+import { Attribution } from './brand';
 import { destinationToken, percent } from './migration-data';
-import { firstSentence, technicalRead } from './market-read';
-import { migrationStory, windowPhrase } from './migration-story';
+import { migrationStory } from './migration-story';
 import { VerdictPill } from './migration-story-view';
-import { Coverage, EvidenceState } from './migration-evidence';
 import { TokenSearch } from './token-search';
 import { TokenIcon } from './tokens';
 import { useMarket } from './use-market';
+
+const nectraderDownload = 'https://github.com/DEDONFXOFFICIAL/nectrader/releases/latest';
+const repository = 'https://github.com/DEDONFXOFFICIAL/necflow';
 
 /** Sellers' next buys, most common first, with each token's share of all next buys. */
 function nextBuys(trace: MigrationTrace) {
@@ -29,8 +38,8 @@ function nextBuys(trace: MigrationTrace) {
   }
   return [...counts.values()].sort((a, b) => b.count - a.count).flatMap(({ asset, count }) => {
     const token = destinationToken(asset);
-    return token ? [{ token, share: count / trace.laterBuys.length }] : [];
-  }).slice(0, 3);
+    return token ? [{ token, share: count / trace.laterBuys.length, count }] : [];
+  }).slice(0, 4);
 }
 
 /** One short line on the 30-day follow-up: how many sellers were followed and what they did. */
@@ -38,206 +47,280 @@ function followLine(trace: MigrationTrace) {
   const follow = trace.followUp;
   if (!follow?.sellers) return null;
   const rotated = trace.laterBuys.filter(row => flowBucket(row.asset.group) === 'tokens').length;
-  const parked = trace.laterBuys.length - rotated;
   const waiting = Math.max(0, follow.sellers - follow.bought);
-  const parts = [
-    rotated ? `${rotated} moved into other tokens` : null,
-    parked ? `${parked} bought SOL or stablecoins` : null,
-    waiting ? `${waiting} ${waiting === 1 ? 'has' : 'have'} not bought yet` : null,
-  ].filter(Boolean);
-  return parts.length ? `We followed ${follow.sellers} sellers for up to ${follow.days} days: ${parts.join(', ')}.` : null;
+  return `${follow.sellers} sellers followed for ${follow.days} days · ${rotated} moved into other tokens${waiting ? ` · ${waiting} still waiting` : ''}`;
 }
 
-// Chain and portfolio tags say little about what a token is.
-const usefulCategory = (name: string) => !/ecosystem|portfolio|binance|alleged|launchpad/i.test(name);
+const count = new Intl.NumberFormat('en-US', { notation: 'compact', maximumFractionDigits: 1 });
 
-const steps = [
-  { Icon: ClipboardPaste, text: 'Paste a token.' },
-  { Icon: Route, text: 'See where sellers’ capital went next: SOL, stablecoins or other tokens.' },
-  {
-    Icon: BookmarkPlus,
-    text: 'Follow the destination or add it to your watchlist.',
-  },
+const stats = [
+  { value: '30 days', label: 'Each seller followed after the sale' },
+  { value: '50', label: 'Wallets reviewed per token' },
+  { value: '4', label: 'Ways to read a community' },
+  { value: '1 tap', label: 'To follow, on web or phone' },
 ];
 
-export function LandingSections() {
-  const preview = useRef<HTMLElement>(null);
-  const [visible, setVisible] = useState(false);
+const builtOn = ['CoinGecko', 'Solana', 'Jupiter', 'Phantom', 'Solflare', 'Seeker'];
+
+const alerts = [
+  'Rotation alerts', 'Price exit plans', 'Watchlist on any device', 'Notification inbox',
+  'Swaps confirmed on Solana', 'No account needed',
+];
+
+const steps = [
+  { Icon: ClipboardPaste, title: 'Paste a token', text: 'Any Solana mint address, or pick one from the Radar or the Graveyard.' },
+  { Icon: Route, title: 'See where its people went', text: 'Sellers are followed for 30 days to the next token they bought.' },
+  { Icon: BookmarkPlus, title: 'Follow or watch', text: 'Follow them in one tap, or get an alert the moment they move.' },
+];
+
+const audiences = [
+  { Icon: TrendingDown, title: 'Holders', text: 'See when your community starts leaving, and where it is heading, before the chart shows it.' },
+  { Icon: Users, title: 'Traders', text: 'Find the tokens communities are rotating into while they are still early.' },
+  { Icon: Sparkles, title: 'Communities', text: 'Know who is arriving, who is leaving and which communities you share people with.' },
+];
+
+const questions = [
+  { q: 'Where does the data come from?', a: 'Live on-chain trades and pools from the CoinGecko API, read straight from Solana. Nothing is self-reported.' },
+  { q: 'Do I need an account?', a: 'No. Research is open to everyone. Connect a Solana wallet only when you want to follow a community.' },
+  { q: 'Which wallets work?', a: 'Phantom, Solflare and other Solana wallets on the web, and Seeker or any Android wallet in NecTrader.' },
+  { q: 'Is my swap safe?', a: 'You approve every swap in your own wallet. NecFlow only calls it done once Solana confirms it.' },
+  { q: 'What does it cost?', a: 'Research is free. Swaps go through Jupiter with a 0.5% NecFlow fee shown before you approve.' },
+];
+
+/** A token for the live panels, chosen after load so each visit shows a different community. */
+function useFeatured() {
+  const panel = useRef<HTMLDivElement>(null);
+  const [featured, setFeatured] = useState<string | null>(null);
   useEffect(() => {
-    if (!preview.current || typeof IntersectionObserver !== 'function') { setVisible(true); return; }
+    const pick = () => setFeatured(pickFeaturedToken());
+    if (!panel.current || typeof IntersectionObserver !== 'function') { pick(); return; }
     const observer = new IntersectionObserver(entries => {
       if (!entries.some(entry => entry.isIntersecting)) return;
-      setVisible(true);
+      pick();
       observer.disconnect();
-    }, { rootMargin: '200px' });
-    observer.observe(preview.current);
+    }, { rootMargin: '300px' });
+    observer.observe(panel.current);
     return () => observer.disconnect();
   }, []);
-  const profile = useMarket<TokenProfile>(visible ? { op: 'token', token: defaultToken } : null);
+  return { panel, featured };
+}
+
+function Feature({ id, title, text, link, flip, children }: {
+  id: string; title: string; text: string; link?: { href: string; label: string; external?: boolean };
+  flip?: boolean; children: React.ReactNode;
+}) {
+  return (
+    <section className={'lp-feature' + (flip ? ' lp-flip' : '')} aria-labelledby={id} data-landing-reveal="">
+      <div className="lp-feature-copy">
+        <h2 id={id}>{title}</h2>
+        <p>{text}</p>
+        {link && (link.external
+          ? <a className="lp-more" href={link.href} target="_blank" rel="noreferrer">{link.label} <ArrowRight size={15} aria-hidden="true" /></a>
+          : <Link className="lp-more" href={link.href} prefetch={false}>{link.label} <ArrowRight size={15} aria-hidden="true" /></Link>)}
+      </div>
+      <div className="lp-panel">{children}</div>
+    </section>
+  );
+}
+
+function PanelBar({ title, aside }: { title: React.ReactNode; aside?: React.ReactNode }) {
+  return <div className="lp-panel-bar"><span>{title}</span>{aside}</div>;
+}
+
+function Loading({ lines = 4 }: { lines?: number }) {
+  return <div className="lp-panel-body" aria-hidden="true">{Array.from({ length: lines }, (_, index) => <span key={index} className="lp-line-skeleton" />)}</div>;
+}
+
+export function LandingSections() {
+  const { panel, featured } = useFeatured();
+  const profile = useMarket<TokenProfile>(featured ? { op: 'token', token: featured } : null);
   const token = profile.data;
   const traceState = useMarket<MigrationTrace>(token?.address ? { op: 'migration-evidence', token: token.address, window: '30d' } : null);
+  const pulseState = useMarket<TokenPulse>(token?.address ? { op: 'pulse', token: token.id } : null);
   const trace = traceState.data;
   const story = trace && token ? migrationStory(trace, token.symbol) : null;
   const next = trace ? nextBuys(trace) : [];
-  const window = trace ? windowPhrase(trace) : '';
-  const reads = token ? technicalRead(token) : [];
-  const about = token?.description ? firstSentence(token.description) : '';
   const follow = trace ? followLine(trace) : null;
-  const tags = token?.categories?.filter(usefulCategory).slice(0, 3) ?? [];
+  const pulse = pulseState.data?.windows.filter(row => row.buyers !== null && row.sellers !== null) ?? [];
+  const windowName: Record<string, string> = { m5: '5 min', h1: '1 hour', h6: '6 hours', h24: '24 hours' };
+
   return (
     <>
-      <section className="landing-section" aria-labelledby="landing-steps-title" data-landing-reveal="">
-        <header>
-          <h2 id="landing-steps-title">How it works</h2>
-          <p>
-            Start with a Solana mint address and explore what happened after the
-            sale.
+      <section className="lp-section lp-stats" aria-label="NecFlow in numbers" data-landing-reveal="">
+        <dl>
+          {stats.map(({ value, label }) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}
+        </dl>
+        <p className="lp-built">
+          <span>Built on</span>
+          {builtOn.map(name => <strong key={name}>{name}</strong>)}
+        </p>
+      </section>
+
+      <div ref={panel}>
+        <Feature id="lp-next" title="See where a community goes next"
+          text="When people sell a token, NecFlow follows them for 30 days and shows the next token they bought. One map, plain verdicts, live from the chain."
+          link={token ? { href: workspaceUrl('migration-timeline', token.id), label: `Open ${token.symbol}'s Timeline` } : undefined}>
+          <PanelBar title={token ? <><TokenIcon token={token} /> {token.symbol} · Migration Timeline</> : 'Migration Timeline'}
+            aside={story ? <VerdictPill verdict={story.verdict} /> : null} />
+          {story && trace ? (
+            <div className="lp-panel-body">
+              <p className="lp-panel-lead">{story.headline}</p>
+              {next.length ? <ol className="lp-bars" role="list">
+                {next.map(({ token: item, share }) => (
+                  <li key={item.id}>
+                    <span className="lp-bar-label"><TokenIcon token={item} /> {item.symbol}</span>
+                    <span className="lp-bar"><i style={{ width: `${Math.max(4, share * 100)}%` }} /></span>
+                    <span className="lp-bar-value">{percent.format(share)}</span>
+                  </li>
+                ))}
+              </ol> : null}
+              {follow && <p className="lp-panel-foot">{follow}</p>}
+            </div>
+          ) : traceState.error || profile.error ? <div className="lp-panel-body"><p className="lp-panel-foot">This community’s map is loading slowly. Open the Timeline to see it live.</p></div> : <Loading />}
+        </Feature>
+      </div>
+
+      <Feature id="lp-pulse" flip title="Know who is arriving and who is leaving"
+        text="Buyers and sellers counted as people, not dollars, from five minutes to a full day. Flow Pressure and Community Intelligence show the whole picture."
+        link={token ? { href: workspaceUrl('community-intelligence', token.id), label: 'Open Community Intelligence' } : undefined}>
+        <PanelBar title={token ? `${token.symbol} · people trading` : 'People trading'} aside={<span className="lp-legend"><i data-side="buy" /> Buyers <i data-side="sell" /> Sellers</span>} />
+        {pulse.length ? (
+          <div className="lp-panel-body">
+            <ul className="lp-split" role="list">
+              {pulse.map(row => {
+                const buyers = row.buyers ?? 0, sellers = row.sellers ?? 0, total = buyers + sellers || 1;
+                return (
+                  <li key={row.window}>
+                    <span className="lp-split-name">{windowName[row.window]}</span>
+                    <span className="lp-split-bar" aria-label={`${buyers} buyers, ${sellers} sellers`}>
+                      <i data-side="buy" style={{ width: `${(buyers / total) * 100}%` }} />
+                      <i data-side="sell" style={{ width: `${(sellers / total) * 100}%` }} />
+                    </span>
+                    <span className="lp-split-count">{count.format(buyers)} / {count.format(sellers)}</span>
+                  </li>
+                );
+              })}
+            </ul>
+          </div>
+        ) : pulseState.error ? <div className="lp-panel-body"><p className="lp-panel-foot">Live counts are busy right now.</p></div> : <Loading />}
+      </Feature>
+
+      <Feature id="lp-ai" title="Ask Nec AI in plain words"
+        text="Paste a contract address or ask about your holdings. Nec AI reads the same live data and tells you if a community is followable, fading or gone."
+        link={{ href: workspaceUrl('nec-ai'), label: 'Ask Nec AI' }}>
+        <PanelBar title={<><Sparkles size={15} aria-hidden="true" /> Nec AI</>} aside={<span className="lp-muted">Example</span>} />
+        <div className="lp-panel-body lp-chat">
+          <p className="lp-bubble lp-bubble-user">Is {token?.symbol ?? 'this token'} still followable?</p>
+          <p className="lp-bubble">
+            {story
+              ? <><strong>{story.verdict === 'accumulating' ? 'Followable.' : story.verdict === 'exiting' || story.verdict === 'rotating' ? 'Fading.' : 'Steady.'}</strong> {story.headline}</>
+              : 'Reading 30 days of buyers and sellers…'}
           </p>
-        </header>
-        <ol className="landing-steps" role="list">
-          {steps.map(({ Icon, text }) => (
-            <li className="landing-step" key={text}>
-              <span className="panel-icon">
-                <Icon size={18} aria-hidden="true" />
-              </span>
-              <span>{text}</span>
+        </div>
+      </Feature>
+
+      <Feature id="lp-follow" flip title="Follow in one tap, on the web or your phone"
+        text="Connect Phantom, Solflare or Seeker and follow a community into its next token. Your wallet signs, Solana confirms, and NecFlow only says done when it is."
+        link={{ href: nectraderDownload, label: 'Get NecTrader for Android', external: true }}>
+        <PanelBar title={<><Wallet size={15} aria-hidden="true" /> Follow into {next[0]?.token.symbol ?? 'the next token'}</>} />
+        <div className="lp-panel-body lp-swap">
+          <div><small>You pay</small><strong>0.25 SOL</strong></div>
+          <div><small>You receive (estimated)</small><strong>{next[0]?.token.symbol ?? 'Token'}</strong></div>
+          <p className="lp-confirmed"><Check size={15} aria-hidden="true" /> Confirmed on Solana</p>
+        </div>
+      </Feature>
+
+      <section className="lp-feature" aria-labelledby="lp-alerts" data-landing-reveal="">
+        <div className="lp-feature-copy">
+          <h2 id="lp-alerts">Alerts when a community moves</h2>
+          <p>Watch a token and NecTrader tells you when its people start moving, or when your price target is reached, even with the app closed.</p>
+          <ul className="lp-checks" role="list">
+            {alerts.map(item => <li key={item}><Check size={15} aria-hidden="true" /> {item}</li>)}
+          </ul>
+        </div>
+        <div className="lp-panel">
+          <PanelBar title={<><Bell size={15} aria-hidden="true" /> Inbox</>} aside={<span className="lp-muted">3 new</span>} />
+          <ul className="lp-panel-body lp-notes" role="list">
+            <li><strong>{token?.symbol ?? 'A community'} is rotating</strong><span>Sellers are moving into {next[0]?.token.symbol ?? 'a new token'}.</span></li>
+            <li><strong>Take-profit reached</strong><span>Up 40% from the price you paid.</span></li>
+            <li><strong>Swap confirmed</strong><span>Solana confirmed your follow.</span></li>
+          </ul>
+        </div>
+      </section>
+
+      <section className="lp-section" aria-labelledby="lp-steps" data-landing-reveal="">
+        <header className="lp-heading"><h2 id="lp-steps">How it works</h2><p>Three steps, no account.</p></header>
+        <ol className="lp-steps" role="list">
+          {steps.map(({ Icon, title, text }, index) => (
+            <li key={title}>
+              <span className="lp-step-number">{index + 1}</span>
+              <Icon size={20} aria-hidden="true" />
+              <h3>{title}</h3>
+              <p>{text}</p>
             </li>
           ))}
         </ol>
       </section>
 
-      <section ref={preview} className="landing-section" aria-labelledby="landing-preview-title" data-landing-reveal="">
-        <header>
-          <h2 id="landing-preview-title">See it before you open it</h2>
-          <p>A live read of {token?.symbol ?? 'BONK'} from the Migration Timeline and Market read.</p>
-        </header>
-        <div className="landing-previews">
-          <Link
-            className="research-panel landing-preview"
-            href={workspaceUrl('migration-timeline', defaultToken)}
-            prefetch={false}
-            aria-labelledby="landing-timeline-title"
-          >
-            <div className="landing-preview-heading">
-              <Route size={17} aria-hidden="true" />
-              <h3 id="landing-timeline-title">Migration Timeline</h3>
-              <ArrowUpRight size={16} aria-hidden="true" />
-            </div>
-            {story && trace ? <div className="landing-preview-body">
-              <div className="landing-preview-verdict">
-                <VerdictPill verdict={story.verdict} />
-                <span>{window.charAt(0).toUpperCase() + window.slice(1)}</span>
-              </div>
-              <p className="landing-preview-headline">{story.headline}</p>
-              {next.length > 0 && <>
-                <span className="landing-preview-label">Where sellers went next</span>
-                <ol className="landing-preview-next" role="list">{next.map(({ token: item, share }) => <li key={item.id}>
-                  <TokenIcon token={item} /><strong>{item.symbol}</strong><span>{percent.format(share)} of next buys</span>
-                </li>)}</ol>
-              </>}
-              {follow && <p className="landing-preview-line">{follow}</p>}
-              {story.parts.payout && <p className="landing-preview-line">{story.parts.payout}</p>}
-              {story.parts.trend && <p className="landing-preview-line">{story.parts.trend}</p>}
-            </div>
-            : <EvidenceState loading={!visible || profile.loading || traceState.loading}
-              reason={profile.error ?? traceState.error ?? trace?.reason ?? 'The sampled sells returned no token destinations.'} />}
-            {trace?.pool && <Coverage trace={trace} side="sell" />}
-            <div className="landing-preview-note">
-              <p>Open the timeline to follow each seller, the 30-day trend and who is coming in.</p>
-            </div>
-          </Link>
+      <section className="lp-section" aria-labelledby="lp-who" data-landing-reveal="">
+        <header className="lp-heading"><h2 id="lp-who">Made for everyone in the long tail</h2><p>Tokens die. Communities move. Here is who it helps.</p></header>
+        <ul className="lp-cards" role="list">
+          {audiences.map(({ Icon, title, text }) => (
+            <li key={title}><span className="panel-icon"><Icon size={18} aria-hidden="true" /></span><h3>{title}</h3><p>{text}</p></li>
+          ))}
+        </ul>
+      </section>
 
-          <Link
-            className="research-panel landing-preview"
-            href={workspaceUrl('overview', defaultToken)}
-            prefetch={false}
-            aria-labelledby="landing-market-title"
-          >
-            <div className="landing-preview-heading">
-              {token && <TokenIcon token={token} />}
-              <h3 id="landing-market-title">Market read</h3>
-              <ArrowUpRight size={16} aria-hidden="true" />
-            </div>
-            {token && (token.price !== null || token.volume !== null) ? <div className="landing-preview-body">
-              {about && <p className="landing-preview-line">{about}</p>}
-              <dl className="landing-preview-metrics">
-                <div>
-                  <dt>Price</dt>
-                  <dd>{token.price === null ? 'Unavailable' : usd(token.price)}
-                    {token.change !== null && <span className="landing-preview-change">{changePercent(token.change)} 24h</span>}</dd>
-                </div>
-                <div>
-                  <dt>24-hour volume</dt>
-                  <dd>{token.volume === null ? 'Unavailable' : usd(token.volume, true)}</dd>
-                </div>
-                <div>
-                  <dt>Market cap</dt>
-                  <dd>{token.cap ? usd(token.cap, true) : 'Unavailable'}</dd>
-                </div>
-                <div>
-                  <dt>Fully diluted value</dt>
-                  <dd>{token.fdv ? usd(token.fdv, true) : 'Unavailable'}</dd>
-                </div>
-              </dl>
-              {reads.map(line => <p key={line} className="landing-preview-line">{line}</p>)}
-              {tags.length ? <ul className="landing-preview-tags" role="list" aria-label="Categories">
-                {tags.map(item => <li key={item}>{item}</li>)}
-              </ul> : null}
-            </div> : <EvidenceState loading={!visible || profile.loading} reason={profile.error ?? 'The market feed returned no price or volume.'} />}
-            <div className="landing-preview-note">
-              <p>Open the Overview for the price history, holders and the token’s full life story.</p>
-            </div>
-          </Link>
+      <section className="lp-section lp-faq" aria-labelledby="lp-faq" data-landing-reveal="">
+        <header className="lp-heading"><h2 id="lp-faq">Questions</h2></header>
+        <div>
+          {questions.map(({ q, a }) => (
+            <details key={q}><summary>{q}</summary><p>{a}</p></details>
+          ))}
         </div>
       </section>
 
-      <section
-        className="landing-section landing-section-split landing-ask"
-        aria-labelledby="landing-ask-title"
-        data-landing-reveal=""
-      >
-        <header>
-          <h2 id="landing-ask-title">Nec AI</h2>
-        </header>
-        <div className="landing-ask-copy">
-          <p>
-            Nec AI is a research assistant for Solana tokens. It analyzes
-            price moves, pool trades, and changes in holder counts.
-          </p>
-          <p>
-            Ask it where sampled sellers traded next, how much volume the trace covers, or what a figure means.
-          </p>
+      <section className="lp-cta" aria-labelledby="lp-cta-title" data-landing-reveal="">
+        <div>
+          <h2 id="lp-cta-title">Follow the flow</h2>
+          <p id="lp-cta-hint">Paste a Solana mint address and see where its community went.</p>
+          <TokenSearch prominent mintOnly descriptionId="lp-cta-hint" landmarkLabel="Closing token search" keyboardShortcut={false} />
+          <div className="lp-cta-actions">
+            <Link className="landing-action" href={workspaceUrl('migration-radar')} prefetch={false}>Open workspace</Link>
+            <a className="lp-more" href={nectraderDownload} target="_blank" rel="noreferrer"><Download size={15} aria-hidden="true" /> Get NecTrader</a>
+          </div>
         </div>
       </section>
 
-      <section
-        className="landing-section landing-section-split landing-closing"
-        aria-labelledby="landing-close-title"
-        data-landing-reveal=""
-      >
-        <header>
-          <h2 id="landing-close-title">Follow the flow</h2>
-          <p id="landing-close-hint">
-            Paste a Solana mint address or browse tokens in the Graveyard.
-          </p>
-        </header>
-        <div className="landing-closing-actions">
-          <TokenSearch
-            prominent
-            mintOnly
-            descriptionId="landing-close-hint"
-            landmarkLabel="Closing token search"
-            keyboardShortcut={false}
-          />
-          <Link
-            className="landing-action"
-            href={workspaceUrl('graveyard', defaultToken)}
-            prefetch={false}
-          >
-            Graveyard
-          </Link>
-        </div>
-      </section>
+      <footer className="lp-footer">
+        <nav aria-label="Footer">
+          <div>
+            <h3>Workspace</h3>
+            <Link href={workspaceUrl('migration-radar')} prefetch={false}>Migration Radar</Link>
+            <Link href={workspaceUrl('graveyard')} prefetch={false}>Graveyard</Link>
+            <Link href={workspaceUrl('token-explorer')} prefetch={false}>Token Explorer</Link>
+            <Link href={workspaceUrl('nec-ai')} prefetch={false}>Nec AI</Link>
+          </div>
+          <div>
+            <h3>Token analysis</h3>
+            <Link href={workspaceUrl('migration-timeline')} prefetch={false}>Migration Timeline</Link>
+            <Link href={workspaceUrl('migration-index')} prefetch={false}>Flow Pressure</Link>
+            <Link href={workspaceUrl('community-intelligence')} prefetch={false}>Community Intelligence</Link>
+            <Link href={workspaceUrl('overview')} prefetch={false}>Overview</Link>
+          </div>
+          <div>
+            <h3>NecTrader</h3>
+            <a href={nectraderDownload} target="_blank" rel="noreferrer">Download for Android</a>
+            <a href="https://github.com/DEDONFXOFFICIAL/nectrader" target="_blank" rel="noreferrer">NecTrader on GitHub</a>
+          </div>
+          <div>
+            <h3>Project</h3>
+            <a href={repository} target="_blank" rel="noreferrer">NecFlow on GitHub</a>
+            <a href="https://www.coingecko.com/en/api" target="_blank" rel="noreferrer">CoinGecko API</a>
+          </div>
+        </nav>
+        <Attribution showSource={false} />
+      </footer>
     </>
   );
 }

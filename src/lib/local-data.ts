@@ -150,6 +150,7 @@ export function resetLocalData() {
 export function getThemeRestoreScript() {
   return `(() => {
     const theme = (${readVersionedValue.toString()})(${JSON.stringify(themeData.key)}, ${JSON.stringify(themeData.legacyKey)}, (${decodeTheme.toString()}), String);
-    if (theme) document.documentElement.dataset.theme = theme;
+    // Light unless the visitor chose dark.
+    document.documentElement.dataset.theme = theme === 'dark' ? 'dark' : 'light';
   })();`;
 }

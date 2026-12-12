@@ -1,6 +1,7 @@
 import { redirect } from 'next/navigation';
-import { defaultToken, workspaceUrl } from '../../lib/market-types';
+import { workspaceUrl } from '../../lib/market-types';
 
+// The section page picks the token, so each visit opens on a different one.
 export default function AppEntry() {
-  redirect(workspaceUrl('migration-timeline', defaultToken));
+  redirect(workspaceUrl('migration-timeline'));
 }

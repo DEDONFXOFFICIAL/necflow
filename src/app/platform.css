@@ -1952,7 +1952,11 @@
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
-@media (min-width: 1101px) {
+/* One row only when the header itself has the room, so opening Nec AI never stacks the tabs over the token name. */
+.token-header-frame {
+  container: tokenhead / inline-size;
+}
+@container tokenhead (min-width: 1000px) {
   .token-workspace-header {
     grid-template-areas: 'identity views trade';
     grid-template-columns: minmax(0, 1fr) auto auto;
@@ -2027,6 +2031,19 @@
     min-height: 36px;
     margin-top: 4px;
     font-size: 12px;
+  }
+}
+@container tokenhead (max-width: 720px) {
+  .token-view-label {
+    display: none;
+  }
+  .token-view-short {
+    display: inline;
+  }
+}
+@container tokenhead (max-width: 440px) {
+  .token-views a svg {
+    display: none;
   }
 }
 @media (max-width: 600px) {

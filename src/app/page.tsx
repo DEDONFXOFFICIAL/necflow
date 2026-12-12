@@ -1,15 +1,15 @@
 import Link from 'next/link';
 import { ArrowRight, ChevronDown } from 'lucide-react';
-import { Attribution, ThemeToggle, Wordmark } from '../components/brand';
+import { ThemeToggle, Wordmark } from '../components/brand';
 import { LandingFlow } from '../components/landing-flow';
 import { LandingLiveProof } from '../components/landing-live-proof';
 import { LandingMain } from '../components/landing-main';
 import { LandingSections } from '../components/landing-sections';
 import { TokenSearch } from '../components/token-search';
-import { defaultToken, workspaceUrl } from '../lib/market-types';
+import { workspaceUrl } from '../lib/market-types';
 
 export default function Home() {
-  const radar = workspaceUrl('migration-radar', defaultToken);
+  const radar = workspaceUrl('migration-radar');
 
   return (
     <div className="app landing">
@@ -64,7 +64,7 @@ export default function Home() {
           <a
             className="landing-scroll-cue"
             href="#live-proof"
-            aria-label="Scroll to Live proof"
+            aria-label="Scroll to live feeds"
           >
             <ChevronDown size={18} aria-hidden="true" />
           </a>
@@ -72,9 +72,6 @@ export default function Home() {
         <LandingLiveProof />
         <LandingSections />
       </LandingMain>
-      <div className="frame">
-        <Attribution showSource={false} />
-      </div>
     </div>
   );
 }
