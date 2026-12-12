@@ -62,15 +62,29 @@ const readable = (value: string) => Number.isFinite(Number(value)) ? shown.forma
 
 const pause = (ms: number) => new Promise(resolve => setTimeout(resolve, ms));
 
-/** Waits for Solana to confirm a wallet-sent swap: about 90 seconds before saying the status is unknown. */
+class Unconfirmed extends Error {
+  constructor(readonly signature: string) { super('Solana has not confirmed the swap yet. Check the transaction before trying again.'); }
+}
+
+/** Waits up to 90 seconds for Solana to confirm a wallet-sent swap. */
 async function confirmOnChain(signature: string, order: string): Promise<Receipt> {
-  for (let attempt = 0; attempt < 45; attempt++) {
-    await pause(attempt ? 2_000 : 1_500);
-    const result = await swapRequest<Confirmation>({ action: 'confirm', signature, order }).catch(() => ({ status: 'pending' } as const));
+  const deadline = Date.now() + 90_000;
+  let first = true;
+  while (Date.now() < deadline) {
+    await pause(first ? 1_500 : 2_000);
+    first = false;
+    let result: Confirmation;
+    try {
+      result = await swapRequest<Confirmation>({ action: 'confirm', signature, order }, AbortSignal.timeout(10_000));
+    } catch (error) {
+      // A refusal (not the quoted swap, bad order) will not change; a network hiccup might.
+      if (error instanceof Error && /not the quoted swap|authorization|signed by/i.test(error.message)) throw error;
+      continue;
+    }
     if (result.status === 'confirmed') return { signature, fill: result.fill };
     if (result.status === 'failed') return { signature, failed: true, reason: result.reason };
   }
-  throw new Error('Solana has not confirmed the swap yet. Check your wallet history before trying again.');
+  throw new Unconfirmed(signature);
 }
 
 async function swapRequest<T>(body: object, signal?: AbortSignal): Promise<T> {
@@ -244,7 +258,12 @@ export function FollowTradeSheet({ source, destination, initialSide = 'sell', on
       let result: Receipt;
       // Wallets such as Phantom and Solflare add their own safety instructions when they sign, so a swap only the trader
       // signs is signed and sent by the wallet itself; NecFlow then waits for Solana to confirm it.
-      if (sender && (quote.selfSend || !signer)) {
+      const v0 = (versions?: readonly (number | string)[]) => Boolean(versions?.some(version => String(version) === '0'));
+      if (!quote.selfSend && !signer) {
+        setError('This route needs another signer, and your wallet can only sign and send. Try another amount or wallet.');
+        return;
+      }
+      if (sender && quote.selfSend && v0(sender.supportedTransactionVersions)) {
         const [sent] = await sender.signAndSendTransaction({ account: session.account, chain: solanaMainnet, transaction });
         if (!sent) return;
         submitted = true;
@@ -269,6 +288,7 @@ export function FollowTradeSheet({ source, destination, initialSide = 'sell', on
         dialog.current?.close();
       }
     } catch (failure) {
+      if (failure instanceof Unconfirmed) setReceipt({ signature: failure.signature, failed: true });
       setError(failure instanceof Error ? failure.message : 'The swap did not complete.');
     } finally {
       if (submitted) { setQuote(undefined); setAmount(''); }
@@ -444,7 +464,7 @@ export function FollowTradeSheet({ source, destination, initialSide = 'sell', on
         {notice && <p className="research-note" role="status">{notice}</p>}
       </>}
       {error && <p className="research-note" role="alert">{error}</p>}
-      {receipt?.failed && receipt.signature && <a className="text-link" href={'https://solscan.io/tx/' + receipt.signature} target="_blank" rel="noreferrer">View failed transaction</a>}
+      {receipt?.failed && receipt.signature && <a className="text-link" href={'https://solscan.io/tx/' + receipt.signature} target="_blank" rel="noreferrer">{error.startsWith('Solana has not confirmed') ? 'Check the transaction on Solscan' : 'View failed transaction'}</a>}
     </dialog>
   );
 }

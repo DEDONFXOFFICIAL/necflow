@@ -45,6 +45,7 @@ export async function POST(request: Request) {
   const context = typeof body.context === 'string' && body.context.length <= 120 ? body.context : undefined;
   // NecTrader sends the wallet's holdings (symbol, mint, USD value) so "my holdings" has a meaning.
   const holdings = Array.isArray(body.holdings) ? body.holdings.slice(0, 20).flatMap(item => {
+    if (!item || typeof item !== 'object') return [];
     const row = item as { symbol?: unknown; mint?: unknown; value?: unknown };
     if (typeof row.symbol !== 'string' || typeof row.mint !== 'string' || !/^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(row.mint)) return [];
     const symbol = row.symbol.replace(/[^\p{L}\p{N} ._$-]/gu, '').slice(0, 16);

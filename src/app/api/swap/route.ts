@@ -11,6 +11,20 @@ function failure(error: unknown) {
     : response({ error: 'The swap service is temporarily unavailable.' }, 502);
 }
 
+// The public price lookup shares the CoinGecko quota: a few lookups per visitor per minute.
+const priceWindow = 60_000;
+const pricePerWindow = 20;
+const priceSeen = new Map<string, number[]>();
+function priceAllowed(visitor: string) {
+  const now = Date.now();
+  const recent = (priceSeen.get(visitor) ?? []).filter(time => now - time < priceWindow);
+  if (recent.length >= pricePerWindow) return false;
+  recent.push(now);
+  priceSeen.set(visitor, recent);
+  if (priceSeen.size > 5_000) priceSeen.delete(priceSeen.keys().next().value!);
+  return true;
+}
+
 export async function GET(request: Request) {
   const params = new URL(request.url).searchParams;
   const owner = params.get('owner') ?? '';
@@ -19,6 +33,8 @@ export async function GET(request: Request) {
   if (wanted !== null) {
     const mints = [...new Set(wanted.split(',').filter(isMint))].slice(0, 30);
     if (!mints.length) return response({ error: 'Give one or more Solana mints.' }, 400);
+    if (!priceAllowed(request.headers.get('x-forwarded-for')?.split(',')[0]?.trim() || 'local'))
+      return response({ error: 'Too many price checks. Try again in a minute.' }, 429);
     try {
       return response({ prices: Object.fromEntries(await getTokenPrices(mints)), asOf: Date.now() });
     } catch (error) {

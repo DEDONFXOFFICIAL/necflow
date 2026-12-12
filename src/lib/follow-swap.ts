@@ -171,6 +171,8 @@ type Order = {
   /** The trader and what they paid, so a wallet-sent swap can be confirmed and priced later. */
   owner?: string;
   pay?: { mint: string; amount: string };
+  /** When the quote was made: a confirmation must come from a transaction that landed after it. */
+  at?: number;
 };
 
 type JupiterOrder = {
@@ -250,7 +252,7 @@ export async function quoteSwap(source: string, destination: string, amount: str
   const details: Order = {
     requestId, digest: messageDigest(order.transaction), expiresAt, fill: { mint: output, decimals: outputDecimals },
     ...(/^\d{1,20}$/.test(height) && { lastValidBlockHeight: height }),
-    owner, pay: { mint: input, amount },
+    owner, pay: { mint: input, amount }, at: Date.now(),
   };
   const parts = transactionParts(order.transaction);
   const payload = Buffer.from(JSON.stringify(details)).toString('base64url');
@@ -330,6 +332,7 @@ function readOrder(authorization: string) {
 
 type ParsedBalance = { owner?: string; mint?: string; uiTokenAmount?: { amount?: string; decimals?: number } };
 type ParsedTransaction = {
+  blockTime?: number | null;
   meta?: { err?: unknown; fee?: number; preBalances?: number[]; postBalances?: number[];
     preTokenBalances?: ParsedBalance[]; postTokenBalances?: ParsedBalance[] } | null;
   transaction?: { message?: { accountKeys?: ({ pubkey?: string; signer?: boolean } | string)[] } };
@@ -376,11 +379,16 @@ export async function confirmSwap(signature: string, authorization: string): Pro
   const keys = tx.transaction?.message?.accountKeys ?? [];
   const signed = keys.some(key => typeof key !== 'string' && key.pubkey === order.owner && key.signer);
   if (!signed) throw new MarketProblem(400, 'This transaction was not signed by the connected wallet.');
+  // Only a transaction that landed after this quote, within a few minutes, can confirm it.
+  if (!order.at || typeof tx.blockTime !== 'number' || tx.blockTime * 1000 < order.at - 30_000 || tx.blockTime * 1000 > order.at + 10 * 60_000)
+    throw new MarketProblem(400, 'This transaction is not the quoted swap.');
   if (status.err || tx.meta?.err) return { status: 'failed', signature, reason: failureReason(JSON.stringify(status.err ?? tx.meta?.err), undefined) };
   const amount = order.fill ? received(tx, order.owner, order.fill.mint, order.fill.decimals) : undefined;
-  const fill = amount && order.fill ? { mint: order.fill.mint, amount } : undefined;
-  const entryPrice = fill ? await entryFor(order, fill.amount) : undefined;
-  return { status: 'confirmed', signature, ...(fill && { fill }), ...(entryPrice !== undefined && { entryPrice }) };
+  // The quoted token must actually arrive in the wallet for the swap to count as done.
+  if (!amount || !order.fill) throw new MarketProblem(400, 'This transaction is not the quoted swap.');
+  const fill = { mint: order.fill.mint, amount };
+  const entryPrice = await entryFor(order, fill.amount);
+  return { status: 'confirmed', signature, fill, ...(entryPrice !== undefined && { entryPrice }) };
 }
 
 export async function executeSwap(signedTransaction: string, authorization: string) {
