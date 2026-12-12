@@ -422,6 +422,56 @@ export async function confirmSwap(signature: string, authorization: string): Pro
   return { status: 'confirmed', signature, fill, ...(entryPrice !== undefined && { entryPrice }) };
 }
 
+const base58Alphabet = '123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz';
+function base58(bytes: Uint8Array) {
+  let value = BigInt('0x' + (Buffer.from(bytes).toString('hex') || '0'));
+  let text = '';
+  const zero = BigInt(0), radix = BigInt(58);
+  while (value > zero) { text = base58Alphabet[Number(value % radix)] + text; value /= radix; }
+  for (const byte of bytes) { if (byte !== 0) break; text = '1' + text; }
+  return text;
+}
+
+/** Sends a swap the trader's wallet signed itself. Wallets such as Phantom add safety checks when they sign, so the
+ * transaction can differ from the quote; it is sent only when the trader's wallet is its one signer and fee payer,
+ * and confirmSwap later checks on Solana that the quoted amount left and the quoted token arrived. */
+export async function sendSignedSwap(signedTransaction: string, authorization: string) {
+  const order = readOrder(authorization);
+  if (!order.owner || !isMint(order.owner)) throw new MarketProblem(400, 'Request a fresh quote.');
+  if (order.expiresAt <= Date.now()) throw new MarketProblem(400, 'The quote expired. Request a new quote.');
+  if (!/^[A-Za-z0-9+/]{1,1700}={0,2}$/.test(signedTransaction)) throw new MarketProblem(400, 'Invalid swap transaction.');
+  const bytes = Buffer.from(signedTransaction, 'base64');
+  // One signature, then a v0 message: version byte, a header asking for exactly one signer, the account key count
+  // (compact, one or two bytes), then the keys, the first being the fee payer.
+  const message = 65;
+  if (bytes[0] !== 1 || bytes[message] !== 0x80 || bytes[message + 1] !== 1)
+    throw new MarketProblem(400, 'Only a swap signed by your wallet alone can be sent.');
+  if (!bytes.subarray(1, message).some(byte => byte !== 0)) throw new MarketProblem(400, 'The swap is not signed.');
+  const count = message + 4;
+  const payer = count + (bytes[count] & 0x80 ? 2 : 1);
+  if (bytes.length < payer + 32 || base58(bytes.subarray(payer, payer + 32)) !== order.owner)
+    throw new MarketProblem(400, 'This swap is not paid by the connected wallet.');
+  const response = await fetch(process.env.SOLANA_RPC_URL?.trim() || 'https://api.mainnet-beta.solana.com', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'sendTransaction',
+      params: [signedTransaction, { encoding: 'base64', preflightCommitment: 'confirmed', maxRetries: 5 }] }),
+    signal: AbortSignal.timeout(15_000),
+    cache: 'no-store',
+    redirect: 'error',
+  });
+  if (!response.ok) throw new MarketProblem(502, 'Solana could not be reached. Check your wallet history.');
+  const data = await response.json() as { error?: { message?: unknown; data?: { err?: unknown; logs?: unknown } }; result?: unknown };
+  if (data.error) {
+    // The network simulated it first and refused: nothing was sent.
+    const logs = Array.isArray(data.error.data?.logs) ? data.error.data.logs.join(' ') : '';
+    return { failed: true as const, reason: failureReason(logs + ' ' + String(data.error.message ?? ''), undefined) };
+  }
+  if (typeof data.result !== 'string' || !signaturePattern.test(data.result))
+    throw new MarketProblem(502, 'The swap status is unknown. Check your wallet history before retrying.');
+  return { signature: data.result };
+}
+
 export async function executeSwap(signedTransaction: string, authorization: string) {
   const order = readOrder(authorization);
   if (order.expiresAt <= Date.now()) throw new MarketProblem(400, 'The quote expired. Request a new quote.');

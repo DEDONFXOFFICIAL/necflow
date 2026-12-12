@@ -1,4 +1,4 @@
-import { confirmSwap, executeSwap, quoteSwap, walletHoldings } from '../../../lib/follow-swap';
+import { confirmSwap, executeSwap, quoteSwap, sendSignedSwap, walletHoldings } from '../../../lib/follow-swap';
 import { getTokenPrices, MarketProblem } from '../../../lib/coingecko';
 import { isMint, isTokenRef } from '../../../lib/market-types';
 
@@ -13,7 +13,7 @@ function failure(error: unknown) {
 
 // Each visitor gets a few requests per minute per kind, so a public page cannot drain the CoinGecko, Jupiter or RPC quota.
 // Live quotes refresh while typing and confirmations poll every two seconds, so those allow more.
-const limits = { prices: 20, holdings: 30, quote: 60, execute: 20, confirm: 90 } as const;
+const limits = { prices: 20, holdings: 30, quote: 60, execute: 20, send: 20, confirm: 90 } as const;
 const seen = new Map<string, number[]>();
 function allowed(request: Request, kind: keyof typeof limits) {
   const visitor = request.headers.get('x-forwarded-for')?.split(',')[0]?.trim() || 'local';
@@ -65,7 +65,7 @@ export async function POST(request: Request) {
   }
   if (!input || typeof input !== 'object') return response({ error: 'Invalid swap request.' }, 400);
   const data = input as Record<string, unknown>;
-  if ((data.action === 'quote' || data.action === 'execute' || data.action === 'confirm') && !allowed(request, data.action)) return busy();
+  if ((data.action === 'quote' || data.action === 'execute' || data.action === 'send' || data.action === 'confirm') && !allowed(request, data.action)) return busy();
   try {
     if (
       data.action === 'quote' &&
@@ -77,6 +77,14 @@ export async function POST(request: Request) {
     if (data.action === 'execute' && typeof data.transaction === 'string' && typeof data.order === 'string') {
       try {
         return response(await executeSwap(data.transaction, data.order));
+      } catch (error) {
+        if (error instanceof MarketProblem && error.status < 500 && error.status !== 429) return failure(error);
+        return response({ error: 'The swap status could not be confirmed. Check your wallet history before retrying.' }, 502);
+      }
+    }
+    if (data.action === 'send' && typeof data.transaction === 'string' && typeof data.order === 'string') {
+      try {
+        return response(await sendSignedSwap(data.transaction, data.order));
       } catch (error) {
         if (error instanceof MarketProblem && error.status < 500 && error.status !== 429) return failure(error);
         return response({ error: 'The swap status could not be confirmed. Check your wallet history before retrying.' }, 502);
