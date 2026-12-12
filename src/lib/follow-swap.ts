@@ -358,7 +358,11 @@ function received(tx: ParsedTransaction, owner: string, mint: string, decimals: 
 /** The USD price paid per token received: what was paid, at CoinGecko's price, over what arrived. */
 async function entryFor(order: Order, amount: string) {
   if (!order.pay || !decimalAmount.test(order.pay.amount) || !(Number(amount) > 0)) return undefined;
-  const prices = await getTokenPrices([order.pay.mint]).catch(() => new Map<string, number>());
+  // The price is a bonus: a slow lookup must not hold up a confirmed fill.
+  const prices = await Promise.race([
+    getTokenPrices([order.pay.mint]).catch(() => new Map<string, number>()),
+    new Promise<Map<string, number>>(resolve => setTimeout(() => resolve(new Map()), 2_500)),
+  ]);
   const paid = prices.get(order.pay.mint);
   const price = paid ? Number(order.pay.amount) * paid / Number(amount) : NaN;
   return Number.isFinite(price) && price > 0 ? price : undefined;
@@ -380,7 +384,8 @@ export async function confirmSwap(signature: string, authorization: string): Pro
   const signed = keys.some(key => typeof key !== 'string' && key.pubkey === order.owner && key.signer);
   if (!signed) throw new MarketProblem(400, 'This transaction was not signed by the connected wallet.');
   // Only a transaction that landed after this quote, within a few minutes, can confirm it.
-  if (!order.at || typeof tx.blockTime !== 'number' || tx.blockTime * 1000 < order.at - 30_000 || tx.blockTime * 1000 > order.at + 10 * 60_000)
+  // Block times are estimates to the second or so; the signed blockhash itself expires about two minutes after the quote.
+  if (!order.at || typeof tx.blockTime !== 'number' || tx.blockTime * 1000 < order.at - 30_000 || tx.blockTime * 1000 > order.expiresAt + 3 * 60_000)
     throw new MarketProblem(400, 'This transaction is not the quoted swap.');
   if (status.err || tx.meta?.err) return { status: 'failed', signature, reason: failureReason(JSON.stringify(status.err ?? tx.meta?.err), undefined) };
   const amount = order.fill ? received(tx, order.owner, order.fill.mint, order.fill.decimals) : undefined;

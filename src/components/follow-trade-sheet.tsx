@@ -71,20 +71,26 @@ async function confirmOnChain(signature: string, order: string): Promise<Receipt
   const deadline = Date.now() + 90_000;
   let first = true;
   while (Date.now() < deadline) {
-    await pause(first ? 1_500 : 2_000);
+    await pause(Math.min(first ? 1_500 : 2_000, Math.max(0, deadline - Date.now())));
     first = false;
+    const left = deadline - Date.now();
+    if (left <= 0) break;
     let result: Confirmation;
     try {
-      result = await swapRequest<Confirmation>({ action: 'confirm', signature, order }, AbortSignal.timeout(10_000));
+      result = await swapRequest<Confirmation>({ action: 'confirm', signature, order }, AbortSignal.timeout(Math.min(10_000, left)));
     } catch (error) {
-      // A refusal (not the quoted swap, bad order) will not change; a network hiccup might.
-      if (error instanceof Error && /not the quoted swap|authorization|signed by/i.test(error.message)) throw error;
+      // A refusal will not change; network trouble, a busy server or rate limits might.
+      if (error instanceof SwapError && error.status < 500 && error.status !== 429) throw error;
       continue;
     }
     if (result.status === 'confirmed') return { signature, fill: result.fill };
     if (result.status === 'failed') return { signature, failed: true, reason: result.reason };
   }
   throw new Unconfirmed(signature);
+}
+
+class SwapError extends Error {
+  constructor(message: string, readonly status: number) { super(message); }
 }
 
 async function swapRequest<T>(body: object, signal?: AbortSignal): Promise<T> {
@@ -94,8 +100,8 @@ async function swapRequest<T>(body: object, signal?: AbortSignal): Promise<T> {
     body: JSON.stringify(body),
     signal,
   });
-  const data = await response.json();
-  if (!response.ok) throw new Error(typeof data.error === 'string' ? data.error : 'The swap service is unavailable.');
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) throw new SwapError(typeof data.error === 'string' ? data.error : 'The swap service is unavailable.', response.status);
   return data;
 }
 
@@ -270,7 +276,10 @@ export function FollowTradeSheet({ source, destination, initialSide = 'sell', on
         setBusy('submit');
         result = await confirmOnChain(toBase58(sent.signature), quote.order);
       } else {
-        if (!signer) return;
+        if (!signer || !v0(signer.supportedTransactionVersions)) {
+          setError('Your wallet cannot sign this kind of Solana swap. Try another wallet.');
+          return;
+        }
         const [signed] = await signer.signTransaction({ account: session.account, chain: solanaMainnet, transaction });
         if (!signed || !dialog.current?.open || live.current?.account.address !== session.account.address) return;
         const encoded = btoa(String.fromCharCode(...signed.signedTransaction));
