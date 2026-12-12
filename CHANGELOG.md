@@ -2,6 +2,18 @@
 
 This log covers NecFlow work from December 1, 2026, the Long Tail hackathon start date. Entries use the Africa/Lagos calendar. Feature work and subsequent reversions are both recorded.
 
+## 2026-12-12
+
+- The landing page continues below the hero: live stats, what each read shows, how it works in three steps, who it is for, an FAQ, and a closing search.
+- Light mode is the default. The dark theme stays one tap away and is remembered.
+- The token workspace opens on a different featured Solana token on each visit instead of always BONK.
+- Layouts hold together at every width, including the token header and the Nec AI dock on laptops.
+- Nec AI answers like a person: greetings get a short natural reply, and answers lead with the point.
+- necflow.xyz serves NecTrader's app verification file the way wallets require, so Phantom shows NecTrader as verified instead of warning that it may be impersonating another app.
+- Swaps that a wallet signed alone can be sent through NecFlow. Phantom adds safety checks when it signs, so Jupiter refuses those swaps; NecFlow sends them and then checks on Solana that exactly the quoted tokens moved.
+- Every "Get NecTrader" link on the site points to the current release.
+- NecTrader 1.0.16 to 1.0.18: Phantom opens once per swap and its approval works, swaps with Phantom and Solflare go through and confirm, swap errors stay on screen, a follow with no balances loaded says so, and the swap sheet has 10%, 20%, 50%, 75% and 100% amount buttons.
+
 ## 2026-12-11
 
 - Swaps on NecFlow and NecTrader can carry a NecFlow fee through Jupiter's referral program once a referral account is set on the server. The fee is listed in the swap details, and if Jupiter refuses the fee setting the swap goes through without it.

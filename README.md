@@ -85,7 +85,7 @@ npm run build && npm run start   # production build
 
 Without a key the app builds and starts, but every data view shows "Market data is temporarily unavailable." All other variables in `.env.example` are optional. Keep the keys server-side. Use `npm run typecheck` to check types.
 
-Nec AI's page and launcher live in [`src/agent`](src/agent); its tools, prompt and model loop live in [`src/lib/nec-ai`](src/lib/nec-ai), served by `/api/agent`. It stays off until `OPENAI_API_KEY` or `ANTHROPIC_API_KEY` is set on the server.
+Nec AI's page and launcher live in [`src/agent`](src/agent); its tools, prompt and model loop live in [`src/lib/nec-ai`](src/lib/nec-ai), served by `/api/agent`. It stays off until a model key is set on the server: `GROQ_API_KEY` and/or `OPENROUTER_API_KEY` run it on free models (Groq first, OpenRouter when Groq is busy), or `OPENAI_API_KEY` / `ANTHROPIC_API_KEY`.
 
 ## Hackathon
 
