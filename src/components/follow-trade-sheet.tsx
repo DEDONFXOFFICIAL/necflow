@@ -79,8 +79,9 @@ async function confirmOnChain(signature: string, order: string): Promise<Receipt
     try {
       result = await swapRequest<Confirmation>({ action: 'confirm', signature, order }, AbortSignal.timeout(Math.min(10_000, left)));
     } catch (error) {
-      // A refusal will not change; network trouble, a busy server or rate limits might.
-      if (error instanceof SwapError && error.status < 500 && error.status !== 429) throw error;
+      // A refusal will not change; network trouble, a busy server or rate limits might. Either way the transaction
+      // may have landed, so the trader keeps its Solscan link.
+      if (error instanceof SwapError && error.status < 500 && error.status !== 429) throw new Unconfirmed(signature);
       continue;
     }
     if (result.status === 'confirmed') return { signature, fill: result.fill };
