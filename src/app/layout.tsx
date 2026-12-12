@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import type { ReactNode } from 'react';
+import { SwapToast } from '../components/swap-toast';
 import { getThemeRestoreScript } from '../lib/local-data';
 import '@fontsource-variable/inter';
 import '@fontsource-variable/space-grotesk';
@@ -10,9 +11,10 @@ import '../agent/agent.css';
 import './platform.css';
 
 export const metadata: Metadata = {
+  metadataBase: new URL('https://www.necflow.xyz'),
   title: 'NecFlow · Community Migration Intelligence',
   description:
-    'When a token dies, where does its community go next? Follow sellers to the next Solana token they buy.',
+    'When a token dies, where does its community go next? Follow the community to the next Solana token it buys.',
   icons: { icon: '/necflow-icon.png' },
 };
 
@@ -24,7 +26,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
       <head>
         <script dangerouslySetInnerHTML={{ __html: restoreTheme }} />
       </head>
-      <body>{children}</body>
+      <body>{children}<SwapToast /></body>
     </html>
   );
 }

@@ -2120,3 +2120,33 @@ output.swap-amount.loading {
 .watch-here[aria-pressed='true'] svg {
   color: var(--positive);
 }
+
+.swap-toast {
+  position: fixed;
+  z-index: 60;
+  left: 50%;
+  bottom: calc(20px + env(safe-area-inset-bottom));
+  transform: translateX(-50%);
+  width: min(440px, calc(100vw - 24px));
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 10px 12px 14px;
+  border-radius: 14px;
+  color: var(--positive);
+}
+
+.swap-toast span {
+  flex: 1;
+  display: grid;
+  gap: 2px;
+}
+
+.swap-toast strong {
+  color: var(--text, inherit);
+  font-size: 14px;
+}
+
+@media (max-width: 760px) {
+  .swap-toast { bottom: calc(86px + env(safe-area-inset-bottom)); }
+}

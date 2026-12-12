@@ -1,4 +1,4 @@
-import { executeSwap, quoteSwap, walletHoldings } from '../../../lib/follow-swap';
+import { confirmSwap, executeSwap, quoteSwap, walletHoldings } from '../../../lib/follow-swap';
 import { MarketProblem } from '../../../lib/coingecko';
 import { isTokenRef } from '../../../lib/market-types';
 
@@ -50,6 +50,8 @@ export async function POST(request: Request) {
         return response({ error: 'The swap status could not be confirmed. Check your wallet history before retrying.' }, 502);
       }
     }
+    if (data.action === 'confirm' && typeof data.signature === 'string' && typeof data.order === 'string')
+      return response(await confirmSwap(data.signature, data.order));
     return response({ error: 'Invalid swap request.' }, 400);
   } catch (error) {
     return failure(error);

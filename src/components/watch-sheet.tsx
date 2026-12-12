@@ -23,7 +23,7 @@ export function WatchSheet({ source, destination, saved, onWatchHere, onClose }:
     const to = destination.address ?? destination.id;
     if (isMint(from)) params.set('from', from);
     if (isMint(to)) params.set('to', to);
-    return (typeof window === 'undefined' ? 'https://necflow.vercel.app' : window.location.origin) + '/follow?' + params;
+    return (typeof window === 'undefined' ? 'https://www.necflow.xyz' : window.location.origin) + '/follow?' + params;
   })();
 
   useEffect(() => {

@@ -11,7 +11,7 @@ export type AgentEvent =
 
 const maxRounds = 6;
 
-function systemPrompt(context?: string) {
+function systemPrompt(context?: string, holdings?: string) {
   return `You are Nec AI, the analyst inside NecFlow, a Solana community-migration platform built on CoinGecko data.
 
 What you do: turn NecFlow's migration evidence into short, useful judgments that no single NecFlow page gives in one place: Migration Briefs, comparisons between tokens, and where big communities are moving. You understand any phrasing, slang or typo, and you answer like a sharp human analyst, not a template.
@@ -24,7 +24,12 @@ Rules:
 - Keep answers tight: a few short paragraphs or bullets. No filler, no repeating the question, no generic crypto advice.
 - When a brief tool says the token is still being read, tell the user to ask again in about a minute.
 - You do not give financial advice or tell anyone to buy or sell. You report what the observed evidence shows.
-- Use plain markdown only: short paragraphs, "- " bullets, **bold**. No tables, no headings above level 3.${context ? `\n\nThe user is currently looking at ${context} in NecFlow. "This token" or "it" means that token unless they say otherwise.` : ''}`;
+- Use plain markdown only: short paragraphs, "- " bullets, **bold**. No tables, no headings above level 3.${context ? `\n\nThe user is currently looking at ${context} in NecFlow. "This token" or "it" means that token unless they say otherwise.` : ''}${holdings ? `
+
+The user is asking from the NecTrader app. Their wallet holds, most valuable first: ${holdings}.
+- "My holdings", "my bag" or "my tokens" means these. To judge them, run migration_brief on the ones they ask about (at most four per answer, most valuable first).
+- Call a holding followable when people are moving in (buyers arriving, Accumulating or Rotating in), fading when sellers are leaving, and dead when it is in the graveyard or nobody is trading it. Say which tool result shows that.
+- A pasted Solana contract address is a token: look it up, then say whether people are moving in or out or it is dead, where its buyers came from and where its sellers went.` : ''}`;
 }
 
 const providerName = () => process.env.NEC_AI_PROVIDER === 'openai' || (!process.env.ANTHROPIC_API_KEY && process.env.OPENAI_API_KEY)
@@ -33,7 +38,7 @@ const providerName = () => process.env.NEC_AI_PROVIDER === 'openai' || (!process
 export const agentReady = () => providerName() !== null;
 
 /** Runs one Nec AI turn, reporting progress, cards and the final answer through `emit`. */
-export async function runAgent(history: ChatTurn[], context: string | undefined, emit: (event: AgentEvent) => void) {
+export async function runAgent(history: ChatTurn[], context: string | undefined, emit: (event: AgentEvent) => void, holdings?: string) {
   const provider = providerName();
   if (!provider) {
     emit({ type: 'error', text: 'Nec AI is not switched on yet: the site needs an AI model key.' });
@@ -45,13 +50,14 @@ export async function runAgent(history: ChatTurn[], context: string | undefined,
     if (output.card) emit({ type: 'card', card: output.card });
     return JSON.stringify(output.result);
   };
-  if (provider === 'anthropic') await runClaude(history, context, useTool, emit);
-  else await runOpenAI(history, context, useTool, emit);
+  const system = systemPrompt(context, holdings);
+  if (provider === 'anthropic') await runClaude(history, system, useTool, emit);
+  else await runOpenAI(history, system, useTool, emit);
 }
 
 type UseTool = (name: string, input: Record<string, unknown>) => Promise<string>;
 
-async function runClaude(history: ChatTurn[], context: string | undefined, useTool: UseTool, emit: (event: AgentEvent) => void) {
+async function runClaude(history: ChatTurn[], system: string, useTool: UseTool, emit: (event: AgentEvent) => void) {
   const client = new Anthropic();
   // Haiku keeps a public page affordable; NEC_AI_MODEL can pick a larger Claude model.
   const model = process.env.NEC_AI_MODEL || 'claude-haiku-5-5';
@@ -67,7 +73,7 @@ async function runClaude(history: ChatTurn[], context: string | undefined, useTo
     const response = await client.beta.messages.create({
       model,
       max_tokens: 16000,
-      system: systemPrompt(context),
+      system,
       tools,
       messages,
       output_config: { effort: 'medium' },
@@ -98,9 +104,9 @@ type OpenAIMessage =
   | { role: 'assistant'; content: string | null; tool_calls?: { id: string; type: 'function'; function: { name: string; arguments: string } }[] }
   | { role: 'tool'; tool_call_id: string; content: string };
 
-async function runOpenAI(history: ChatTurn[], context: string | undefined, useTool: UseTool, emit: (event: AgentEvent) => void) {
+async function runOpenAI(history: ChatTurn[], system: string, useTool: UseTool, emit: (event: AgentEvent) => void) {
   const model = process.env.NEC_AI_MODEL || 'gpt-5-mini';
-  const messages: OpenAIMessage[] = [{ role: 'system', content: systemPrompt(context) }, ...history.map(turn => ({ role: turn.role, content: turn.text }))];
+  const messages: OpenAIMessage[] = [{ role: 'system', content: system }, ...history.map(turn => ({ role: turn.role, content: turn.text }))];
   const tools = toolSpecs.map(spec => ({ type: 'function', function: { name: spec.name, description: spec.description, parameters: spec.parameters } }));
   for (let round = 0; round < maxRounds; round++) {
     const response = await fetch('https://api.openai.com/v1/chat/completions', {

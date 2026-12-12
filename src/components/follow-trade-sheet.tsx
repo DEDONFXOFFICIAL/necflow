@@ -6,6 +6,7 @@ import QRCode from 'qrcode';
 import { useEffect, useId, useRef, useState } from 'react';
 import { isMint } from '../lib/market-types';
 import { decimalAmount, fromAtomic, shareAmount, solanaMainnet, solMint, type SwapQuote, type WalletHolding } from '../lib/swap-types';
+import { announceSwap } from './swap-toast';
 import { TokenSearch } from './token-search';
 import { nativeSol, TokenIcon, type Token } from './tokens';
 import { useSolanaWallets, WalletChooser, walletFeatures as features } from './wallet-connect';
@@ -13,7 +14,9 @@ import { connectWallet, useWalletSession, type Session } from './wallet-session'
 
 type FollowToken = Token & { address?: string | null };
 type Holdings = { rows: WalletHolding[]; partial: boolean };
-type Receipt = { signature?: string; failed?: boolean; reason?: string; sent?: boolean };
+type Receipt = { signature?: string; failed?: boolean; reason?: string; fill?: { mint: string; amount: string } };
+type Confirmation = { status: 'pending' } | { status: 'confirmed'; signature: string; fill?: { mint: string; amount: string } }
+  | { status: 'failed'; signature: string; reason?: string };
 export type TradeSide = 'buy' | 'sell';
 type PairSide = 'base' | 'counter';
 // Not connected: choose to connect a wallet here or scan into NecTrader. The swap only shows once a wallet is connected.
@@ -56,6 +59,19 @@ const exceeds = (amount: string, balance: string) => {
 };
 const shown = new Intl.NumberFormat('en-US', { maximumSignificantDigits: 6 });
 const readable = (value: string) => Number.isFinite(Number(value)) ? shown.format(Number(value)) : value;
+
+const pause = (ms: number) => new Promise(resolve => setTimeout(resolve, ms));
+
+/** Waits for Solana to confirm a wallet-sent swap: about 90 seconds before saying the status is unknown. */
+async function confirmOnChain(signature: string, order: string): Promise<Receipt> {
+  for (let attempt = 0; attempt < 45; attempt++) {
+    await pause(attempt ? 2_000 : 1_500);
+    const result = await swapRequest<Confirmation>({ action: 'confirm', signature, order }).catch(() => ({ status: 'pending' } as const));
+    if (result.status === 'confirmed') return { signature, fill: result.fill };
+    if (result.status === 'failed') return { signature, failed: true, reason: result.reason };
+  }
+  throw new Error('Solana has not confirmed the swap yet. Check your wallet history before trying again.');
+}
 
 async function swapRequest<T>(body: object, signal?: AbortSignal): Promise<T> {
   const response = await fetch('/api/swap', {
@@ -113,7 +129,7 @@ export function FollowTradeSheet({ source, destination, initialSide = 'sell', on
     const params = new URLSearchParams();
     if (payToken.kind === 'tokens' && isMint(input)) params.set('from', input);
     if (isMint(output)) params.set('to', output);
-    return (typeof window === 'undefined' ? 'https://necflow.vercel.app' : window.location.origin) + '/follow?' + params;
+    return (typeof window === 'undefined' ? 'https://www.necflow.xyz' : window.location.origin) + '/follow?' + params;
   })();
 
   useEffect(() => {
@@ -221,24 +237,37 @@ export function FollowTradeSheet({ source, destination, initialSide = 'sell', on
     setBusy('sign');
     setError('');
     let submitted = false;
+    const paid = { amount: effective, symbol: payToken.symbol };
+    const getting = receiveToken;
     try {
       const transaction = Uint8Array.from(atob(quote.transaction), (char) => char.charCodeAt(0));
-      if (!signer && sender) {
-        // Some mobile wallets only sign and send; the wallet submits the swap itself.
+      let result: Receipt;
+      // Wallets such as Phantom and Solflare add their own safety instructions when they sign, so a swap only the trader
+      // signs is signed and sent by the wallet itself; NecFlow then waits for Solana to confirm it.
+      if (sender && (quote.selfSend || !signer)) {
         const [sent] = await sender.signAndSendTransaction({ account: session.account, chain: solanaMainnet, transaction });
-        if (sent) setReceipt({ signature: toBase58(sent.signature), sent: true });
+        if (!sent) return;
         submitted = true;
-        return;
+        setBusy('submit');
+        result = await confirmOnChain(toBase58(sent.signature), quote.order);
+      } else {
+        if (!signer) return;
+        const [signed] = await signer.signTransaction({ account: session.account, chain: solanaMainnet, transaction });
+        if (!signed || !dialog.current?.open || live.current?.account.address !== session.account.address) return;
+        const encoded = btoa(String.fromCharCode(...signed.signedTransaction));
+        submitted = true;
+        setBusy('submit');
+        result = await swapRequest<Receipt>({ action: 'execute', order: quote.order, transaction: encoded });
       }
-      if (!signer) return;
-      const [signed] = await signer.signTransaction({ account: session.account, chain: solanaMainnet, transaction });
-      if (!signed || !dialog.current?.open || live.current?.account.address !== session.account.address) return;
-      const encoded = btoa(String.fromCharCode(...signed.signedTransaction));
-      submitted = true;
-      setBusy('submit');
-      const result = await swapRequest<Receipt>({ action: 'execute', order: quote.order, transaction: encoded });
       setReceipt(result);
-      if (result.failed) setError(result.reason ? 'The swap failed: ' + result.reason : 'Jupiter reported the swap failed. Nothing left your wallet except the network fee, if any.');
+      if (result.failed) {
+        setError(result.reason ? 'The swap failed: ' + result.reason : 'The swap failed on Solana. Nothing left your wallet except the network fee, if any.');
+      } else if (result.signature) {
+        // Confirmed on chain: say exactly what happened, then return to the page the swap started from.
+        const got = result.fill ? `${readable(result.fill.amount)} ${getting.symbol}` : getting.symbol;
+        announceSwap({ text: `Swapped ${readable(paid.amount)} ${paid.symbol} for ${got}.`, signature: result.signature });
+        dialog.current?.close();
+      }
     } catch (failure) {
       setError(failure instanceof Error ? failure.message : 'The swap did not complete.');
     } finally {
@@ -401,7 +430,7 @@ export function FollowTradeSheet({ source, destination, initialSide = 'sell', on
 
         {success ? <div className="swap-done" role="status">
           <CircleCheck size={20} aria-hidden="true" />
-          <span><strong>{receipt.sent ? 'Swap sent' : 'Swap confirmed'}</strong>
+          <span><strong>Swap confirmed</strong>
             <a className="text-link" href={'https://solscan.io/tx/' + receipt.signature} target="_blank" rel="noreferrer">View on Solscan</a></span>
         </div> : null}
         <button className="follow-primary swap-submit" type="button" disabled={!ready && !current?.error}

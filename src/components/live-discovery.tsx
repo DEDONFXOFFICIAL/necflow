@@ -489,7 +489,7 @@ function GrowingCommunities() {
         </span>
         <div>
           <h2>Communities steadily growing</h2>
-          <p>Young tokens the sellers of today&apos;s biggest Solana meme tokens moved into</p>
+          <p>Young tokens the communities of today&apos;s biggest Solana meme tokens moved into</p>
         </div>
         {!state.loading && <EvidenceTag status={data?.rows.length ? 'Observed' : 'Unavailable'} />}
       </div>
@@ -501,7 +501,7 @@ function GrowingCommunities() {
             const traders = (row.buyers ?? 0) + (row.sellers24 ?? 0);
             return (
               <li key={row.token.id}>
-                <WorkspaceLink className="growing-row" prefetch={false} view="community-intelligence" token={row.token.id}>
+                <WorkspaceLink className="growing-row" prefetch={false} view="migration-timeline" token={row.token.id}>
                   <span className="trending-rank">{index + 1}</span>
                   <TokenIcon token={row.token} />
                   <span className="trending-name">

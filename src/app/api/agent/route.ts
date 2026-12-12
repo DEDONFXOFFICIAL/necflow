@@ -26,7 +26,7 @@ export async function POST(request: Request) {
   const visitor = request.headers.get('x-forwarded-for')?.split(',')[0]?.trim() || 'local';
   if (!allowed(visitor)) return json({ error: 'You have asked a lot in a short time. Try again in a few minutes.' }, 429);
 
-  let body: { messages?: unknown; context?: unknown };
+  let body: { messages?: unknown; context?: unknown; holdings?: unknown };
   try {
     const text = await request.text();
     if (text.length > 40_000) return json({ error: 'That conversation is too long. Start a new chat.' }, 413);
@@ -43,13 +43,21 @@ export async function POST(request: Request) {
   while (history.length && history[0].role !== 'user') history.shift();
   if (!history.length || history.at(-1)!.role !== 'user') return json({ error: 'Ask a question first.' }, 400);
   const context = typeof body.context === 'string' && body.context.length <= 120 ? body.context : undefined;
+  // NecTrader sends the wallet's holdings (symbol, mint, USD value) so "my holdings" has a meaning.
+  const holdings = Array.isArray(body.holdings) ? body.holdings.slice(0, 20).flatMap(item => {
+    const row = item as { symbol?: unknown; mint?: unknown; value?: unknown };
+    if (typeof row.symbol !== 'string' || typeof row.mint !== 'string' || !/^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(row.mint)) return [];
+    const symbol = row.symbol.replace(/[^\p{L}\p{N} ._$-]/gu, '').slice(0, 16);
+    const value = typeof row.value === 'number' && Number.isFinite(row.value) && row.value >= 0 ? ` ~$${row.value.toFixed(2)}` : '';
+    return [`${symbol} (${row.mint})${value}`];
+  }).join('; ') : '';
 
   const encoder = new TextEncoder();
   const stream = new ReadableStream({
     async start(controller) {
       const emit = (event: AgentEvent) => controller.enqueue(encoder.encode(JSON.stringify(event) + '\n'));
       try {
-        await runAgent(history, context, emit);
+        await runAgent(history, context, emit, holdings || undefined);
       } catch {
         emit({ type: 'error', text: 'Nec AI hit a problem answering that. Try again.' });
       } finally {

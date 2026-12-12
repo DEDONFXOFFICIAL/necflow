@@ -2,7 +2,7 @@ export const solMint = 'So11111111111111111111111111111111111111112';
 export const solanaMainnet = 'solana:mainnet';
 export const decimalAmount = /^(?:\d{1,20}(?:\.\d{0,255})?|\.\d{1,255})$/;
 
-export type WalletHolding = { mint: string; balance: string; symbol: string; logo?: string };
+export type WalletHolding = { mint: string; balance: string; symbol: string; logo?: string; price?: number; value?: number };
 
 export type SwapQuote = {
   minimum: string;
@@ -15,7 +15,14 @@ export type SwapQuote = {
   transaction?: string;
   order?: string;
   expiresAt?: number;
+  /** True when only the trader signs: the wallet may sign and send it itself, then NecFlow confirms it on chain. */
+  selfSend?: boolean;
 };
+
+export type SwapConfirmation =
+  | { status: 'pending' }
+  | { status: 'confirmed'; signature: string; fill?: { mint: string; amount: string }; entryPrice?: number }
+  | { status: 'failed'; signature: string; reason?: string };
 
 export function fromAtomic(amount: bigint, decimals: number) {
   const digits = amount.toString().padStart(decimals + 1, '0');

@@ -346,6 +346,25 @@ const onchainQuote = unstable_cache(async (address: string) => {
   };
 }, ['solana-onchain-price-change'], { revalidate: 90 });
 
+const priceBatch = unstable_cache(async (addresses: string) => {
+  const { data } = await upstream<{ data: { attributes: { token_prices?: Record<string, string | null> } } }>(
+    `/onchain/simple/networks/solana/token_price/${addresses}?include_inactive_source=true`);
+  const prices: Record<string, number> = {};
+  for (const [address, value] of Object.entries(data.attributes.token_prices ?? {})) {
+    const price = numeric(value);
+    if (price !== null && price > 0) prices[address] = price;
+  }
+  return prices;
+}, ['solana-onchain-price-batch'], { revalidate: 60 });
+
+/** USD prices for up to 90 Solana mints, from CoinGecko's on-chain price endpoint (30 per request). */
+export async function getTokenPrices(mints: readonly string[]) {
+  const unique = [...new Set(mints)].sort().slice(0, 90);
+  const pages = await Promise.all(Array.from({ length: Math.ceil(unique.length / 30) }, (_, page) =>
+    priceBatch(unique.slice(page * 30, page * 30 + 30).join(',')).catch(() => ({} as Record<string, number>))));
+  return new Map(pages.flatMap(page => Object.entries(page)));
+}
+
 function poolTokenSide(pool: Pool, address: string) {
   const id = 'solana_' + address;
   if (pool.relationships?.base_token?.data?.id === id) return 'base';
