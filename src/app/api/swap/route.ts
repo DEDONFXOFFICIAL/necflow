@@ -1,6 +1,6 @@
 import { confirmSwap, executeSwap, quoteSwap, walletHoldings } from '../../../lib/follow-swap';
-import { MarketProblem } from '../../../lib/coingecko';
-import { isTokenRef } from '../../../lib/market-types';
+import { getTokenPrices, MarketProblem } from '../../../lib/coingecko';
+import { isMint, isTokenRef } from '../../../lib/market-types';
 
 const response = (data: unknown, status = 200) =>
   Response.json(data, { status, headers: { 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' } });
@@ -12,7 +12,19 @@ function failure(error: unknown) {
 }
 
 export async function GET(request: Request) {
-  const owner = new URL(request.url).searchParams.get('owner') ?? '';
+  const params = new URL(request.url).searchParams;
+  const owner = params.get('owner') ?? '';
+  // Current USD prices for exit-plan checks: up to 30 mints at a time.
+  const wanted = params.get('prices');
+  if (wanted !== null) {
+    const mints = [...new Set(wanted.split(',').filter(isMint))].slice(0, 30);
+    if (!mints.length) return response({ error: 'Give one or more Solana mints.' }, 400);
+    try {
+      return response({ prices: Object.fromEntries(await getTokenPrices(mints)), asOf: Date.now() });
+    } catch (error) {
+      return failure(error);
+    }
+  }
   try {
     return response(await walletHoldings(owner));
   } catch (error) {
