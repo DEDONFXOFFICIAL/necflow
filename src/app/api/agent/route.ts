@@ -34,8 +34,10 @@ export async function POST(request: Request) {
   } catch {
     return json({ error: 'Invalid request.' }, 400);
   }
+  if (!body || typeof body !== 'object') return json({ error: 'Invalid request.' }, 400);
   const turns = Array.isArray(body.messages) ? body.messages : [];
   const history: ChatTurn[] = turns.slice(-16).flatMap(turn => {
+    if (!turn || typeof turn !== 'object') return [];
     const row = turn as { role?: unknown; text?: unknown };
     return (row.role === 'user' || row.role === 'assistant') && typeof row.text === 'string' && row.text.trim()
       ? [{ role: row.role, text: row.text.slice(0, 4_000) }] : [];

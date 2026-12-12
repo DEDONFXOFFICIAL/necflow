@@ -338,21 +338,40 @@ type ParsedTransaction = {
   transaction?: { message?: { accountKeys?: ({ pubkey?: string; signer?: boolean } | string)[] } };
 };
 
-/** What the owner gained of one mint in a confirmed transaction, in whole tokens. */
-function received(tx: ParsedTransaction, owner: string, mint: string, decimals: number) {
+/** How much of one mint the owner gained (positive) or gave up (negative) in a transaction, in base units, network fee aside. */
+function delta(tx: ParsedTransaction, owner: string, mint: string) {
   const meta = tx.meta;
   if (!meta) return undefined;
-  const sum = (rows: ParsedBalance[] = []) => rows.filter(row => row.owner === owner && row.mint === mint)
+  const rows = (list: ParsedBalance[] = []) => list.filter(row => row.owner === owner && row.mint === mint);
+  const sum = (list: ParsedBalance[]) => list
     .reduce((total, row) => total + BigInt(rawAmount.test(row.uiTokenAmount?.amount ?? '') ? row.uiTokenAmount!.amount! : '0'), BigInt(0));
-  let gained = sum(meta.postTokenBalances) - sum(meta.preTokenBalances);
+  const pre = rows(meta.preTokenBalances), post = rows(meta.postTokenBalances);
+  let change = sum(post) - sum(pre);
+  let decimals = [...pre, ...post].find(row => typeof row.uiTokenAmount?.decimals === 'number')?.uiTokenAmount?.decimals;
   if (mint === solMint) {
+    decimals = 9;
     const keys = tx.transaction?.message?.accountKeys ?? [];
     const index = keys.findIndex(key => (typeof key === 'string' ? key : key.pubkey) === owner);
     const before = meta.preBalances?.[index], after = meta.postBalances?.[index];
     if (index >= 0 && typeof before === 'number' && typeof after === 'number')
-      gained += BigInt(after - before + (index === 0 ? meta.fee ?? 0 : 0));
+      change += BigInt(after - before + (index === 0 ? meta.fee ?? 0 : 0));
   }
+  return { change, decimals };
+}
+
+/** What the owner gained of one mint in a confirmed transaction, in whole tokens. */
+function received(tx: ParsedTransaction, owner: string, mint: string, decimals: number) {
+  const gained = delta(tx, owner, mint)?.change ?? BigInt(0);
   return gained > BigInt(0) ? fromAtomic(gained, decimals) : undefined;
+}
+
+/** Whether the owner gave up at least 99% of the quoted amount of the paid mint (fees and rent can only add to it). */
+function paidAsQuoted(tx: ParsedTransaction, owner: string, pay: { mint: string; amount: string }) {
+  const moved = delta(tx, owner, pay.mint);
+  if (!moved || moved.decimals === undefined || !decimalAmount.test(pay.amount)) return false;
+  const [whole, fraction = ''] = pay.amount.split('.');
+  const quoted = BigInt((whole || '0') + fraction.padEnd(moved.decimals, '0').slice(0, moved.decimals));
+  return -moved.change * BigInt(100) >= quoted * BigInt(99);
 }
 
 /** The USD price paid per token received: what was paid, at CoinGecko's price, over what arrived. */
@@ -373,6 +392,8 @@ export async function confirmSwap(signature: string, authorization: string): Pro
   if (!signaturePattern.test(signature)) throw new MarketProblem(400, 'Invalid transaction signature.');
   const order = readOrder(authorization);
   if (!order.owner || !isMint(order.owner)) throw new MarketProblem(400, 'Request a fresh quote.');
+  // NecTrader re-checks swaps it sent within the last day; older authorizations get no lookups.
+  if (Date.now() > order.expiresAt + 24 * 60 * 60_000) throw new MarketProblem(400, 'This quote is too old to confirm.');
   const statuses = await rpcCall<{ value: ({ err: unknown; confirmationStatus?: string } | null)[] }>(
     'getSignatureStatuses', [[signature], { searchTransactionHistory: true }]);
   const status = statuses?.value?.[0];
@@ -389,8 +410,9 @@ export async function confirmSwap(signature: string, authorization: string): Pro
     throw new MarketProblem(400, 'This transaction is not the quoted swap.');
   if (status.err || tx.meta?.err) return { status: 'failed', signature, reason: failureReason(JSON.stringify(status.err ?? tx.meta?.err), undefined) };
   const amount = order.fill ? received(tx, order.owner, order.fill.mint, order.fill.decimals) : undefined;
-  // The quoted token must actually arrive in the wallet for the swap to count as done.
-  if (!amount || !order.fill) throw new MarketProblem(400, 'This transaction is not the quoted swap.');
+  // The quoted amount must leave the wallet and the quoted token must arrive for the swap to count as done.
+  if (!amount || !order.fill || (order.pay && !paidAsQuoted(tx, order.owner, order.pay)))
+    throw new MarketProblem(400, 'This transaction is not the quoted swap.');
   const fill = { mint: order.fill.mint, amount };
   const entryPrice = await entryFor(order, fill.amount);
   return { status: 'confirmed', signature, fill, ...(entryPrice !== undefined && { entryPrice }) };
@@ -411,6 +433,18 @@ export async function executeSwap(signedTransaction: string, authorization: stri
     const entryPrice = fill ? await entryFor(order, fill.amount) : undefined;
     return { signature: tx, fill, ...(entryPrice !== undefined && { entryPrice }) };
   }
-  if (result.status === 'Failed') return { failed: true as const, signature: tx, reason: failureReason(result.error, result.code) };
+  if (result.status === 'Failed') {
+    // Jupiter's "failed" can mean "could not tell": if a signature exists, Solana has the final word.
+    if (tx) {
+      try {
+        const landed = await confirmSwap(tx, authorization);
+        if (landed.status === 'confirmed') return { signature: tx, fill: landed.fill, ...(landed.entryPrice !== undefined && { entryPrice: landed.entryPrice }) };
+        if (landed.status === 'pending') return { pending: true as const, signature: tx };
+      } catch {
+        // Fall back to Jupiter's answer.
+      }
+    }
+    return { failed: true as const, signature: tx, reason: failureReason(result.error, result.code) };
+  }
   throw new MarketProblem(502, 'The swap status is unknown. Check your wallet history before retrying.');
 }

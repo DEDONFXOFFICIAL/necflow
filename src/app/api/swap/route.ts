@@ -11,19 +11,22 @@ function failure(error: unknown) {
     : response({ error: 'The swap service is temporarily unavailable.' }, 502);
 }
 
-// The public price lookup shares the CoinGecko quota: a few lookups per visitor per minute.
-const priceWindow = 60_000;
-const pricePerWindow = 20;
-const priceSeen = new Map<string, number[]>();
-function priceAllowed(visitor: string) {
+// Each visitor gets a few requests per minute per kind, so a public page cannot drain the CoinGecko, Jupiter or RPC quota.
+// Live quotes refresh while typing and confirmations poll every two seconds, so those allow more.
+const limits = { prices: 20, holdings: 30, quote: 60, execute: 20, confirm: 90 } as const;
+const seen = new Map<string, number[]>();
+function allowed(request: Request, kind: keyof typeof limits) {
+  const visitor = request.headers.get('x-forwarded-for')?.split(',')[0]?.trim() || 'local';
+  const key = kind + ':' + visitor;
   const now = Date.now();
-  const recent = (priceSeen.get(visitor) ?? []).filter(time => now - time < priceWindow);
-  if (recent.length >= pricePerWindow) return false;
+  const recent = (seen.get(key) ?? []).filter(time => now - time < 60_000);
+  if (recent.length >= limits[kind]) return false;
   recent.push(now);
-  priceSeen.set(visitor, recent);
-  if (priceSeen.size > 5_000) priceSeen.delete(priceSeen.keys().next().value!);
+  seen.set(key, recent);
+  if (seen.size > 10_000) seen.delete(seen.keys().next().value!);
   return true;
 }
+const busy = () => response({ error: 'Too many requests. Try again in a minute.' }, 429);
 
 export async function GET(request: Request) {
   const params = new URL(request.url).searchParams;
@@ -33,14 +36,14 @@ export async function GET(request: Request) {
   if (wanted !== null) {
     const mints = [...new Set(wanted.split(',').filter(isMint))].slice(0, 30);
     if (!mints.length) return response({ error: 'Give one or more Solana mints.' }, 400);
-    if (!priceAllowed(request.headers.get('x-forwarded-for')?.split(',')[0]?.trim() || 'local'))
-      return response({ error: 'Too many price checks. Try again in a minute.' }, 429);
+    if (!allowed(request, 'prices')) return busy();
     try {
       return response({ prices: Object.fromEntries(await getTokenPrices(mints)), asOf: Date.now() });
     } catch (error) {
       return failure(error);
     }
   }
+  if (!allowed(request, 'holdings')) return busy();
   try {
     return response(await walletHoldings(owner));
   } catch (error) {
@@ -62,6 +65,7 @@ export async function POST(request: Request) {
   }
   if (!input || typeof input !== 'object') return response({ error: 'Invalid swap request.' }, 400);
   const data = input as Record<string, unknown>;
+  if ((data.action === 'quote' || data.action === 'execute' || data.action === 'confirm') && !allowed(request, data.action)) return busy();
   try {
     if (
       data.action === 'quote' &&

@@ -14,7 +14,7 @@ import { connectWallet, useWalletSession, type Session } from './wallet-session'
 
 type FollowToken = Token & { address?: string | null };
 type Holdings = { rows: WalletHolding[]; partial: boolean };
-type Receipt = { signature?: string; failed?: boolean; reason?: string; fill?: { mint: string; amount: string } };
+type Receipt = { signature?: string; failed?: boolean; pending?: boolean; reason?: string; fill?: { mint: string; amount: string } };
 type Confirmation = { status: 'pending' } | { status: 'confirmed'; signature: string; fill?: { mint: string; amount: string } }
   | { status: 'failed'; signature: string; reason?: string };
 export type TradeSide = 'buy' | 'sell';
@@ -100,8 +100,9 @@ async function swapRequest<T>(body: object, signal?: AbortSignal): Promise<T> {
     body: JSON.stringify(body),
     signal,
   });
-  const data = await response.json().catch(() => ({}));
-  if (!response.ok) throw new SwapError(typeof data.error === 'string' ? data.error : 'The swap service is unavailable.', response.status);
+  const data = await response.json().catch(() => null);
+  if (!response.ok) throw new SwapError(typeof data?.error === 'string' ? data.error : 'The swap service is unavailable.', response.status);
+  if (!data || typeof data !== 'object') throw new SwapError('The swap service is unavailable.', 502);
   return data;
 }
 
@@ -227,7 +228,8 @@ export function FollowTradeSheet({ source, destination, initialSide = 'sell', on
       const kept = atomic(payBalance, 9) - solReserve;
       next = kept > BigInt(0) ? fromAtomic(kept, 9) : '0';
     }
-    setAmount(next.replace(/\.?0+$/, '') || '0');
+    // Trim zeros after the decimal point only: a whole balance of 100 stays 100.
+    setAmount(next.includes('.') ? next.replace(/\.?0+$/, '') || '0' : next);
     setReceipt(undefined);
     setError('');
   }
@@ -286,6 +288,8 @@ export function FollowTradeSheet({ source, destination, initialSide = 'sell', on
         submitted = true;
         setBusy('submit');
         result = await swapRequest<Receipt>({ action: 'execute', order: quote.order, transaction: encoded });
+        // Jupiter could not say whether it landed: ask Solana before calling it done or failed.
+        if (result.pending && result.signature) result = await confirmOnChain(result.signature, quote.order);
       }
       setReceipt(result);
       if (result.failed) {
@@ -319,7 +323,7 @@ export function FollowTradeSheet({ source, destination, initialSide = 'sell', on
       className="follow-sheet glass-panel"
       aria-labelledby={id + '-title'}
       onClose={onClose}
-      onCancel={(event) => { if (busy === 'submit') event.preventDefault(); }}
+      onCancel={(event) => { if (busy === 'sign' || busy === 'submit') event.preventDefault(); }}
     >
       <header className={'follow-sheet-heading' + (picking ? ' picking' : '')}>
         {picking ? <>
@@ -331,7 +335,7 @@ export function FollowTradeSheet({ source, destination, initialSide = 'sell', on
           <h2 id={id + '-title'}>{side === 'buy' ? `Follow into ${pair.base.symbol}` : `Exit ${pair.base.symbol}`}</h2>
           <p className="follow-sheet-sub">Live quote from Jupiter. You approve the swap in your wallet.</p>
         </div>}
-        <button className="icon-button" type="button" aria-label="Close" disabled={busy === 'submit'} onClick={() => dialog.current?.close()}>
+        <button className="icon-button" type="button" aria-label="Close" disabled={busy === 'sign' || busy === 'submit'} onClick={() => dialog.current?.close()}>
           <X size={17} aria-hidden="true" />
         </button>
       </header>
