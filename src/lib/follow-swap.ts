@@ -365,13 +365,17 @@ function received(tx: ParsedTransaction, owner: string, mint: string, decimals: 
   return gained > BigInt(0) ? fromAtomic(gained, decimals) : undefined;
 }
 
-/** Whether the owner gave up at least 99% of the quoted amount of the paid mint (fees and rent can only add to it). */
+// A swap can also open or close token accounts, so SOL moves by up to a few accounts' rent on top of the trade.
+const rentAllowance = BigInt(10_000_000);
+
+/** Whether the owner gave up at least 99% of the quoted amount of the paid mint (rent refunds aside, for SOL). */
 function paidAsQuoted(tx: ParsedTransaction, owner: string, pay: { mint: string; amount: string }) {
   const moved = delta(tx, owner, pay.mint);
   if (!moved || moved.decimals === undefined || !decimalAmount.test(pay.amount)) return false;
   const [whole, fraction = ''] = pay.amount.split('.');
   const quoted = BigInt((whole || '0') + fraction.padEnd(moved.decimals, '0').slice(0, moved.decimals));
-  return -moved.change * BigInt(100) >= quoted * BigInt(99);
+  const spent = -moved.change + (pay.mint === solMint ? rentAllowance : BigInt(0));
+  return spent > BigInt(0) && spent * BigInt(100) >= quoted * BigInt(99);
 }
 
 /** The USD price paid per token received: what was paid, at CoinGecko's price, over what arrived. */
@@ -441,7 +445,8 @@ export async function executeSwap(signedTransaction: string, authorization: stri
         if (landed.status === 'confirmed') return { signature: tx, fill: landed.fill, ...(landed.entryPrice !== undefined && { entryPrice: landed.entryPrice }) };
         if (landed.status === 'pending') return { pending: true as const, signature: tx };
       } catch {
-        // Fall back to Jupiter's answer.
+        // Solana could not settle it right now: keep checking rather than calling it failed, so nobody retries into a second swap.
+        return { pending: true as const, signature: tx };
       }
     }
     return { failed: true as const, signature: tx, reason: failureReason(result.error, result.code) };
