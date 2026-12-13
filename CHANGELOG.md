@@ -2,6 +2,10 @@
 
 This log covers NecFlow work from December 1, 2026, the Long Tail hackathon start date. Entries use the Africa/Lagos calendar. Feature work and subsequent reversions are both recorded.
 
+## 2026-12-13
+
+- NecTrader 1.0.20 was rebuilt on the official Solana Mobile Expo Kit Wallet template. The Android preview uses Seeker Connect and adds CoinGecko credit to Wallet, Nec AI, and Exit Plans. [Download NecTrader](https://www.necflow.xyz/nectrader.apk)
+
 ## 2026-12-12
 
 - The landing page continues below the hero: live stats, what each read shows, how it works in three steps, who it is for, an FAQ, and a closing search.
