@@ -334,7 +334,7 @@ export function FollowTradeSheet({ source, destination, initialSide = 'sell', on
           <h2 id={id + '-title'} className="follow-picker-title">{picking === paySide ? 'Pay with' : 'Receive'}</h2>
         </> : <div>
           <h2 id={id + '-title'}>{side === 'buy' ? `Follow into ${pair.base.symbol}` : `Exit ${pair.base.symbol}`}</h2>
-          <p className="follow-sheet-sub">Live quote from Jupiter. You approve the swap in your wallet.</p>
+          {(owner || stage !== 'qr') && <p className="follow-sheet-sub">Live quote from Jupiter. You approve the swap in your wallet.</p>}
         </div>}
         <button className="icon-button" type="button" aria-label="Close" disabled={busy === 'sign' || busy === 'submit'} onClick={() => dialog.current?.close()}>
           <X size={17} aria-hidden="true" />
@@ -356,12 +356,12 @@ export function FollowTradeSheet({ source, destination, initialSide = 'sell', on
         </div>}
         {stage === 'wallets' && <WalletChooser wallets={wallets} busy={Boolean(busy)} onConnect={(wallet) => void connect(wallet)} />}
         {stage === 'qr' && <div className="follow-qr">
+          <strong className="follow-qr-title">Scan to follow</strong>
           {/* eslint-disable-next-line @next/next/no-img-element */}
           {qr ? <img src={qr} alt={`QR code to follow into ${receiveToken.symbol} in NecTrader`} width={220} height={220} /> : <span className="follow-qr-blank" aria-hidden="true" />}
-          <p>In NecTrader, tap the scan button and point it here to follow into {receiveToken.symbol}. Your phone camera opens it too.</p>
           <div className="follow-wallet-tools">
-            <a className="subtle-button" href={appLink}><Smartphone size={15} aria-hidden="true" /> Open on this phone</a>
-            <a className="text-link" href={nectraderDownload} target="_blank" rel="noreferrer">Get NecTrader for Android</a>
+            <a className="subtle-button" href={appLink}><Smartphone size={15} aria-hidden="true" /> Open in NecTrader</a>
+            <a className="text-link" href={nectraderDownload} target="_blank" rel="noreferrer">Get the Android app</a>
           </div>
         </div>}
       </>}

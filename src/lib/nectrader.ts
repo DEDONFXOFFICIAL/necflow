@@ -1,3 +1,3 @@
-/** The current NecTrader Android release. Update with each new APK so every download link on the site points to it. */
+/** The published Android release. Update after its APK is available on GitHub. */
 export const nectraderVersion = '1.0.18';
-export const nectraderDownload = `https://github.com/DEDONFXOFFICIAL/nectrader/releases/tag/v${nectraderVersion}-preview.1`;
+export const nectraderDownload = 'https://www.necflow.xyz/download';

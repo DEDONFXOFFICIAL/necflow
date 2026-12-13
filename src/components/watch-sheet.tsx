@@ -43,7 +43,6 @@ export function WatchSheet({ source, destination, saved, onWatchHere, onClose }:
       <header className="follow-sheet-heading">
         <div>
           <h2 id={id + '-title'}>Watch {destination.symbol}</h2>
-          <p className="follow-sheet-sub">Get told when {source.symbol}&apos;s community moves into a new token.</p>
         </div>
         <button className="icon-button" type="button" aria-label="Close" onClick={() => dialog.current?.close()}>
           <X size={17} aria-hidden="true" />
@@ -51,16 +50,12 @@ export function WatchSheet({ source, destination, saved, onWatchHere, onClose }:
       </header>
 
       <div className="follow-qr watch-qr">
-        <strong className="watch-qr-title"><Smartphone size={16} aria-hidden="true" /> Phone alerts with NecTrader</strong>
+        <strong className="follow-qr-title">Scan to watch</strong>
         {/* eslint-disable-next-line @next/next/no-img-element */}
         {qr ? <img src={qr} alt={`QR code to watch ${source.symbol} in NecTrader`} width={220} height={220} /> : <span className="follow-qr-blank" aria-hidden="true" />}
-        <p>
-          Scan with the scan button in NecTrader. Your phone keeps watching {source.symbol} and notifies you the moment its
-          sellers start buying a token they had not bought before.
-        </p>
         <div className="follow-wallet-tools">
-          <a className="subtle-button" href={link}><Smartphone size={15} aria-hidden="true" /> Open on this phone</a>
-          <a className="text-link" href={nectraderDownload} target="_blank" rel="noreferrer">Get NecTrader for Android</a>
+          <a className="subtle-button" href={link}><Smartphone size={15} aria-hidden="true" /> Open in NecTrader</a>
+          <a className="text-link" href={nectraderDownload} target="_blank" rel="noreferrer">Get the Android app</a>
         </div>
       </div>
 

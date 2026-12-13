@@ -64,6 +64,16 @@
   clip-path: inset(0 calc(100% - 46px) 0 0 round 999px);
   --closed: inset(0 calc(100% - 46px) 0 0 round 999px);
 }
+html[data-theme='light'] .ask-necflow-fab,
+html[data-theme='light'] .nec-fab-label {
+  border-color: #000;
+  background: #000;
+  color: #fff;
+  box-shadow: 0 6px 22px #0003;
+}
+html[data-theme='light'] .nec-fab-mark {
+  filter: brightness(0) invert(1);
+}
 .ask-necflow-fab::after {
   content: '';
   position: absolute;
