@@ -1,0 +1,81 @@
+.site {
+  min-height: 100svh;
+  padding: 0 max(6vw, (100vw - 1120px) / 2);
+  background: #121214;
+  color: #faf8f2;
+  font: 16px/1.65 'Inter Variable', system-ui, sans-serif;
+  --gold: #ffda4d;
+}
+
+.site header, .site footer, .brand, .download {
+  display: flex;
+  align-items: center;
+}
+
+.site header, .site footer {
+  justify-content: space-between;
+  padding: 24px 0;
+  gap: 12px 26px;
+  flex-wrap: wrap;
+  color: #ceccd5;
+  font-size: 14px;
+}
+
+.site header { border-bottom: 1px solid #343438; }
+.site footer { border-top: 1px solid #343438; justify-content: flex-start; }
+.site footer a:first-child { margin-right: auto; }
+.site a:hover { text-decoration: underline; text-underline-offset: 4px; }
+.brand { color: #fff; font-size: 23px; font-weight: 750; letter-spacing: -1px; gap: 6px; }
+.hero {
+  display: grid;
+  grid-template-columns: 1.5fr 1fr;
+  align-items: center;
+  gap: 6vw;
+  padding: clamp(44px, 7vw, 100px) 0;
+}
+
+.site h1, .site h2 { font-family: 'Space Grotesk Variable', system-ui, sans-serif; }
+.site h1 { font-size: clamp(42px, 6vw, 78px); line-height: 1.02; letter-spacing: -.055em; }
+.site em, .site article a { color: var(--gold); font-style: normal; }
+.site p { color: #cac9d0; margin-top: 1em; }
+.hero p { max-width: 55ch; font-size: 17px; }
+.download {
+  width: fit-content;
+  margin: 32px 0 12px;
+  padding: 14px 24px;
+  gap: 12px;
+  background: var(--gold);
+  color: #161614;
+  font-weight: 700;
+  border-radius: 12px;
+}
+
+.site small { color: #afadb7; }
+.screen {
+  background: var(--gold);
+  border-radius: 28px;
+  padding: 44px 9% 0;
+  overflow: hidden;
+  aspect-ratio: .76;
+}
+
+.screen img {
+  display: block;
+  width: 100%;
+  height: auto;
+  border: 6px solid #1c1c1f;
+  border-radius: 32px;
+  box-shadow: 0 16px 46px #62390866;
+}
+
+.site article { margin: auto; max-width: 680px; padding: 60px 0 84px; overflow-wrap: anywhere; }
+.site article h1 { font-size: clamp(42px, 6vw, 64px); margin-bottom: 12px; }
+.site h2 { margin-top: 1.55em; line-height: 1.2; letter-spacing: -.03em; }
+.site article a { text-decoration: underline; text-underline-offset: 3px; }
+
+@media (max-width: 760px) {
+  .hero { grid-template-columns: 1fr; gap: 38px; }
+  .screen { width: min(100%, 400px); margin: auto; }
+  .site footer a:first-child { width: 100%; }
+  .site footer { column-gap: 17px; }
+}
