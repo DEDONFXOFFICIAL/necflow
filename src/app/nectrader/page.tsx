@@ -1,6 +1,6 @@
 import Image from 'next/image';
 import { Download } from 'lucide-react';
-import { nectraderDownloadPath, nectraderVersion } from '../../lib/nectrader';
+import { nectraderApk, nectraderVersion } from '../../lib/nectrader';
 import styles from './nectrader.module.css';
 
 export default function NecTraderPage() {
@@ -16,7 +16,7 @@ export default function NecTraderPage() {
           Connect a Solana wallet to track holdings, set price alerts and review Jupiter swap quotes.
           You approve each trade in your wallet.
         </p>
-        <a className={styles.download} href={nectraderDownloadPath}>
+        <a className={styles.download} href={nectraderApk}>
           <Download size={20} aria-hidden="true" /> Download for Android
         </a>
         <small>Preview {nectraderVersion} · ARM64 APK · Seeker compatible</small>

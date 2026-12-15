@@ -11,7 +11,7 @@ import { TokenSearch } from './token-search';
 import { nativeSol, TokenIcon, type Token } from './tokens';
 import { useSolanaWallets, WalletChooser, walletFeatures as features } from './wallet-connect';
 import { connectWallet, useWalletSession, type Session } from './wallet-session';
-import { nectraderDownload } from '../lib/nectrader';
+import { nectraderPage } from '../lib/nectrader';
 
 type FollowToken = Token & { address?: string | null };
 type Holdings = { rows: WalletHolding[]; partial: boolean };
@@ -361,7 +361,7 @@ export function FollowTradeSheet({ source, destination, initialSide = 'sell', on
           {qr ? <img src={qr} alt={`QR code to follow into ${receiveToken.symbol} in NecTrader`} width={220} height={220} /> : <span className="follow-qr-blank" aria-hidden="true" />}
           <div className="follow-wallet-tools">
             <a className="subtle-button" href={appLink}><Smartphone size={15} aria-hidden="true" /> Open in NecTrader</a>
-            <a className="text-link" href={nectraderDownload} target="_blank" rel="noreferrer">Get the Android app</a>
+            <a className="text-link" href={nectraderPage} target="_blank" rel="noreferrer">Get the Android app</a>
           </div>
         </div>}
       </>}

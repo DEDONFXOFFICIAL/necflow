@@ -6,7 +6,7 @@ When a token dies, where does its community go next? NecFlow answers that from t
 
 **Live app:** [necflow.xyz](https://www.necflow.xyz/)
 
-**Android companion:** [Download NecTrader](https://www.necflow.xyz/nectrader.apk)
+**Android companion:** [Download NecTrader](https://www.necflow.xyz/nectrader)
 
 ![NecFlow landing page](docs/screenshots/landing.png)
 

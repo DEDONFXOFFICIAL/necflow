@@ -5,7 +5,7 @@ import QRCode from 'qrcode';
 import { useEffect, useId, useRef, useState } from 'react';
 import { isMint } from '../lib/market-types';
 import type { Token } from './tokens';
-import { nectraderDownload } from '../lib/nectrader';
+import { nectraderPage } from '../lib/nectrader';
 
 
 /** Watch a destination here in the browser, or scan it into NecTrader for a phone alert when the community moves somewhere new. */
@@ -55,7 +55,7 @@ export function WatchSheet({ source, destination, saved, onWatchHere, onClose }:
         {qr ? <img src={qr} alt={`QR code to watch ${source.symbol} in NecTrader`} width={220} height={220} /> : <span className="follow-qr-blank" aria-hidden="true" />}
         <div className="follow-wallet-tools">
           <a className="subtle-button" href={link}><Smartphone size={15} aria-hidden="true" /> Open in NecTrader</a>
-          <a className="text-link" href={nectraderDownload} target="_blank" rel="noreferrer">Get the Android app</a>
+          <a className="text-link" href={nectraderPage} target="_blank" rel="noreferrer">Get the Android app</a>
         </div>
       </div>
 

@@ -24,7 +24,7 @@ import { VerdictPill } from './migration-story-view';
 import { TokenSearch } from './token-search';
 import { TokenIcon } from './tokens';
 import { useMarket } from './use-market';
-import { nectraderDownload } from '../lib/nectrader';
+import { nectraderPage } from '../lib/nectrader';
 
 const repository = 'https://github.com/DEDONFXOFFICIAL/necflow';
 
@@ -106,7 +106,7 @@ function useFeatured() {
 }
 
 function Feature({ id, title, text, link, flip, children }: {
-  id: string; title: string; text: string; link?: { href: string; label: string; external?: boolean };
+  id: string; title: string; text: string; link?: { href: string; label: string };
   flip?: boolean; children: React.ReactNode;
 }) {
   return (
@@ -114,9 +114,7 @@ function Feature({ id, title, text, link, flip, children }: {
       <div className="lp-feature-copy">
         <h2 id={id}>{title}</h2>
         <p>{text}</p>
-        {link && (link.external
-          ? <a className="lp-more" href={link.href} target="_blank" rel="noreferrer">{link.label} <ArrowRight size={15} aria-hidden="true" /></a>
-          : <Link className="lp-more" href={link.href} prefetch={false}>{link.label} <ArrowRight size={15} aria-hidden="true" /></Link>)}
+        {link && <Link className="lp-more" href={link.href} prefetch={false}>{link.label} <ArrowRight size={15} aria-hidden="true" /></Link>}
       </div>
       <div className="lp-panel">{children}</div>
     </section>
@@ -221,7 +219,7 @@ export function LandingSections() {
 
       <Feature id="lp-follow" flip title="Follow in one tap, on the web or your phone"
         text="Connect Phantom, Solflare or Seeker and follow a community into its next token. Your wallet signs, Solana confirms, and NecFlow only says done when it is."
-        link={{ href: nectraderDownload, label: 'Get NecTrader for Android', external: true }}>
+        link={{ href: nectraderPage, label: 'Get NecTrader for Android' }}>
         <PanelBar title={<><Wallet size={15} aria-hidden="true" /> Follow into {next[0]?.token.symbol ?? 'the next token'}</>} />
         <div className="lp-panel-body lp-swap">
           <div><small>You pay</small><strong>0.25 SOL</strong></div>
@@ -287,7 +285,7 @@ export function LandingSections() {
           <TokenSearch prominent mintOnly descriptionId="lp-cta-hint" landmarkLabel="Closing token search" keyboardShortcut={false} />
           <div className="lp-cta-actions">
             <Link className="landing-action" href={workspaceUrl('migration-radar')} prefetch={false}>Open workspace</Link>
-            <a className="lp-more" href={nectraderDownload} target="_blank" rel="noreferrer"><Download size={15} aria-hidden="true" /> Get NecTrader</a>
+            <Link className="lp-more" href={nectraderPage}><Download size={15} aria-hidden="true" /> Get NecTrader</Link>
           </div>
         </div>
       </section>
@@ -310,7 +308,7 @@ export function LandingSections() {
           </div>
           <div>
             <h3>NecTrader</h3>
-            <a href={nectraderDownload} target="_blank" rel="noreferrer">Download for Android</a>
+            <Link href={nectraderPage}>Download for Android</Link>
             <a href="https://github.com/DEDONFXOFFICIAL/nectrader" target="_blank" rel="noreferrer">NecTrader on GitHub</a>
           </div>
           <div>
